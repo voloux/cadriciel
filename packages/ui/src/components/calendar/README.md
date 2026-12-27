@@ -65,4 +65,5 @@ _Source: `packages/ui/src/components/calendar/types/calendar_props.ts`._
 - **Architecture and state:** Separates state in `CalendarModel`, behavior in `CalendarController`, and style resolution in `CalendarStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.date`, `config.geometry.touchTargetMin`, `config.interaction.focusRing`, `config.interaction.haptics`, `config.interaction.press`, `config.typography.fontFamily` from the active `VolouxProvider` context.
 - **Accessibility and keyboard support:** Automatically exposes `role="application"`, `role="columnheader"`, `role="grid"`, `role="gridcell"`, `role="row"`.
+- **Keys:** `Tab` stops once in the days of a month, the months of a year, or the years of a decade. The arrow keys, `Home`, `End`, `PageUp`, and `PageDown` move on from there. `Enter` on a year shows its months, `Enter` on a month its days, and the focus goes along.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

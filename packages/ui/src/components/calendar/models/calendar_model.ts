@@ -29,6 +29,8 @@ export class CalendarModel extends TemporalModel {
   #controlledView: CalendarView | undefined;
   #internalView: CalendarView;
   #trackedSelectedDate: string | null;
+  /** The month or year that has the focus in the view of a year or of a decade. */
+  #focusedPeriodIso: string | null = null;
   #minDate: string | undefined;
   #maxDate: string | undefined;
   #disabledDates: ReadonlySet<string>;
@@ -86,7 +88,7 @@ export class CalendarModel extends TemporalModel {
         activeYear,
         activeMonth,
         activeView,
-        focusedIso,
+        activeView === "month" ? focusedIso : null,
         selectedDate,
         todayIso,
         grid,
@@ -163,11 +165,13 @@ export class CalendarModel extends TemporalModel {
     todayIso: string,
     grid: CalendarGrid,
   ): string {
-    const visibleSet =
-      activeView === "month" ? new Set(grid.cells.map((cell) => cell.isoDate)) : new Set<string>();
+    const visibleSet = new Set(grid.cells.map((cell) => cell.isoDate));
     const candidate = focusedIso ?? formatIsoDate(activeYear, activeMonth, 1);
     if (visibleSet.has(candidate)) {
       return candidate;
+    }
+    if (activeView !== "month") {
+      return formatIsoDate(activeYear, activeView === "year" ? activeMonth : 0, 1);
     }
     const activeMonthPrefix = formatIsoDate(activeYear, activeMonth, 1).slice(0, 8);
     if (selectedDate?.startsWith(activeMonthPrefix) === true) {
@@ -288,7 +292,7 @@ export class CalendarModel extends TemporalModel {
       activeYear,
       activeMonth,
       activeView,
-      nextFocusedIso,
+      activeView === "month" ? nextFocusedIso : this.#focusedPeriodIso,
       selectedDate,
       todayIso,
       grid,
@@ -335,6 +339,7 @@ export class CalendarModel extends TemporalModel {
     }
     const activeYear = this.#controlledYear ?? this.#internalYear;
     const activeMonth = this.#controlledMonth ?? this.#internalMonth;
+    this.#focusedPeriodIso = null;
     this.#commitCalendarPatch({ viewYear: activeYear, viewMonth: activeMonth }, true);
   }
 
@@ -360,7 +365,27 @@ export class CalendarModel extends TemporalModel {
     const activeView = this.#isViewControlled
       ? (this.#controlledView ?? "month")
       : this.#internalView;
+    this.#focusedPeriodIso = null;
     this.#commitCalendarPatch({ activeView, navDirection: null }, true);
+  }
+
+  /** Tab reaches this month or year, for as long as the view shows it. */
+  setFocusedPeriodIso(iso: string): void {
+    if (this.#focusedPeriodIso === iso) {
+      return;
+    }
+    this.#focusedPeriodIso = iso;
+    this.#commitCalendarPatch({}, false);
+  }
+
+  /** The day of a month to start from: the selected one, or today, or the first that is allowed. */
+  resolveStartDay(year: number, month: number): string {
+    const { selectedIso, todayIso } = this.#calendarState;
+    const firstDay = formatIsoDate(year, month, 1);
+    const prefix = firstDay.slice(0, 8);
+    const known = [selectedIso, todayIso].find((iso) => iso?.startsWith(prefix) === true);
+    const allowed = clampIsoDate(firstDay, this.#minDate, this.#maxDate);
+    return known ?? (allowed.startsWith(prefix) ? allowed : firstDay);
   }
 
   setNavDirection(direction: CalendarNavDirection): void {
@@ -479,7 +504,7 @@ export class CalendarModel extends TemporalModel {
         viewYear,
         viewMonth,
         activeView,
-        focusedIso,
+        activeView === "month" ? focusedIso : this.#focusedPeriodIso,
         selectedIso,
         prev.todayIso,
         grid,

@@ -17,6 +17,8 @@ import {
 
 import type { ReactElement } from "react";
 
+import type { CalendarProps } from "../../../../dist/components/calendar/index.js";
+
 function orderOf(locale: string): string {
   return CalendarLocaleFormatter.resolveDateSegmentOrder(locale).join(" ");
 }
@@ -81,6 +83,50 @@ function focusAfter(isoDate: string, key: string): string {
   try {
     DomTestController.dispatchKey(tree.getByTestId(`keys-day-${isoDate}`), key);
     return document.activeElement?.getAttribute("data-testid")?.replace("keys-day-", "") ?? "";
+  } finally {
+    tree.unmount();
+  }
+}
+
+/** The rows of a grid with the text of their cells. */
+function readRows(grid: HTMLElement): readonly string[] {
+  return [...grid.children].map((row) => {
+    assert.equal(row.getAttribute("role"), "row");
+    return [...row.children]
+      .map((cell) => {
+        assert.equal(cell.getAttribute("role"), "gridcell");
+        return cell.textContent;
+      })
+      .join(" ");
+  });
+}
+
+/** The title of a calendar, and what has the focus after these keys, from the stop of Tab on. */
+function pressKeys(
+  options: CalendarProps & { readonly direction?: "ltr" | "rtl" },
+  keys: readonly string[],
+): string {
+  const { direction = "ltr", ...props } = options;
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { layout: { direction } } },
+      createElement(Calendar, { ...props, testId: "keys" }),
+    ),
+  );
+  try {
+    const stops = tree.queryAll('[role="gridcell"][tabindex="0"]');
+    assert.equal(stops.length, 1, "Tab reaches one cell");
+    act(() => {
+      stops[0]?.focus();
+    });
+    for (const key of keys) {
+      const active = document.activeElement;
+      assert.ok(active instanceof HTMLElement && active !== document.body, `focus before ${key}`);
+      DomTestController.dispatchKey(active, key);
+    }
+    const focused = document.activeElement?.getAttribute("data-testid") ?? "nothing";
+    return `${tree.getByTestId("keys-title").textContent}: ${focused.replace("keys-", "")}`;
   } finally {
     tree.unmount();
   }
@@ -158,12 +204,22 @@ await describe("Calendar", async () => {
       act(() => {
         tree.getByTestId("drill-cal-title").click();
       });
-      assert.equal(tree.getByTestId("drill-cal-year-grid").children.length, 12);
+      assert.deepEqual(readRows(tree.getByTestId("drill-cal-year-grid")), [
+        "Jan Feb Mar",
+        "Apr May Jun",
+        "Jul Aug Sep",
+        "Oct Nov Dec",
+      ]);
 
       act(() => {
         tree.getByTestId("drill-cal-title").click();
       });
-      assert.equal(tree.getByTestId("drill-cal-decade-grid").children.length, 12);
+      assert.deepEqual(readRows(tree.getByTestId("drill-cal-decade-grid")), [
+        "2019 2020 2021",
+        "2022 2023 2024",
+        "2025 2026 2027",
+        "2028 2029 2030",
+      ]);
 
       act(() => {
         tree.getByTestId("drill-cal-year-2027").click();
@@ -176,6 +232,96 @@ await describe("Calendar", async () => {
       const dayBtn = tree.getByTestId("drill-cal-day-2027-06-01");
       DomTestController.dispatchKey(dayBtn, "Enter");
       assert.equal(selected, "2027-06-01");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("moves through the months of a year and the years of a decade with the keyboard", () => {
+    const year: CalendarProps = { defaultValue: "2026-05-15", defaultView: "year" };
+    assert.equal(pressKeys(year, []), "2026: month-4");
+    assert.equal(pressKeys(year, ["ArrowRight"]), "2026: month-5");
+    assert.equal(pressKeys(year, ["ArrowLeft", "ArrowLeft"]), "2026: month-2");
+    assert.equal(pressKeys({ ...year, direction: "rtl" }, ["ArrowRight"]), "2026: month-3");
+    assert.equal(pressKeys({ ...year, direction: "rtl" }, ["ArrowLeft"]), "2026: month-5");
+    assert.equal(pressKeys(year, ["ArrowDown"]), "2026: month-7");
+    assert.equal(pressKeys(year, ["Home"]), "2026: month-3");
+    assert.equal(pressKeys(year, ["End"]), "2026: month-5");
+    assert.equal(pressKeys(year, ["ArrowUp", "ArrowUp"]), "2025: month-10");
+    assert.equal(pressKeys(year, ["End", "PageDown", "ArrowRight"]), "2027: month-6");
+
+    const decade: CalendarProps = { defaultValue: "2026-05-15", defaultView: "decade" };
+    assert.equal(pressKeys(decade, []), "2020–2029: year-2026");
+    assert.equal(pressKeys(decade, ["ArrowRight"]), "2020–2029: year-2027");
+    assert.equal(
+      pressKeys({ ...decade, direction: "rtl" }, ["ArrowRight"]),
+      "2020–2029: year-2025",
+    );
+    assert.equal(pressKeys(decade, ["ArrowUp", "Home"]), "2020–2029: year-2022");
+    assert.equal(pressKeys(decade, ["ArrowDown", "ArrowRight"]), "2030–2039: year-2030");
+    assert.equal(pressKeys(decade, ["PageUp"]), "2010–2019: year-2016");
+  });
+
+  await it("does not leave the allowed months and years with the keyboard", () => {
+    const limits = { maxDate: "2027-02-10", minDate: "2026-04-20" };
+    const props: CalendarProps = { ...limits, defaultValue: "2026-05-15" };
+    const year: CalendarProps = { ...props, defaultView: "year" };
+    assert.equal(pressKeys(year, ["ArrowLeft", "ArrowLeft"]), "2026: month-3");
+    assert.equal(pressKeys(year, ["PageDown"]), "2027: month-1");
+    const decade: CalendarProps = { ...props, defaultView: "decade" };
+    assert.equal(pressKeys(decade, ["PageDown"]), "2020–2029: year-2027");
+    assert.equal(pressKeys(decade, ["ArrowLeft"]), "2020–2029: year-2026");
+  });
+
+  await it("takes the focus from a year to its months and from a month to its days", () => {
+    const year: CalendarProps = {
+      defaultValue: "2026-04-30",
+      defaultView: "year",
+      todayDate: "2026-06-17",
+    };
+    assert.equal(pressKeys(year, ["Enter"]), "April 2026: day-2026-04-30", "the selected day");
+    // April 30 is also shown in May, but it is no day of that month.
+    assert.equal(pressKeys(year, ["ArrowRight", "Enter"]), "May 2026: day-2026-05-01");
+    assert.equal(
+      pressKeys(year, ["ArrowRight", "ArrowRight", "Enter"]),
+      "June 2026: day-2026-06-17",
+    );
+    assert.equal(
+      pressKeys({ ...year, minDate: "2026-04-10", defaultValue: null }, ["ArrowUp", "Enter"]),
+      "April 2026: day-2026-04-10",
+      "the first day that can be chosen",
+    );
+    assert.equal(
+      pressKeys({ ...year, defaultView: "decade" }, ["ArrowRight", "Enter"]),
+      "2027: month-3",
+      "the same month of that year",
+    );
+    assert.equal(
+      pressKeys({ ...year, defaultView: "decade" }, ["ArrowRight", "Enter", "Enter", "ArrowRight"]),
+      "April 2027: day-2027-04-02",
+    );
+  });
+
+  await it("leaves the focus where it is when a month is chosen without it", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement("input", { "data-testid": "field" }),
+        createElement(Calendar, {
+          defaultValue: "2026-05-15",
+          defaultView: "year",
+          testId: "aside",
+        }),
+      ),
+    );
+    try {
+      act(() => {
+        tree.getByTestId("field").focus();
+        tree.getByTestId("aside-month-6").click();
+      });
+      assert.ok(tree.getByTestId("aside-title").textContent.includes("July 2026"));
+      assert.equal(document.activeElement?.getAttribute("data-testid"), "field");
     } finally {
       tree.unmount();
     }

@@ -169,7 +169,8 @@ await describe("DateRangePicker", async () => {
       act(() => {
         tree.getByTestId("footer-drp-left-title").click();
       });
-      assert.equal(tree.getByTestId("footer-drp-left-year-grid").children.length, 12);
+      const months = tree.getByTestId("footer-drp-left-year-grid");
+      assert.equal(months.querySelectorAll('[role="row"] > [role="gridcell"]').length, 12);
     } finally {
       tree.unmount();
     }

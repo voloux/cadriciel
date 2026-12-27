@@ -23,8 +23,10 @@ import {
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { calendarMonthNames } from "../constants/calendar_month_names.js";
+import { CALENDAR_PERIOD_COLUMNS } from "../constants/calendar_period_columns.js";
 import { CalendarController } from "../controllers/calendar_controller.js";
 import { CalendarStyleResolver } from "../styles/calendar_style_resolver.js";
+import { buildPeriodRows } from "../utils/build_period_rows.js";
 import { CalendarLocaleFormatter } from "../utils/calendar_locale_formatter.js";
 import { CalendarHeaderButton } from "./CalendarHeaderButton.js";
 
@@ -122,6 +124,8 @@ export function Calendar(props: CalendarProps): ReactElement {
       resolvedCalendar,
     ],
   );
+
+  const periodRows = useMemo(() => buildPeriodRows(state.grid.cells), [state.grid]);
 
   const {
     onMonthChange,
@@ -641,8 +645,8 @@ export function Calendar(props: CalendarProps): ReactElement {
           ariaLabel={`Months of ${String(state.viewYear)}`}
           role="grid"
           style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(3, 1fr)",
+            display: "flex",
+            flexDirection: "column",
             gap: tokens.spacing["1.5"] ?? 6,
             animation: reducedMotion
               ? undefined
@@ -650,64 +654,99 @@ export function Calendar(props: CalendarProps): ReactElement {
           }}
           testId={prefix !== undefined ? `${prefix}year-grid` : undefined}
         >
-          {state.grid.cells.map((cell) => {
-            const label =
-              resolvedLocale.toLowerCase().startsWith("en") && resolvedCalendar === "gregory"
-                ? (calendarMonthNames[cell.month] ?? "").slice(0, 3)
-                : CalendarLocaleFormatter.formatMonthShort(
-                    state.viewYear,
-                    cell.month,
-                    resolvedLocale,
-                    resolvedCalendar,
-                  );
-            const isCurrent = cell.month === state.viewMonth;
-            const periodKey = `month-${String(cell.month)}`;
-            const isHovered = state.hoveredPeriodKey === periodKey;
-            let monthBg = "transparent";
-            if (isCurrent) {
-              monthBg = schemeTokens.ramps[tone].step9;
-            } else if (isHovered) {
-              monthBg = TonalFillResolver.resolve(schemeTokens);
-            }
-            return (
-              <PressablePrimitive
-                ariaSelected={isCurrent}
-                disabled={isDisabled}
-                key={cell.isoDate}
-                onHoverIn={() => {
-                  controller.setHoveredPeriodKey(periodKey);
-                }}
-                onHoverOut={() => {
-                  controller.clearHoveredPeriodKey(periodKey);
-                }}
-                onPress={() => {
-                  controller.updateYearMonth(state.viewYear, cell.month, onMonthChange);
-                  controller.updateView("month", onViewChange);
-                }}
-                role="gridcell"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  height: TextScaleResolver.resolveRoom(tokens, 40),
-                  borderRadius: tokens.radii.sm,
-                  borderWidth: 0,
-                  backgroundColor: monthBg,
-                  color: isCurrent ? schemeTokens.ramps[tone].onSolid : schemeTokens.foreground,
-                  fontSize: tokens.typography.sm.fontSize,
-                  fontWeight: isCurrent ? weights.semibold : weights.regular,
-                  cursor: buttonCursor,
-                  transition: reducedMotion
-                    ? undefined
-                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-                }}
-                testId={prefix !== undefined ? `${prefix}month-${String(cell.month)}` : undefined}
-                type="button"
-              >
-                <TextPrimitive as="span">{label}</TextPrimitive>
-              </PressablePrimitive>
-            );
-          })}
+          {periodRows.map((row) => (
+            <Box
+              key={row.key}
+              role="row"
+              style={{
+                display: "grid",
+                gridTemplateColumns: `repeat(${String(CALENDAR_PERIOD_COLUMNS)}, 1fr)`,
+                gap: tokens.spacing["1.5"] ?? 6,
+              }}
+            >
+              {row.cells.map((cell) => {
+                const label =
+                  resolvedLocale.toLowerCase().startsWith("en") && resolvedCalendar === "gregory"
+                    ? (calendarMonthNames[cell.month] ?? "").slice(0, 3)
+                    : CalendarLocaleFormatter.formatMonthShort(
+                        state.viewYear,
+                        cell.month,
+                        resolvedLocale,
+                        resolvedCalendar,
+                      );
+                const isCurrent = cell.month === state.viewMonth;
+                const periodKey = `month-${String(cell.month)}`;
+                const isHovered = state.hoveredPeriodKey === periodKey;
+                let monthBg = "transparent";
+                if (isCurrent) {
+                  monthBg = schemeTokens.ramps[tone].step9;
+                } else if (isHovered) {
+                  monthBg = TonalFillResolver.resolve(schemeTokens);
+                }
+                return (
+                  <PressablePrimitive
+                    ariaSelected={isCurrent}
+                    disabled={isDisabled}
+                    key={cell.isoDate}
+                    onHoverIn={() => {
+                      controller.setHoveredPeriodKey(periodKey);
+                    }}
+                    onHoverOut={() => {
+                      controller.clearHoveredPeriodKey(periodKey);
+                    }}
+                    onFocus={() => {
+                      controller.focusPeriod(cell.isoDate);
+                    }}
+                    onPress={() => {
+                      controller.openPeriod(cell.isoDate, {
+                        dayNodes: dayButtonRefs.current,
+                        onMonthChange,
+                        onViewChange,
+                      });
+                    }}
+                    onKeyDown={(event) => {
+                      controller.handlePeriodKeyDown(cell.isoDate, event, {
+                        isRtl,
+                        dayNodes: dayButtonRefs.current,
+                        onMonthChange,
+                      });
+                    }}
+                    ref={(node) => {
+                      if (node === null) {
+                        dayButtonRefs.current.delete(cell.isoDate);
+                      } else {
+                        dayButtonRefs.current.set(cell.isoDate, node);
+                      }
+                    }}
+                    role="gridcell"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      height: TextScaleResolver.resolveRoom(tokens, 40),
+                      borderRadius: tokens.radii.sm,
+                      borderWidth: 0,
+                      backgroundColor: monthBg,
+                      color: isCurrent ? schemeTokens.ramps[tone].onSolid : schemeTokens.foreground,
+                      fontSize: tokens.typography.sm.fontSize,
+                      fontWeight: isCurrent ? weights.semibold : weights.regular,
+                      cursor: buttonCursor,
+                      transition: reducedMotion
+                        ? undefined
+                        : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                    }}
+                    tabIndex={state.tabTargetIso === cell.isoDate ? 0 : -1}
+                    testId={
+                      prefix !== undefined ? `${prefix}month-${String(cell.month)}` : undefined
+                    }
+                    type="button"
+                  >
+                    <TextPrimitive as="span">{label}</TextPrimitive>
+                  </PressablePrimitive>
+                );
+              })}
+            </Box>
+          ))}
         </Box>
       ) : null}
 
@@ -716,8 +755,8 @@ export function Calendar(props: CalendarProps): ReactElement {
           ariaLabel={`Years ${String(state.decadeStart)} to ${String(state.decadeStart + 9)}`}
           role="grid"
           style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(3, 1fr)",
+            display: "flex",
+            flexDirection: "column",
             gap: tokens.spacing["1.5"] ?? 6,
             animation: reducedMotion
               ? undefined
@@ -725,60 +764,93 @@ export function Calendar(props: CalendarProps): ReactElement {
           }}
           testId={prefix !== undefined ? `${prefix}decade-grid` : undefined}
         >
-          {state.grid.cells.map((cell) => {
-            const isCurrent = cell.year === state.viewYear;
-            const periodKey = `year-${String(cell.year)}`;
-            const isHovered = state.hoveredPeriodKey === periodKey;
-            let yearBg = "transparent";
-            let yearColor = cell.isCurrentMonth
-              ? schemeTokens.foreground
-              : schemeTokens.foregroundMuted;
-            if (isCurrent) {
-              yearBg = schemeTokens.ramps[tone].step9;
-              yearColor = schemeTokens.ramps[tone].onSolid;
-            } else if (isHovered) {
-              yearBg = TonalFillResolver.resolve(schemeTokens);
-            }
-            return (
-              <PressablePrimitive
-                ariaSelected={isCurrent}
-                disabled={isDisabled}
-                key={cell.isoDate}
-                onHoverIn={() => {
-                  controller.setHoveredPeriodKey(periodKey);
-                }}
-                onHoverOut={() => {
-                  controller.clearHoveredPeriodKey(periodKey);
-                }}
-                onPress={() => {
-                  controller.updateYearMonth(cell.year, state.viewMonth, onMonthChange);
-                  controller.updateView("year", onViewChange);
-                }}
-                role="gridcell"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  height: TextScaleResolver.resolveRoom(tokens, 40),
-                  borderRadius: tokens.radii.sm,
-                  borderWidth: 0,
-                  backgroundColor: yearBg,
-                  color: yearColor,
-                  fontSize: tokens.typography.sm.fontSize,
-                  fontVariantNumeric: "tabular-nums",
-                  fontWeight: isCurrent ? weights.semibold : weights.regular,
-                  cursor: buttonCursor,
-                  transition: reducedMotion
-                    ? undefined
-                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-                }}
-                testId={prefix !== undefined ? `${prefix}year-${String(cell.year)}` : undefined}
-                type="button"
-              >
-                <TextPrimitive as="span">{String(cell.year)}</TextPrimitive>
-              </PressablePrimitive>
-            );
-          })}
+          {periodRows.map((row) => (
+            <Box
+              key={row.key}
+              role="row"
+              style={{
+                display: "grid",
+                gridTemplateColumns: `repeat(${String(CALENDAR_PERIOD_COLUMNS)}, 1fr)`,
+                gap: tokens.spacing["1.5"] ?? 6,
+              }}
+            >
+              {row.cells.map((cell) => {
+                const isCurrent = cell.year === state.viewYear;
+                const periodKey = `year-${String(cell.year)}`;
+                const isHovered = state.hoveredPeriodKey === periodKey;
+                let yearBg = "transparent";
+                let yearColor = cell.isCurrentMonth
+                  ? schemeTokens.foreground
+                  : schemeTokens.foregroundMuted;
+                if (isCurrent) {
+                  yearBg = schemeTokens.ramps[tone].step9;
+                  yearColor = schemeTokens.ramps[tone].onSolid;
+                } else if (isHovered) {
+                  yearBg = TonalFillResolver.resolve(schemeTokens);
+                }
+                return (
+                  <PressablePrimitive
+                    ariaSelected={isCurrent}
+                    disabled={isDisabled}
+                    key={cell.isoDate}
+                    onHoverIn={() => {
+                      controller.setHoveredPeriodKey(periodKey);
+                    }}
+                    onHoverOut={() => {
+                      controller.clearHoveredPeriodKey(periodKey);
+                    }}
+                    onFocus={() => {
+                      controller.focusPeriod(cell.isoDate);
+                    }}
+                    onPress={() => {
+                      controller.openPeriod(cell.isoDate, {
+                        dayNodes: dayButtonRefs.current,
+                        onMonthChange,
+                        onViewChange,
+                      });
+                    }}
+                    onKeyDown={(event) => {
+                      controller.handlePeriodKeyDown(cell.isoDate, event, {
+                        isRtl,
+                        dayNodes: dayButtonRefs.current,
+                        onMonthChange,
+                      });
+                    }}
+                    ref={(node) => {
+                      if (node === null) {
+                        dayButtonRefs.current.delete(cell.isoDate);
+                      } else {
+                        dayButtonRefs.current.set(cell.isoDate, node);
+                      }
+                    }}
+                    role="gridcell"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      height: TextScaleResolver.resolveRoom(tokens, 40),
+                      borderRadius: tokens.radii.sm,
+                      borderWidth: 0,
+                      backgroundColor: yearBg,
+                      color: yearColor,
+                      fontSize: tokens.typography.sm.fontSize,
+                      fontVariantNumeric: "tabular-nums",
+                      fontWeight: isCurrent ? weights.semibold : weights.regular,
+                      cursor: buttonCursor,
+                      transition: reducedMotion
+                        ? undefined
+                        : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                    }}
+                    tabIndex={state.tabTargetIso === cell.isoDate ? 0 : -1}
+                    testId={prefix !== undefined ? `${prefix}year-${String(cell.year)}` : undefined}
+                    type="button"
+                  >
+                    <TextPrimitive as="span">{String(cell.year)}</TextPrimitive>
+                  </PressablePrimitive>
+                );
+              })}
+            </Box>
+          ))}
         </Box>
       ) : null}
 
