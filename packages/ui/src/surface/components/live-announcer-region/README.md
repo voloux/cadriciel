@@ -24,3 +24,4 @@ _Source: `packages/ui/src/surface/components/live-announcer-region/types/live_an
 ## Responsibilities
 
 - **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.
+- **React Native:** Passes each new message to the screen reader once. An assertive one interrupts what is being read out, a polite one waits for its end on iOS.

@@ -334,6 +334,10 @@ declare module "react-native" {
     readonly isReduceMotionEnabled: () => Promise<boolean>;
     readonly isReduceTransparencyEnabled?: (() => Promise<boolean>) | undefined;
     readonly announceForAccessibility: (announcement: string) => void;
+    readonly announceForAccessibilityWithOptions: (
+      announcement: string,
+      options: { readonly queue?: boolean | undefined },
+    ) => void;
     readonly addEventListener: (
       eventName: "reduceMotionChanged" | "reduceTransparencyChanged",
       handler: (enabled: boolean) => void,
