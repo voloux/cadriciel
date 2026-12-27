@@ -19,23 +19,23 @@ export function Example() {
 
 ## Props
 
-| Name          | Type                           | Default     | Description                                                              |
-| ------------- | ------------------------------ | ----------- | ------------------------------------------------------------------------ |
-| `hours`       | `number`                       | `undefined` | Configures hours behavior                                                |
-| `minutes`     | `number`                       | `undefined` | Configures minutes behavior                                              |
-| `seconds`     | `number`                       | `undefined` | Configures seconds behavior                                              |
-| `hourFormat`  | `TimeHourFormat`               | `"24"`      | Configures hour format behavior                                          |
-| `minuteStep`  | `number`                       | `1`         | Configures minute step behavior                                          |
-| `secondStep`  | `number`                       | `1`         | Configures second step behavior                                          |
-| `showSeconds` | `boolean`                      | `undefined` | Controls visibility of the seconds                                       |
-| `locale`      | `string`                       | `undefined` | BCP 47 locale tag overriding the active i18n provider locale             |
-| `timeZone`    | `string`                       | `undefined` | IANA time zone identifier passed to date formatters                      |
-| `disabled`    | `boolean`                      | `undefined` | Disables interaction and applies muted visual styling when `true`        |
-| `tone`        | `SemanticTone`                 | `"brand"`   | Semantic color ramp applied to background, border, and foreground tokens |
-| `id`          | `string`                       | Derived     | Explicit element identifier used for label association and DOM targeting |
-| `testId`      | `string`                       | `undefined` | Stable `data-testid` selector for automated tests                        |
-| `style`       | `PrimitiveStyle`               | `undefined` | Inline style overrides merged onto the root element                      |
-| `onChange`    | `((value: TimeValue) => void)` | `undefined` | Callback invoked whenever the active value changes                       |
+| Name          | Type                           | Default     | Description                                                                                              |
+| ------------- | ------------------------------ | ----------- | -------------------------------------------------------------------------------------------------------- |
+| `hours`       | `number`                       | `undefined` | Configures hours behavior                                                                                |
+| `minutes`     | `number`                       | `undefined` | Configures minutes behavior                                                                              |
+| `seconds`     | `number`                       | `undefined` | Configures seconds behavior                                                                              |
+| `hourFormat`  | `TimeHourFormat`               | `"24"`      | Configures hour format behavior                                                                          |
+| `minuteStep`  | `number`                       | `1`         | Configures minute step behavior                                                                          |
+| `secondStep`  | `number`                       | `1`         | Configures second step behavior                                                                          |
+| `showSeconds` | `boolean`                      | `undefined` | Controls visibility of the seconds                                                                       |
+| `locale`      | `string`                       | `undefined` | BCP 47 locale tag for the digits and the words for AM and PM, overriding the active i18n provider locale |
+| `timeZone`    | `string`                       | `undefined` | Without effect, because a time without a date is the same in every zone                                  |
+| `disabled`    | `boolean`                      | `undefined` | Disables interaction and applies muted visual styling when `true`                                        |
+| `tone`        | `SemanticTone`                 | `"brand"`   | Semantic color ramp applied to background, border, and foreground tokens                                 |
+| `id`          | `string`                       | Derived     | Explicit element identifier used for label association and DOM targeting                                 |
+| `testId`      | `string`                       | `undefined` | Stable `data-testid` selector for automated tests                                                        |
+| `style`       | `PrimitiveStyle`               | `undefined` | Inline style overrides merged onto the root element                                                      |
+| `onChange`    | `((value: TimeValue) => void)` | `undefined` | Callback invoked whenever the active value changes                                                       |
 
 _Source: `packages/ui/src/components/time-picker/types/time_picker_props.ts`._
 

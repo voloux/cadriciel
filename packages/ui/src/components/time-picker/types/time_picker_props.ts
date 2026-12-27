@@ -13,6 +13,7 @@ export interface TimePickerProps {
   readonly secondStep?: number | undefined;
   readonly showSeconds?: boolean | undefined;
   readonly locale?: string | undefined;
+  /** Without effect, because a time without a date is the same in every zone. */
   readonly timeZone?: string | undefined;
   readonly disabled?: boolean | undefined;
   readonly tone?: SemanticTone | undefined;

@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
@@ -14,6 +15,7 @@ import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../f
 import { TimePickerController } from "../controllers/time_picker_controller.js";
 import { TimePickerStyleResolver } from "../styles/time_picker_style_resolver.js";
 import { formatTimeSegment } from "../utils/format_time_segment.js";
+import { TimePeriodLabels } from "../utils/time_period_labels.js";
 import { TimePeriodSwitch } from "./TimePeriodSwitch.js";
 import { TimeStepButton } from "./TimeStepButton.js";
 
@@ -30,6 +32,9 @@ export function TimePicker(props: TimePickerProps): ReactElement {
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
   const formField = useContext(FormFieldContext);
+  const { locale: i18nLocale } = useVolouxMessages();
+  const locale = props.locale ?? i18nLocale;
+  const periodLabels = useMemo(() => TimePeriodLabels.resolve(locale), [locale]);
   const reducedMotion = useReducedMotion();
   const tactile = useTactileFeedback();
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
@@ -188,7 +193,7 @@ export function TimePicker(props: TimePickerProps): ReactElement {
             ariaValueNow={state.displayHour}
             ariaValueText={
               hourFormat === "12"
-                ? `${String(state.displayHour)} ${state.isPm ? "PM" : "AM"}`
+                ? `${String(state.displayHour)} ${periodLabels[state.isPm ? "PM" : "AM"]}`
                 : undefined
             }
             onBlur={() => {
@@ -247,7 +252,9 @@ export function TimePicker(props: TimePickerProps): ReactElement {
                 ),
               }}
             >
-              <TextPrimitive as="span">{formatTimeSegment(state.displayHour)}</TextPrimitive>
+              <TextPrimitive as="span">
+                {formatTimeSegment(state.displayHour, locale)}
+              </TextPrimitive>
             </Box>
           </Box>
           <TimeStepButton
@@ -377,7 +384,7 @@ export function TimePicker(props: TimePickerProps): ReactElement {
                 ),
               }}
             >
-              <TextPrimitive as="span">{formatTimeSegment(state.minutes)}</TextPrimitive>
+              <TextPrimitive as="span">{formatTimeSegment(state.minutes, locale)}</TextPrimitive>
             </Box>
           </Box>
           <TimeStepButton
@@ -508,7 +515,9 @@ export function TimePicker(props: TimePickerProps): ReactElement {
                     ),
                   }}
                 >
-                  <TextPrimitive as="span">{formatTimeSegment(state.seconds)}</TextPrimitive>
+                  <TextPrimitive as="span">
+                    {formatTimeSegment(state.seconds, locale)}
+                  </TextPrimitive>
                 </Box>
               </Box>
               <TimeStepButton
@@ -545,6 +554,7 @@ export function TimePicker(props: TimePickerProps): ReactElement {
           disabled={isDisabled}
           fontSize={tokens.typography.sm.fontSize}
           isPm={state.isPm}
+          labels={periodLabels}
           mutedColor={SegmentedStyleResolver.resolveInactiveColor(
             config.color.contrast,
             schemeTokens,

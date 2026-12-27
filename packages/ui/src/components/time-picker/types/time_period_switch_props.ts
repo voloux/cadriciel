@@ -1,5 +1,6 @@
 export interface TimePeriodSwitchProps {
   readonly isPm: boolean;
+  readonly labels: Readonly<Record<"AM" | "PM", string>>;
   readonly disabled: boolean;
   readonly activeBackgroundColor: string;
   readonly activeColor: string;
