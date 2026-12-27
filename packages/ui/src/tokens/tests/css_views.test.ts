@@ -31,6 +31,12 @@ function ruleBody(css: string, selector: string): string {
   return css.slice(start, css.indexOf("}", start));
 }
 
+/** Returns the steps of a `@keyframes` rule in their order. */
+function keyframeSteps(css: string, name: string): readonly string[] {
+  const rule = cssFrom(css, `@keyframes ${name} {`);
+  return rule.slice(0, rule.indexOf("\n}")).split("\n").slice(1);
+}
+
 await describe("WebCssView and RuntimeCssView", async () => {
   await it("follows the operating system only when the scheme is not forced", () => {
     const systemDark = /@media \(prefers-color-scheme: dark\)/u;
@@ -226,6 +232,36 @@ await describe("WebCssView and RuntimeCssView", async () => {
         (match) => match[1],
       );
       assert.ok(new Set(values).size >= 2, `${name}: ${values.join(", ")}`);
+    }
+  });
+
+  await it("fades elements in to their own opacity and out from it", () => {
+    const css = RuntimeCssView.render();
+    for (const name of [
+      "vx-draw-x",
+      "vx-fade-in",
+      "vx-pop",
+      "vx-scale-in",
+      "vx-slide-down",
+      "vx-slide-left",
+      "vx-slide-right",
+      "vx-slide-up",
+    ]) {
+      const [first = "", ...others] = keyframeSteps(css, name);
+      assert.match(first, /opacity: 0;/u, name);
+      assert.doesNotMatch(others.join(""), /opacity/u, name);
+    }
+    for (const name of [
+      "vx-fade-out",
+      "vx-scale-out",
+      "vx-slide-down-out",
+      "vx-slide-left-out",
+      "vx-slide-right-out",
+      "vx-slide-up-out",
+    ]) {
+      const steps = keyframeSteps(css, name);
+      assert.match(steps.at(-1) ?? "", /opacity: 0;/u, name);
+      assert.doesNotMatch(steps.slice(0, -1).join(""), /opacity/u, name);
     }
   });
 });
