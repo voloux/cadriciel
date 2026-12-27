@@ -1,6 +1,6 @@
 import { useId, useMemo } from "react";
 
-import { composeRefs } from "@voloux/ui/core";
+import { NestedEventGuard, composeRefs } from "@voloux/ui/core";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
@@ -113,6 +113,7 @@ export function LabeledControl(props: LabeledControlProps): ReactElement {
   return (
     <Box
       as="span"
+      dataAttributes={NestedEventGuard.PRESS_AREA}
       onClick={(event) => {
         controller.handleClick(event, control);
       }}

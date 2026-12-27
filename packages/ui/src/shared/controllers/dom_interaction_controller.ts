@@ -149,7 +149,7 @@ export class DomInteractionController {
       BrowserNodeGuard.isElement(panel) &&
       panel !== active &&
       panel.contains(active) &&
-      !NestedEventGuard.isFromControl(event)
+      !NestedEventGuard.isFromFocusableControl(event)
     ) {
       event.preventDefault();
     }

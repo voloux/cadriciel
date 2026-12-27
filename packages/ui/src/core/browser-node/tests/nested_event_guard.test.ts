@@ -54,6 +54,26 @@ await describe("core/browser-node NestedEventGuard", async () => {
     });
   });
 
+  await it("counts the marked areas that belong to a control beside them", () => {
+    const [[name, value] = ["", ""]] = Object.entries(NestedEventGuard.PRESS_AREA);
+    const html = `
+      <div id="row">
+        <div id="track" ${name}="${value}"><i id="fill"></i><b id="thumb" role="slider"></b></div>
+        <p id="text">Volume</p>
+      </div>`;
+    withPage(html, (find) => {
+      const row = find("row");
+      assert.equal(sourceOf(find("track"), row), "control");
+      assert.equal(sourceOf(find("fill"), row), "control");
+      assert.equal(sourceOf(find("text"), row), "itself");
+      assert.equal(sourceOf(find("fill"), find("track")), "itself", "the track hears itself");
+
+      const takesFocus = (id: string): boolean =>
+        NestedEventGuard.isFromFocusableControl({ target: find(id), currentTarget: row });
+      assert.deepEqual(["fill", "text", "thumb"].map(takesFocus), [false, false, true]);
+    });
+  });
+
   await it("recognizes panels next to their control and at the end of the page", () => {
     const html = `
       <div id="row">

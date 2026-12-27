@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { NestedEventGuard } from "@voloux/ui/core";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { LabeledControl } from "../../../../../dist/shared/components/labeled-control/index.js";
@@ -128,6 +129,13 @@ await describe("LabeledControl", async () => {
     withControl({ label: "Terms", description: LINKED }, ({ control, find }) => {
       assert.equal(control.contains(find("terms")), false);
       assert.equal(nameOf(control), "Terms");
+    });
+  });
+
+  await it("keeps a press on its text from a row or a card around it", () => {
+    withControl({ label: LINKED }, ({ control, find }) => {
+      const event = { target: find("text"), currentTarget: control.ownerDocument.body };
+      assert.equal(NestedEventGuard.isFromControl(event), true);
     });
   });
 

@@ -166,7 +166,10 @@ await describe("DomInteractionController", async () => {
     try {
       env.document.body.innerHTML = `
         <input id="field">
-        <div id="panel"><button id="day">1</button><button id="next">2</button><i id="week">Mo</i></div>`;
+        <div id="panel">
+          <button id="day">1</button><button id="next">2</button><i id="week">Mo</i>
+          <div data-vx-press-area="true"><i id="track"></i></div>
+        </div>`;
       const find = (id: string): HTMLElement => {
         const found = env.document.querySelector<HTMLElement>(`#${id}`);
         assert.ok(found !== null);
@@ -186,6 +189,7 @@ await describe("DomInteractionController", async () => {
       };
       find("day").focus();
       assert.equal(keepsFocus("week"), true);
+      assert.equal(keepsFocus("track"), true, "it belongs to a control, but takes no focus");
       assert.equal(keepsFocus("next"), false, "a control takes the focus");
       find("field").focus();
       assert.equal(keepsFocus("week"), false, "the focus is elsewhere");

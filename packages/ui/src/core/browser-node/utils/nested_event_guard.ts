@@ -6,6 +6,12 @@ import { BrowserNodeGuard } from "./browser_node_guard.js";
  * events of a panel even if it is drawn at the end of the page.
  */
 export class NestedEventGuard {
+  /**
+   * Attributes for an area that belongs to a control beside or behind it, such as the track of a
+   * slider or the content of a pressable card. A press there is one of the control.
+   */
+  static readonly PRESS_AREA = { "data-vx-press-area": "true" } as const;
+
   static readonly #CONTROLS = [
     "a[href]",
     "audio[controls]",
@@ -56,15 +62,27 @@ export class NestedEventGuard {
 
   /** Whether an event comes from a control inside of the element, or from a panel that is open. */
   static isFromControl(event: object): boolean {
+    return (
+      NestedEventGuard.isFromFocusableControl(event) ||
+      NestedEventGuard.#isFromInside(event, "[data-vx-press-area]")
+    );
+  }
+
+  /** The same without the areas beside a control, whose press does not move the focus by itself. */
+  static isFromFocusableControl(event: object): boolean {
+    return (
+      NestedEventGuard.isFromPanel(event) ||
+      NestedEventGuard.#isFromInside(event, NestedEventGuard.#CONTROLS)
+    );
+  }
+
+  static #isFromInside(event: object, selector: string): boolean {
     const target: unknown = Reflect.get(event, "target");
     const handler: unknown = Reflect.get(event, "currentTarget");
     if (!BrowserNodeGuard.isElement(target) || !BrowserNodeGuard.isElement(handler)) {
       return false;
     }
-    const control = target.closest(NestedEventGuard.#CONTROLS);
-    return (
-      NestedEventGuard.isFromPanel(event) ||
-      (control !== null && control !== handler && handler.contains(control))
-    );
+    const source = target.closest(selector);
+    return source !== null && source !== handler && handler.contains(source);
   }
 }
