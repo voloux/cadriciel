@@ -14,6 +14,8 @@ import {
   BottomTabBarModel,
 } from "../../../../dist/components/bottom-tab-bar/index.js";
 
+import type { TestContext } from "node:test";
+
 const TAB_ITEMS = [
   { id: "home", label: "Home", icon: createElement("span", null, "H") },
   { id: "inbox", label: "Inbox", icon: createElement("span", null, "I"), badge: 120 },
@@ -33,6 +35,15 @@ const send = (target: Element, type: string, clientX: number): void => {
       }),
     );
   });
+};
+
+/** Mocked time passes in small steps, so that what each timer starts can run as well. */
+const passTime = (context: TestContext, ms: number): void => {
+  for (let passed = 0; passed < ms; passed += 20) {
+    act(() => {
+      context.mock.timers.tick(20);
+    });
+  }
 };
 
 await describe("BottomTabBar", async () => {
@@ -126,11 +137,7 @@ await describe("BottomTabBar", async () => {
       }
       const hold = (tab: Element, clientX: number): void => {
         send(tab, "pointerdown", clientX);
-        for (let passed = 0; passed < 600; passed += 20) {
-          act(() => {
-            context.mock.timers.tick(20);
-          });
-        }
+        passTime(context, 600);
       };
 
       for (const [tab, clientX] of [
@@ -150,6 +157,17 @@ await describe("BottomTabBar", async () => {
       assert.deepEqual(log.splice(0), ["hold home"]);
       DomTestController.dispatchKey(home, "Enter");
       assert.deepEqual(log.splice(0), ["again home"]);
+      hold(inbox, 150);
+      send(inbox, "pointerup", 50);
+      passTime(context, 20);
+      act(() => {
+        inbox.click();
+      });
+      assert.deepEqual(
+        log.splice(0),
+        ["hold inbox", "select inbox"],
+        "a screen reader has no keys",
+      );
 
       send(inbox, "pointerdown", 150);
       send(inbox, "pointerup", 150);

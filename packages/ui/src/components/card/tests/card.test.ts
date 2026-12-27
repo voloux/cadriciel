@@ -15,6 +15,8 @@ import {
 } from "../../../../dist/components/card/index.js";
 import { Stack } from "../../../../dist/components/stack/index.js";
 
+import type { TestContext } from "node:test";
+
 import type { ReactElement } from "react";
 
 interface PressedPage {
@@ -66,6 +68,15 @@ function sendMouse(target: HTMLElement, type: string, clientX: number, detail = 
     );
   });
 }
+
+/** Mocked time passes in small steps, so that what each timer starts can run as well. */
+const passTime = (context: TestContext, ms: number): void => {
+  for (let passed = 0; passed < ms; passed += 20) {
+    act(() => {
+      context.mock.timers.tick(20);
+    });
+  }
+};
 
 await describe("Card", async () => {
   await it("renders polymorphic slots and stops press propagation from nested controls", () => {
@@ -334,6 +345,49 @@ await describe("Card", async () => {
         assert.deepEqual(log, ["card", "card"], "a screen reader has no press before its click");
       },
     );
+  });
+
+  await it("ignores the click at the end of a long press, and no other one", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const log: string[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(
+          Card,
+          {
+            ariaLabel: "Open",
+            testId: "card",
+            onLongPress: () => {
+              log.push("held");
+            },
+            onPress: () => {
+              log.push("pressed");
+            },
+          },
+          createElement("p", { "data-testid": "text" }, "Some words"),
+        ),
+      ),
+    );
+    try {
+      const text = tree.getByTestId("text");
+      sendMouse(text, "pointerdown", 10);
+      passTime(context, 600);
+      sendMouse(text, "pointerup", 10);
+      sendMouse(text, "click", 10);
+      assert.deepEqual(log.splice(0), ["held"]);
+
+      // Released beside the card, so that no click follows.
+      sendMouse(text, "pointerdown", 10);
+      passTime(context, 600);
+      sendMouse(document.body, "pointerup", 400);
+      passTime(context, 20);
+      DomTestController.dispatchKey(tree.getByTestId("card-interactive"), "Enter");
+      assert.deepEqual(log, ["held", "pressed"]);
+    } finally {
+      tree.unmount();
+    }
   });
 
   await it("leaves a press to something inside that takes the pointer", () => {
