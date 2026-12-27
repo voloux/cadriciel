@@ -172,7 +172,8 @@ await describe("Switch", async () => {
     }
   });
 
-  await it("still toggles from the keyboard after a thumb drag that ended without a click", () => {
+  await it("ignores the click that ends a drag of its thumb, but no press after it", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
     const observed: boolean[] = [];
     const tree = DomTestController.renderWeb(
       createElement(
@@ -197,10 +198,25 @@ await describe("Switch", async () => {
       firePointer(track, "pointerdown", 0);
       firePointer(track, "pointermove", 60);
       firePointer(track, "pointerup", 60);
-      assert.equal(toggle.getAttribute("aria-checked"), "true");
+      act(() => {
+        toggle.click();
+      });
+      assert.deepEqual(observed.splice(0), [true]);
 
+      // Not every drag ends with a click.
+      firePointer(track, "pointerdown", 60);
+      firePointer(track, "pointermove", 0);
+      firePointer(track, "pointerup", 0);
+      assert.deepEqual(observed.splice(0), [false]);
+      act(() => {
+        context.mock.timers.tick(1);
+      });
+
+      // A screen reader clicks without a pointer.
+      act(() => {
+        toggle.click();
+      });
       DomTestController.dispatchKey(toggle, "Enter");
-      assert.equal(toggle.getAttribute("aria-checked"), "false");
       assert.deepEqual(observed, [true, false]);
     } finally {
       tree.unmount();

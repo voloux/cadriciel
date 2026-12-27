@@ -240,7 +240,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
               key={item.id}
               onPointerCancel={reactionLongPress.handlers.onPointerCancel}
               onPointerDown={(event) => {
-                controller.prepareLongPressTarget(item.id);
+                controller.prepareLongPressTarget(item.id, event);
                 reactionLongPress.handlers.onPointerDown(event);
               }}
               onPointerLeave={reactionLongPress.handlers.onPointerLeave}
@@ -494,7 +494,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                       key={`grid-${item.id}`}
                       onPointerCancel={reactionLongPress.handlers.onPointerCancel}
                       onPointerDown={(event) => {
-                        controller.prepareLongPressTarget(item.id);
+                        controller.prepareLongPressTarget(item.id, event);
                         reactionLongPress.handlers.onPointerDown(event);
                       }}
                       onPointerLeave={reactionLongPress.handlers.onPointerLeave}

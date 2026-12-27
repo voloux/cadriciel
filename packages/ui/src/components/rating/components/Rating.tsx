@@ -239,9 +239,6 @@ export function Rating(props: RatingProps): ReactElement {
               onHoverOut={() => {
                 controller.handleStarHoverOut(starNumber);
               }}
-              onKeyDown={() => {
-                controller.handleStarKeyDown();
-              }}
               onPress={() => {
                 controller.handleStarPress(starNumber, triggerSelection);
               }}

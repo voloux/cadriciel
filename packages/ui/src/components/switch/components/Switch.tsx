@@ -222,9 +222,6 @@ export function Switch(props: SwitchProps): ReactElement {
       onFocus={handleFocus}
       onHoverIn={handleHoverIn}
       onHoverOut={handleHoverOut}
-      onKeyDown={() => {
-        controller.clearPressSuppression();
-      }}
       onPress={handlePress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}

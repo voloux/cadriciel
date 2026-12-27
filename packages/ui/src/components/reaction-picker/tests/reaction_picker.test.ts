@@ -90,6 +90,59 @@ await describe("ReactionPicker", async () => {
     }
   });
 
+  await it("ignores the click that ends a long press, but no press after it", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const heard: string[] = [];
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(ReactionPicker, {
+          reactions: SAMPLE_REACTIONS,
+          testId: "held",
+          onLongPressReaction: (reactionId: string) => {
+            heard.push(`held ${reactionId}`);
+          },
+          onToggleReaction: (reactionId: string) => {
+            heard.push(`toggled ${reactionId}`);
+          },
+        }),
+      ),
+    );
+    const pill = view.getByTestId("held-pill-heart");
+    const hold = (releasedOn: Element): void => {
+      act(() => {
+        pill.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+        context.mock.timers.tick(1000);
+      });
+      act(() => {
+        releasedOn.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+      });
+    };
+    const click = (): void => {
+      act(() => {
+        pill.click();
+      });
+    };
+
+    try {
+      hold(pill);
+      click();
+      assert.deepEqual(heard.splice(0), ["held heart"]);
+
+      // Released beside the reaction there is no click. Later, a screen reader sends one of its own.
+      hold(document.body);
+      act(() => {
+        context.mock.timers.tick(1);
+        context.mock.timers.tick(1);
+      });
+      click();
+      assert.deepEqual(heard, ["held heart", "toggled heart"]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("renders reaction pills in SSR", () => {
     const html = DomTestController.renderSsr(
       createElement(

@@ -5,13 +5,15 @@ import {
   isBrowserShortcut,
 } from "@voloux/ui/core";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, ReleaseClickController } from "../../../shared/index.js";
 import { ReactionPickerModel } from "../models/reaction_picker_model.js";
 
+import type { ReleasedPointer } from "../../../shared/index.js";
 import type { ReactionItem } from "../types/reaction_item.js";
 import type { ReactionPickerKeyEvent } from "../types/reaction_picker_key_event.js";
 import type { ReactionPickerState } from "../types/reaction_picker_state.js";
 import type { ReactionPickerSyncOptions } from "../types/reaction_picker_sync_options.js";
+import type { ReactionPressTarget } from "../types/reaction_press_target.js";
 
 export class ReactionPickerController extends BaseController<
   ReactionPickerState,
@@ -21,8 +23,8 @@ export class ReactionPickerController extends BaseController<
 
   #onToggleReaction: ((reactionId: string, selected: boolean) => void) | undefined;
   #onLongPressReaction: ((reactionId: string) => void) | undefined;
-  #longPressTargetId: string | null = null;
-  #suppressNextToggle = false;
+  #longPressTarget: ReactionPressTarget | null = null;
+  readonly #releaseClick = new ReleaseClickController();
   readonly #disclosure = new DisclosureController();
 
   constructor(
@@ -58,22 +60,23 @@ export class ReactionPickerController extends BaseController<
     );
   }
 
-  prepareLongPressTarget(reactionId: string): void {
-    this.#suppressNextToggle = false;
-    this.#longPressTargetId = reactionId;
+  prepareLongPressTarget(reactionId: string, event: ReleasedPointer): void {
+    this.#releaseClick.end();
+    // React takes the element away from the event once it has been handled.
+    const { currentTarget, pointerId, pointerType } = event;
+    this.#longPressTarget = { reactionId, pointer: { currentTarget, pointerId, pointerType } };
   }
 
   triggerLongPress(): void {
-    const targetId = this.#longPressTargetId;
-    if (targetId !== null) {
-      this.#suppressNextToggle = true;
-      this.#onLongPressReaction?.(targetId);
+    const target = this.#longPressTarget;
+    if (target !== null) {
+      this.#releaseClick.expectAfterRelease(target.pointer);
+      this.#onLongPressReaction?.(target.reactionId);
     }
   }
 
   handleToggle(reactionId: string, onTactile?: () => void): boolean | null {
-    if (this.#suppressNextToggle) {
-      this.#suppressNextToggle = false;
+    if (this.#releaseClick.consumeClick()) {
       return null;
     }
     const nextSelected = this.model.toggleReaction(reactionId);
@@ -186,7 +189,7 @@ export class ReactionPickerController extends BaseController<
   }
 
   protected override onUnmount(): void {
-    this.#longPressTargetId = null;
-    this.#suppressNextToggle = false;
+    this.#longPressTarget = null;
+    this.#releaseClick.end();
   }
 }

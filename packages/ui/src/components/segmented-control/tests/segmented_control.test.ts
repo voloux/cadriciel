@@ -184,7 +184,8 @@ await describe("SegmentedControl", async () => {
     assert.deepEqual(await measurePill("rtl"), expected);
   });
 
-  await it("supports vertical arrows, keeps a tab stop without a selection, and does not swallow the press after a scrub", () => {
+  await it("supports vertical arrows, keeps a tab stop without a selection, and does not swallow the press after a scrub", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
     const observed: string[] = [];
     const tree = DomTestController.renderWeb(
       createElement(
@@ -227,7 +228,24 @@ await describe("SegmentedControl", async () => {
         month.click();
       });
       assert.equal(month.getAttribute("aria-checked"), "true");
-      assert.deepEqual(observed, ["month", "week", "month"]);
+      assert.deepEqual(observed.splice(0), ["month", "week", "month"]);
+
+      // The click that ends a scrub chooses nothing. Later, a screen reader clicks without a pointer.
+      firePointer(month, "pointerdown", 0);
+      firePointer(month, "pointermove", 40);
+      firePointer(month, "pointerup", 40);
+      act(() => {
+        week.click();
+      });
+      assert.deepEqual(observed, []);
+      firePointer(month, "pointerdown", 0);
+      firePointer(month, "pointermove", 40);
+      firePointer(month, "pointerup", 40);
+      act(() => {
+        context.mock.timers.tick(1);
+        week.click();
+      });
+      assert.deepEqual(observed, ["week"]);
     } finally {
       tree.unmount();
     }
