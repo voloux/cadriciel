@@ -224,6 +224,7 @@ declare module "react-native" {
     readonly autoFocus?: boolean | undefined;
     readonly keyboardType?: string | undefined;
     readonly returnKeyType?: string | undefined;
+    readonly submitBehavior?: "submit" | "blurAndSubmit" | "newline" | undefined;
     readonly autoComplete?: string | undefined;
     readonly textContentType?: string | undefined;
     readonly textAlignVertical?: "auto" | "top" | "bottom" | "center" | undefined;

@@ -32,6 +32,7 @@ import {
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   PaintStyleResolver,
+  literalTextInput,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { TAG_DRAG_DIRECTIONS } from "../constants/tag_drag_directions.js";
@@ -500,7 +501,9 @@ export function TagInput(props: TagInputProps): ReactElement {
               >
                 {isEditing ? (
                   <TextInputPrimitive
+                    {...literalTextInput}
                     ariaLabel={`Edit tag ${tag}`}
+                    enterKeyHint="done"
                     onBlur={() => {
                       if (DomInteractionController.hasLostFocus(editInputRef.current)) {
                         settleInlineEdit(true);
@@ -585,12 +588,14 @@ export function TagInput(props: TagInputProps): ReactElement {
         })}
 
         <TextInputPrimitive
+          {...literalTextInput}
           ariaDescribedBy={describedBy}
           ariaErrorMessage={isInvalid ? formField?.errorId : undefined}
           ariaInvalid={isInvalid}
           ariaLabel={props.ariaLabel ?? "Add tags"}
           ariaRequired={formField?.required === true ? true : undefined}
           disabled={isDisabled}
+          enterKeyHint="enter"
           id={inputId}
           onBlur={() => {
             controller.setFocused(false);

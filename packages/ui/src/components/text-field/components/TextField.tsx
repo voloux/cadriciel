@@ -330,8 +330,11 @@ export function TextField(props: TextFieldProps): ReactElement {
             ariaInvalid={isInvalid ? true : undefined}
             ariaLabel={props.ariaLabel}
             ariaRequired={isRequired ? true : undefined}
+            autoCapitalize={props.autoCapitalize}
             autoComplete={props.autoComplete}
+            autoCorrect={props.autoCorrect}
             disabled={isDisabled}
+            enterKeyHint={props.enterKeyHint}
             id={inputId}
             inputMode={props.inputMode}
             inputType={props.inputType ?? "text"}
@@ -344,6 +347,7 @@ export function TextField(props: TextFieldProps): ReactElement {
             placeholder={props.placeholder}
             readOnly={isReadOnly}
             ref={assignInputRef}
+            spellCheck={props.spellCheck}
             style={inputStyle}
             testId={props.testId}
             value={currentValue}

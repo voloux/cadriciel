@@ -375,6 +375,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
             ariaLabel={props.ariaLabel ?? "Message input"}
             autoGrow
             disabled={state.disabled}
+            enterKeyHint="send"
             multiline
             onBlur={() => {
               controller.setInputFocused(false);

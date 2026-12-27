@@ -18,6 +18,7 @@ import {
   SegmentedStyleResolver,
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
+  literalTextInput,
 } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { Select } from "../../select/index.js";
@@ -137,7 +138,9 @@ export function FilterBar(props: FilterBarProps): ReactElement {
           >
             {onSearchChange !== undefined ? (
               <TextField
+                {...literalTextInput}
                 ariaLabel="Search filters"
+                enterKeyHint="search"
                 inputType="search"
                 onChange={onSearchChange}
                 placeholder={props.searchPlaceholder ?? "Search…"}
@@ -449,7 +452,9 @@ export function FilterBar(props: FilterBarProps): ReactElement {
               />
             ) : (
               <TextField
+                {...literalTextInput}
                 ariaLabel="Filter value"
+                enterKeyHint="done"
                 onChange={(next) => {
                   controller.setDraftValue(next);
                 }}
@@ -464,7 +469,9 @@ export function FilterBar(props: FilterBarProps): ReactElement {
 
             {state.selectedOperator === "between" ? (
               <TextField
+                {...literalTextInput}
                 ariaLabel="Filter range end value"
+                enterKeyHint="done"
                 onChange={(next) => {
                   controller.setDraftValueTo(next);
                 }}

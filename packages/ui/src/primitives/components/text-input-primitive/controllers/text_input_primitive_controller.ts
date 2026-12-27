@@ -1,11 +1,13 @@
 import { BaseController, WebStyleNormalizer } from "@voloux/ui/core";
 
+import { ViewportKeyboardController } from "../../../controllers/viewport_keyboard_controller.js";
 import { TextInputPrimitiveModel } from "../models/text_input_primitive_model.js";
 import { resolveCaret } from "../utils/resolve_caret.js";
 
 import type { CSSProperties } from "react";
 
 import type { PrimitiveStyle } from "../../../types/primitive_style.js";
+import type { TextInputEnterKeyHint } from "../types/text_input_enter_key_hint.js";
 import type { TextInputKeyEvent } from "../types/text_input_key_event.js";
 import type { TextInputPrimitiveProps } from "../types/text_input_primitive_props.js";
 import type { TextInputPrimitiveState } from "../types/text_input_primitive_state.js";
@@ -189,6 +191,27 @@ export class TextInputPrimitiveController extends BaseController<
     return TextInputPrimitiveModel.resolveWebInputType(secureTextEntry, inputType);
   }
 
+  static resolveWebAutoCorrect(autoCorrect: boolean | undefined): "on" | "off" | undefined {
+    return TextInputPrimitiveModel.resolveWebAutoCorrect(autoCorrect);
+  }
+
+  /** What the Enter key says in a field that is submitted with it, unless the app decides. */
+  static resolveSubmitHint(inputType: TextInputPrimitiveProps["inputType"]): TextInputEnterKeyHint {
+    return TextInputPrimitiveModel.resolveSubmitHint(inputType);
+  }
+
+  /** Whether the Enter key ends the typing, so that the keyboard on the screen closes with it. */
+  static closesKeyboard(enterKeyHint: TextInputEnterKeyHint | undefined): boolean {
+    return TextInputPrimitiveModel.closesKeyboard(enterKeyHint);
+  }
+
+  /** Closes the keyboard on the screen. A keyboard on the desk keeps the focus in the field. */
+  static closeKeyboard(node: HTMLElement): void {
+    if (ViewportKeyboardController.isShown()) {
+      node.blur();
+    }
+  }
+
   static resolveNativeKeyboardType(
     inputType: TextInputPrimitiveProps["inputType"],
     inputMode: TextInputPrimitiveProps["inputMode"],
@@ -199,8 +222,39 @@ export class TextInputPrimitiveController extends BaseController<
   static resolveNativeReturnKeyType(
     inputType: TextInputPrimitiveProps["inputType"],
     multiline: boolean | undefined,
+    enterKeyHint?: TextInputEnterKeyHint,
   ): string {
-    return TextInputPrimitiveModel.resolveNativeReturnKeyType(inputType, multiline);
+    return TextInputPrimitiveModel.resolveNativeReturnKeyType(inputType, multiline, enterKeyHint);
+  }
+
+  /** What Enter does on React Native: a new line, or the end of the text with or without a blur. */
+  static resolveNativeSubmitBehavior(
+    multiline: boolean | undefined,
+    enterKeyHint: TextInputEnterKeyHint | undefined,
+  ): "newline" | "submit" | "blurAndSubmit" {
+    return TextInputPrimitiveModel.resolveNativeSubmitBehavior(multiline, enterKeyHint);
+  }
+
+  /** The part of `autoComplete` that React Native knows. */
+  static resolveNativeAutoComplete(autoComplete: string | undefined): string | undefined {
+    return TextInputPrimitiveModel.resolveNativeAutoComplete(autoComplete);
+  }
+
+  /** Whether the text is one that no keyboard of a browser would change, such as an address. */
+  static isLiteralInput(
+    secureTextEntry: boolean | undefined,
+    inputType: TextInputPrimitiveProps["inputType"],
+  ): boolean {
+    return TextInputPrimitiveModel.isLiteralInput(secureTextEntry, inputType);
+  }
+
+  /** Whether a key press is Enter and not the one that confirms what an input method suggests. */
+  static isEnter(event: {
+    readonly key: string;
+    readonly isComposing: boolean;
+    readonly keyCode: number;
+  }): boolean {
+    return TextInputPrimitiveModel.isEnter(event);
   }
 
   static shouldSubmitOnEnter(params: {
@@ -215,8 +269,19 @@ export class TextInputPrimitiveController extends BaseController<
     return TextInputPrimitiveModel.shouldSubmitOnEnter(params);
   }
 
-  static createNativeKeyEvent(key: string): TextInputKeyEvent {
-    return TextInputPrimitiveModel.createNativeKeyEvent(key);
+  static createNativeKeyEvent(key: string, onPreventDefault?: () => void): TextInputKeyEvent {
+    return TextInputPrimitiveModel.createNativeKeyEvent(key, onPreventDefault);
+  }
+
+  /** Reports Enter as a key, and returns whether the handler has prevented its default. */
+  static sendNativeEnter(onKeyDown: (event: TextInputKeyEvent) => void): boolean {
+    const outcome = { isPrevented: false };
+    onKeyDown(
+      TextInputPrimitiveModel.createNativeKeyEvent("Enter", () => {
+        outcome.isPrevented = true;
+      }),
+    );
+    return outcome.isPrevented;
   }
 
   setLatestValue(nextValue: string): void {

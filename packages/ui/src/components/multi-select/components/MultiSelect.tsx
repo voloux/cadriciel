@@ -54,6 +54,7 @@ import {
   RowHeightStyleResolver,
   UiLabelStyleResolver,
   toIdPart,
+  literalTextInput,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { MultiSelectController } from "../controllers/multi_select_controller.js";
@@ -697,8 +698,10 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
               >
                 <Icon color={schemeTokens.foregroundMuted} name="search" size="sm" />
                 <TextInputPrimitive
+                  {...literalTextInput}
                   ariaActiveDescendant={activeOptionId}
                   ariaLabel={props.searchPlaceholder ?? "Filter options"}
+                  enterKeyHint="enter"
                   onChangeText={(nextText) => {
                     setHighlightedChipValue(null);
                     controller.setSearchQuery(nextText);

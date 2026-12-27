@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { PrimitiveStyle, TextInputEnterKeyHint } from "@voloux/ui/primitives";
 import type { SurfaceEmphasis } from "@voloux/ui/surface";
 
 export interface PasswordInputProps {
@@ -19,6 +19,8 @@ export interface PasswordInputProps {
   readonly readOnly?: boolean | undefined;
   readonly required?: boolean | undefined;
   readonly autoComplete?: string | undefined;
+  /** What the Enter key of an on-screen keyboard says. */
+  readonly enterKeyHint?: TextInputEnterKeyHint | undefined;
   readonly emphasis?: SurfaceEmphasis | undefined;
   readonly shape?: "rounded" | "pill" | "sharp" | undefined;
   readonly name?: string | undefined;

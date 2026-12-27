@@ -80,6 +80,30 @@ await describe("useKeyboardHeight", async () => {
     }
   });
 
+  await it("knows the height of a window that Safari tells wrong while it moves the page", () => {
+    const page = DomTestController.renderWeb(createElement("main"));
+    const { defaultView: view, documentElement } = page.container.ownerDocument;
+    assert.ok(view !== null);
+    const viewport = Object.assign(new view.EventTarget(), { height: 678, offsetTop: 0, scale: 1 });
+    Object.defineProperties(view, {
+      innerHeight: { value: 577 },
+      visualViewport: { value: viewport },
+    });
+    Object.defineProperty(view.document, "scrollingElement", { value: documentElement });
+    Object.defineProperty(documentElement, "clientHeight", { value: 678 });
+    try {
+      page.rerender(createElement(useFieldAndHeight));
+      page.getByTestId("field").focus();
+      act(() => {
+        Object.assign(viewport, { height: 410, offsetTop: 183 });
+        viewport.dispatchEvent(new Event("scroll"));
+      });
+      assert.equal(page.getByTestId("height").textContent, "85");
+    } finally {
+      page.unmount();
+    }
+  });
+
   await it("does not take a page that is zoomed with two fingers for an open keyboard", () => {
     assert.equal(KeyboardHeightController.computeVisualViewportHeight(800, 400, 0, 2), 0);
     assert.equal(KeyboardHeightController.computeVisualViewportHeight(800, 400, 250, 2), 0);

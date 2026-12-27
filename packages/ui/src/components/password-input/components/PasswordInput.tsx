@@ -30,6 +30,7 @@ import {
   PaintStyleResolver,
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
+  literalTextInput,
 } from "../../../shared/index.js";
 import {
   FormFieldContext,
@@ -234,12 +235,14 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
         tone={isInvalid ? "danger" : "neutral"}
       >
         <TextInputPrimitive
+          {...literalTextInput}
           ariaDescribedBy={describedBy}
           ariaInvalid={isInvalid ? true : undefined}
           ariaLabel={props.ariaLabel}
           ariaRequired={isRequired ? true : undefined}
           autoComplete={props.autoComplete ?? "current-password"}
           disabled={isDisabled}
+          enterKeyHint={props.enterKeyHint}
           id={inputId}
           inputType={revealed ? "text" : "password"}
           name={props.name}

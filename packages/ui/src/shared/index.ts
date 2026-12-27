@@ -12,6 +12,7 @@ export {
   TriggerSlot,
   useTrigger,
 } from "./components/trigger-slot/index.js";
+export { literalTextInput } from "./constants/literal_text_input.js";
 export { AdaptivePresentationController } from "./controllers/adaptive_presentation_controller.js";
 export { BodyScrollLockController } from "./controllers/body_scroll_lock_controller.js";
 export { ControlAttributesController } from "./controllers/control_attributes_controller.js";

@@ -520,6 +520,7 @@ export function Pagination(props: PaginationProps): ReactElement {
             <TextInputPrimitive
               ariaLabel={messages.jumpToPage}
               disabled={isDisabled}
+              enterKeyHint="go"
               inputMode="numeric"
               onBlur={() => {
                 controller.setJumpFocused(false);

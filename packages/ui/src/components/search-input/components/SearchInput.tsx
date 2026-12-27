@@ -29,6 +29,7 @@ import {
   FieldReachStyleResolver,
   InputSurfaceStyleResolver,
   PaintStyleResolver,
+  literalTextInput,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SearchInputController } from "../controllers/search_input_controller.js";
@@ -258,6 +259,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
         </Box>
 
         <TextInputPrimitive
+          {...literalTextInput}
           ariaActiveDescendant={activeOptionId}
           ariaControls={showSuggestions ? listboxId : undefined}
           ariaDescribedBy={formField?.describedBy}
@@ -266,6 +268,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
           ariaInvalid={isInvalid ? true : undefined}
           ariaLabel={props.ariaLabel ?? messages.search}
           disabled={isDisabled}
+          enterKeyHint="search"
           id={inputId}
           inputMode="search"
           inputType="search"

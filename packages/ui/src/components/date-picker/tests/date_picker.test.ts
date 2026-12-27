@@ -291,6 +291,27 @@ await describe("DatePicker", async () => {
     }
   });
 
+  await it("does not open the calendar with the Enter that ends a typed date", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(VolouxProvider, null, createElement(DatePicker, { testId: "done-dp" })),
+    );
+    try {
+      const input = tree.getByTestId("done-dp-input");
+      act(() => {
+        input.focus();
+      });
+      setInputValue(input, "2026-03-13");
+      // In the test DOM, React reports the text once more with the next key.
+      DomTestController.dispatchKey(input, "End");
+      DomTestController.dispatchKey(input, "Enter");
+      assert.equal(input.getAttribute("aria-expanded"), "false");
+      DomTestController.dispatchKey(input, "Enter");
+      assert.equal(input.getAttribute("aria-expanded"), "true");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("extends TemporalModel and TemporalController for date-picker state management", () => {
     const model = new DatePickerModel({
       defaultValue: "2026-03-10",

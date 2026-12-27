@@ -48,6 +48,7 @@ import {
   PanelSizeStyleResolver,
   UiLabelStyleResolver,
   toIdPart,
+  literalTextInput,
 } from "../../../shared/index.js";
 import { Highlight } from "../../highlight/index.js";
 import { Kbd } from "../../kbd/index.js";
@@ -438,10 +439,12 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                 ) : null}
 
                 <TextInputPrimitive
+                  {...literalTextInput}
                   ariaActiveDescendant={activeOptionId}
                   ariaControls={listboxId}
                   ariaExpanded
                   ariaLabel={props.ariaLabel ?? "Search commands"}
+                  enterKeyHint="enter"
                   onChangeText={(nextText) => {
                     controller.changeQuery(nextText);
                   }}

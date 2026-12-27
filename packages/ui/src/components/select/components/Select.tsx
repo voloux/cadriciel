@@ -43,6 +43,7 @@ import {
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
   toIdPart,
+  literalTextInput,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SelectController } from "../controllers/select_controller.js";
@@ -614,8 +615,10 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               >
                 <Icon color={schemeTokens.foregroundMuted} name="search" size="sm" />
                 <TextInputPrimitive
+                  {...literalTextInput}
                   ariaActiveDescendant={activeOptionId}
                   ariaLabel={props.searchPlaceholder ?? "Search options"}
+                  enterKeyHint="done"
                   onChangeText={handleSearchChange}
                   onCompositionEnd={() => {
                     searchComposingRef.current = false;

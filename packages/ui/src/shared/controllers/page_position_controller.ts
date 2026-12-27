@@ -133,7 +133,7 @@ export class PagePositionController {
     const { height, scale } = this.#viewport;
     return (
       KeyboardHeightController.computeVisualViewportHeight(
-        this.#view.innerHeight,
+        KeyboardHeightController.readWindowHeight(this.#view),
         height,
         0,
         scale,

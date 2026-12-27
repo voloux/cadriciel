@@ -221,6 +221,45 @@ To keep smaller text in the fields, switch off the zoom of Safari in the viewpor
 
 In Safari, people can still zoom with two fingers then. On Android they cannot, so add `maximum-scale=1` only on iPhones.
 
+## Keyboards of Phones
+
+The keyboard of a phone starts a sentence with a capital and replaces words that it does not know. A user name or an order number has to stay as it is typed, so tell the field:
+
+```tsx
+import { useState } from "react";
+
+import { PasswordInput, Stack, TextField } from "@voloux/ui";
+
+export function SignIn({ onSignIn }: { readonly onSignIn: (user: string) => void }) {
+  const [user, setUser] = useState("");
+
+  return (
+    <Stack gap={12}>
+      <TextField
+        autoCapitalize="none"
+        autoComplete="username"
+        autoCorrect={false}
+        enterKeyHint="next"
+        label="User name"
+        onChange={setUser}
+        spellCheck={false}
+        value={user}
+      />
+      <PasswordInput
+        enterKeyHint="go"
+        label="Password"
+        onSubmit={() => {
+          onSignIn(user);
+        }}
+      />
+    </Stack>
+  );
+}
+```
+
+- **Text that stays as it is:** `PasswordInput`, `OtpInput`, `TagInput`, `ColorPicker`, `DatePicker`, the phrase of an `AlertDialog`, and all fields that search or filter, such as `SearchInput` and `Combobox`, need no such props. `TextArea` takes `autoCapitalize`, `autoCorrect`, and `spellCheck`, too.
+- **Enter key:** `enterKeyHint` names the key. `done`, `go`, and `search` also close the keyboard, as in apps. After the others it stays open, and the field keeps the focus. In components that use the key, it already says what it does, for example `search` in a `SearchInput` and `send` in a `ChatComposer`.
+
 ## Callbacks for Changes
 
 `onChange` and every other callback that is named after a change, such as `onViewChange` or `onZoomChange`, reports real changes only, as the radio buttons and lists of a browser do:

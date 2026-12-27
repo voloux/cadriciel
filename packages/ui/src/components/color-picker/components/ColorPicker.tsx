@@ -29,6 +29,7 @@ import {
   NoJitterLabel,
   SurfaceEffectsResolver,
   getUniqueKeys,
+  literalTextInput,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { defaultColorSwatches } from "../constants/default_color_swatches.js";
@@ -343,9 +344,11 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
               tone="neutral"
             >
               <TextInputPrimitive
+                {...literalTextInput}
                 ariaLabel="Hex color value"
                 dir="ltr"
                 disabled={isDisabled}
+                enterKeyHint="done"
                 maxLength={showAlpha ? 9 : 7}
                 onBlur={handleHexBlur}
                 onChangeText={handleHexChange}

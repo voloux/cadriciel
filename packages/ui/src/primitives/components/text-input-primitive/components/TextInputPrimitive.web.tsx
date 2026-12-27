@@ -33,6 +33,10 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
     inputType,
     inputMode,
     autoComplete,
+    autoCapitalize,
+    autoCorrect,
+    spellCheck,
+    enterKeyHint,
     maxLength,
     minLength,
     required,
@@ -73,6 +77,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
   const nodeRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const selectionAtFocusRef = useRef<TextSelectionSnapshot | null>(null);
   const hasFittedHeightRef = useRef(false);
+  const isEnterDownRef = useRef(false);
   const { shownValue, trackEdit, startComposition, endComposition } = useTextEdit(nodeRef, value);
 
   const assignRef = useCallback(
@@ -117,6 +122,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
   const handleBlur = useCallback((): void => {
     // The focus can move on before the text is drawn again, and selecting it would bring it back.
     selectionAtFocusRef.current = null;
+    isEnterDownRef.current = false;
     onBlur?.();
   }, [onBlur]);
 
@@ -156,6 +162,15 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
     [onInvalid],
   );
 
+  // Android moves on to the next field of a form with a key that says nothing of its own.
+  const shownKeyHint =
+    enterKeyHint ??
+    (multiline === true || onSubmit === undefined
+      ? undefined
+      : TextInputPrimitiveController.resolveSubmitHint(inputType));
+  const closesKeyboard =
+    multiline !== true && TextInputPrimitiveController.closesKeyboard(shownKeyHint);
+
   useEffect(() => {
     const node = nodeRef.current;
     if (node === null || (onKeyDown === undefined && onSubmit === undefined)) {
@@ -194,7 +209,33 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
     };
   }, [onKeyDown, multiline, onSubmit, disabled, readOnly]);
 
+  // Browsers leave it to the page to close the keyboard on a screen. It closes when Enter is
+  // released, because a form is only submitted from a field that still has the focus.
+  useEffect(() => {
+    const node = nodeRef.current;
+    if (node === null || !closesKeyboard) {
+      return undefined;
+    }
+    const handleKeyDown = (event: Event): void => {
+      isEnterDownRef.current =
+        event instanceof KeyboardEvent && TextInputPrimitiveController.isEnter(event);
+    };
+    const handleKeyUp = (): void => {
+      if (isEnterDownRef.current) {
+        isEnterDownRef.current = false;
+        TextInputPrimitiveController.closeKeyboard(node);
+      }
+    };
+    node.addEventListener("keydown", handleKeyDown);
+    node.addEventListener("keyup", handleKeyUp);
+    return (): void => {
+      node.removeEventListener("keydown", handleKeyDown);
+      node.removeEventListener("keyup", handleKeyUp);
+    };
+  }, [closesKeyboard]);
+
   const cssStyle = TextInputPrimitiveController.resolveWebFieldStyle(style);
+  const autoCorrectAttribute = TextInputPrimitiveController.resolveWebAutoCorrect(autoCorrect);
 
   // A new value, font, or padding all change the height.
   useLayoutEffect(fitHeight);
@@ -254,12 +295,15 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
         aria-required={ariaRequired}
+        autoCapitalize={autoCapitalize}
         autoComplete={autoComplete}
+        autoCorrect={autoCorrectAttribute}
         className={className}
         data-testid={testId}
         defaultValue={defaultValue}
         dir={dir}
         disabled={disabled}
+        enterKeyHint={shownKeyHint}
         id={id}
         inputMode={inputMode}
         maxLength={maxLength}
@@ -278,6 +322,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
         required={required}
         role={role}
         rows={rows}
+        spellCheck={spellCheck}
         style={growsWithText ? { boxSizing: "border-box", ...cssStyle } : cssStyle}
         translate={translate}
         value={shownValue}
@@ -300,12 +345,15 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
       aria-required={ariaRequired}
+      autoCapitalize={autoCapitalize}
       autoComplete={autoComplete}
+      autoCorrect={autoCorrectAttribute}
       className={className}
       data-testid={testId}
       defaultValue={defaultValue}
       dir={dir}
       disabled={disabled}
+      enterKeyHint={shownKeyHint}
       id={id}
       inputMode={inputMode}
       max={max}
@@ -326,6 +374,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
       ref={assignRef}
       required={required}
       role={role}
+      spellCheck={spellCheck}
       step={step}
       style={
         resolvedType === "password"

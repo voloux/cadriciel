@@ -428,6 +428,8 @@ _Source: `packages/ui/src/config/types/component_defaults_config.ts` and `packag
 `ConfigController.validate(input: unknown): ConfigValidationResult` parses an untrusted JSON payload and returns a discriminated union. It enforces required fields, recursive key allowlists, color formats, enum sets, numeric bounds across every axis, spring triplets, cubic-bezier tuples, and ascending `layout.breakpoints`:
 
 ```ts
+import type { ResolvedVolouxConfig } from "@voloux/ui/config";
+
 export interface ConfigValidationIssue {
   readonly path: string;
   readonly message: string;

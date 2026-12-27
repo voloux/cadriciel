@@ -1,3 +1,4 @@
+import { KeyboardHeightModel } from "../models/keyboard_height_model.js";
 import { KeyboardHeightController } from "./keyboard_height_controller.js";
 
 /** Reads the height of the on-screen keyboard from the part of a browser's window that is visible. */
@@ -35,7 +36,7 @@ export class ViewportKeyboardController {
       return 0;
     }
     return KeyboardHeightController.computeVisualViewportHeight(
-      view.innerHeight,
+      KeyboardHeightController.readWindowHeight(view),
       viewport.height,
       viewport.offsetTop,
       viewport.scale,
@@ -43,6 +44,21 @@ export class ViewportKeyboardController {
   };
 
   static readonly getServerHeight = (): number => 0;
+
+  /** Whether the visitor types on keys that cover a part of the window. */
+  static isShown(): boolean {
+    const view = ViewportKeyboardController.#getView();
+    const viewport = view?.visualViewport ?? null;
+    return (
+      view !== null &&
+      viewport !== null &&
+      KeyboardHeightModel.isKeyboardShown(
+        KeyboardHeightController.readWindowHeight(view),
+        viewport.height,
+        viewport.scale,
+      )
+    );
+  }
 
   static #getView(): Window | null {
     return "document" in globalThis ? globalThis.document.defaultView : null;

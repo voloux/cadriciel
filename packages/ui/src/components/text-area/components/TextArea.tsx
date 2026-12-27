@@ -314,6 +314,8 @@ export function TextArea(props: TextAreaProps): ReactElement {
           ariaInvalid={isInvalid ? true : undefined}
           ariaLabel={props.ariaLabel}
           ariaRequired={isRequired ? true : undefined}
+          autoCapitalize={props.autoCapitalize}
+          autoCorrect={props.autoCorrect}
           disabled={isDisabled}
           id={inputId}
           maxLength={props.maxLength}
@@ -333,6 +335,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
           readOnly={isReadOnly}
           ref={props.ref}
           rows={computedRows}
+          spellCheck={props.spellCheck}
           style={{
             flexGrow: 1,
             width: "100%",

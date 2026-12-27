@@ -34,6 +34,7 @@ import {
   PanelSizeStyleResolver,
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
+  literalTextInput,
 } from "../../../shared/index.js";
 import { ButtonMetricsStyleResolver } from "../../button/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
@@ -444,6 +445,8 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                       </TextPrimitive>
                       <FormFieldContext value={undefined}>
                         <TextField
+                          {...literalTextInput}
+                          enterKeyHint="done"
                           id={confirmInputId}
                           onChange={setTypedPhrase}
                           placeholder={confirmPhrase}

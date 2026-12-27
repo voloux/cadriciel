@@ -4,7 +4,7 @@ import { useVolouxMessages } from "@voloux/ui/i18n";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, literalTextInput } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { TextField } from "../../text-field/index.js";
 import { RichTextEditorController } from "../controllers/rich_text_editor_controller.js";
@@ -150,7 +150,9 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
           />
         ) : null}
         <TextField
+          {...literalTextInput}
           ariaLabel="Link URL"
+          enterKeyHint="done"
           inputMode="url"
           inputType="url"
           invalid={!valid}

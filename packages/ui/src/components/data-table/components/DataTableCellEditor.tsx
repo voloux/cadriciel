@@ -36,6 +36,7 @@ export function DataTableCellEditor(props: DataTableCellEditorProps): ReactEleme
   return (
     <TextInputPrimitive
       ariaLabel={ariaLabel}
+      enterKeyHint="done"
       onBlur={() => {
         if (DomInteractionController.hasLostFocus(inputRef.current)) {
           settle(draft, null);

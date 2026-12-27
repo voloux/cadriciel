@@ -33,6 +33,7 @@ import {
   PaintStyleResolver,
   RowHeightStyleResolver,
   toIdPart,
+  literalTextInput,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { ComboboxController } from "../controllers/combobox_controller.js";
@@ -361,6 +362,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
         tone={isInvalid ? "danger" : "neutral"}
       >
         <TextInputPrimitive
+          {...literalTextInput}
           ariaActiveDescendant={activeOptionId}
           ariaControls={presence.isMounted ? listboxId : undefined}
           ariaDescribedBy={formField?.describedBy}
@@ -370,6 +372,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
           ariaLabel={props.ariaLabel ?? (formField?.labelId !== undefined ? undefined : "Combobox")}
           ariaRequired={formField?.required === true ? true : undefined}
           disabled={isDisabled}
+          enterKeyHint="done"
           id={fieldInputId}
           onBlur={handleBlur}
           onChangeText={handleChangeText}

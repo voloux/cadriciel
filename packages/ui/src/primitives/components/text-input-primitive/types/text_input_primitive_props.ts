@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 
 import type { PrimitiveStyle } from "../../../types/primitive_style.js";
+import type { TextInputEnterKeyHint } from "./text_input_enter_key_hint.js";
 import type { TextInputKeyEvent } from "./text_input_key_event.js";
 
 export interface TextInputPrimitiveProps {
@@ -38,6 +39,14 @@ export interface TextInputPrimitiveProps {
     | "search"
     | undefined;
   readonly autoComplete?: string | undefined;
+  /** Which letters an on-screen keyboard writes as capitals by itself. */
+  readonly autoCapitalize?: "none" | "sentences" | "words" | "characters" | undefined;
+  /** Whether a keyboard may replace a word that it takes for a typing error. */
+  readonly autoCorrect?: boolean | undefined;
+  /** Whether unknown words are marked. Some browsers send the text to a service for that. */
+  readonly spellCheck?: boolean | undefined;
+  /** What the Enter key of an on-screen keyboard says. */
+  readonly enterKeyHint?: TextInputEnterKeyHint | undefined;
   readonly maxLength?: number | undefined;
   readonly minLength?: number | undefined;
   readonly required?: boolean | undefined;

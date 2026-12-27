@@ -36,6 +36,7 @@ import {
   InputSurfaceStyleResolver,
   PillRadiusResolver,
   toIdPart,
+  literalTextInput,
 } from "../../../shared/index.js";
 import { ReactionPickerController } from "../controllers/reaction_picker_controller.js";
 
@@ -440,10 +441,12 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
               >
                 <Icon color={fieldTokens.foregroundMuted} name="search" size="sm" />
                 <TextInputPrimitive
+                  {...literalTextInput}
                   ariaActiveDescendant={activeTileId}
                   ariaControls={gridId}
                   ariaLabel="Search reactions"
                   disabled={isDisabled}
+                  enterKeyHint="done"
                   onChangeText={(nextText) => {
                     controller.setSearchQuery(nextText);
                   }}

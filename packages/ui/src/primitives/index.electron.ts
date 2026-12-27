@@ -219,6 +219,7 @@ export type {
   StructuralIconState,
 } from "./components/structural-icon/index.electron.js";
 export type {
+  TextInputEnterKeyHint,
   TextInputKeyEvent,
   TextInputPrimitiveProps,
   TextInputPrimitiveState,

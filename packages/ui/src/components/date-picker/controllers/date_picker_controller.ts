@@ -25,6 +25,8 @@ import type { DateSegment } from "../types/date_segment.js";
 export class DatePickerController extends TemporalController<DatePickerModel> {
   /** The digits of a part that can take more of them. */
   #typed: { readonly segment: DateSegment; readonly digits: string } | null = null;
+  /** Whether people have typed into the text field since it got the focus. */
+  #hasTypedText = false;
 
   constructor(modelOrOptions: DatePickerModel | DatePickerModelOptions = {}) {
     super(
@@ -81,6 +83,7 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     if (context.disabled || context.readOnly) {
       return;
     }
+    this.#hasTypedText = true;
     this.model.setDraftText(nextText);
     const trimmed = nextText.trim();
     if (trimmed.length === 0) {
@@ -189,6 +192,11 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
       this.closeOverlay();
       return;
     }
+    if (event.key === "Enter" && this.#hasTypedText) {
+      // The date is typed, so there is nothing left to choose.
+      this.#hasTypedText = false;
+      return;
+    }
     if ((event.key === "ArrowDown" || event.key === "Enter") && !open) {
       event.preventDefault();
       this.openOverlay();
@@ -286,6 +294,7 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
   }
 
   setInputFocused(focused: boolean): void {
+    this.#hasTypedText = false;
     this.model.setInputFocused(focused);
   }
 

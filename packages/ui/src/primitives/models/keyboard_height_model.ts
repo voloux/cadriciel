@@ -5,6 +5,7 @@ import type { KeyboardHeightState } from "../types/keyboard_height_state.js";
 export class KeyboardHeightModel extends BaseModel<KeyboardHeightState> {
   static readonly KEYBOARD_THRESHOLD_PX = 40;
   static readonly #ZOOMED_SCALE = 1.01;
+  static readonly #SMALLEST_KEYBOARD_PX = 120;
   /** Elements that show a picker, or whose content the page cannot look into. */
   static readonly #OTHER_TARGETS: ReadonlySet<string> = new Set([
     "EMBED",
@@ -32,6 +33,14 @@ export class KeyboardHeightModel extends BaseModel<KeyboardHeightState> {
       ? innerHeight - viewportHeight * scale
       : innerHeight - viewportHeight - offsetTop;
     return diff > KeyboardHeightModel.KEYBOARD_THRESHOLD_PX ? Math.round(diff) : 0;
+  }
+
+  /**
+   * Whether keys are on the screen. An iPad with a keyboard of its own only shows a bar for a
+   * field, and where the visitor has moved the visible part to makes no difference.
+   */
+  static isKeyboardShown(innerHeight: number, viewportHeight: number, scale = 1): boolean {
+    return innerHeight - viewportHeight * scale > KeyboardHeightModel.#SMALLEST_KEYBOARD_PX;
   }
 
   /**

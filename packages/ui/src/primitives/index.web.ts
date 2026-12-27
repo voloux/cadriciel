@@ -216,6 +216,7 @@ export type {
   StructuralIconState,
 } from "./components/structural-icon/index.web.js";
 export type {
+  TextInputEnterKeyHint,
   TextInputKeyEvent,
   TextInputPrimitiveProps,
   TextInputPrimitiveState,

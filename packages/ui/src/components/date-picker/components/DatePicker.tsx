@@ -35,6 +35,7 @@ import {
   MinimumWidth,
   PaintStyleResolver,
   PillRadiusResolver,
+  literalTextInput,
 } from "../../../shared/index.js";
 import { Calendar, CalendarStyleResolver } from "../../calendar/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
@@ -233,6 +234,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
           />
         ) : (
           <TextInputPrimitive
+            {...literalTextInput}
             ariaControls={popoverPresence.isMounted ? popoverId : undefined}
             ariaDescribedBy={formField?.describedBy}
             ariaErrorMessage={isInvalid ? formField.errorId : undefined}
@@ -242,6 +244,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             ariaLabel={props.ariaLabel ?? (formField?.labelId !== undefined ? undefined : "Date")}
             ariaRequired={formField?.required === true ? true : undefined}
             disabled={isDisabled}
+            enterKeyHint="done"
             id={formField?.fieldId}
             onBlur={() => {
               controller.blurInput(inputRef.current);

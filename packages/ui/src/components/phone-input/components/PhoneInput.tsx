@@ -37,6 +37,7 @@ import {
   MicroTextStyleResolver,
   PaintStyleResolver,
   toIdPart,
+  literalTextInput,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { defaultPhoneCountries } from "../constants/default_phone_countries.js";
@@ -447,10 +448,12 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
                 <Icon name="search" size="sm" />
               </Box>
               <TextInputPrimitive
+                {...literalTextInput}
                 ariaActiveDescendant={activeOptionId}
                 ariaControls={listboxId}
                 ariaExpanded
                 ariaLabel="Search country"
+                enterKeyHint="done"
                 inputType="search"
                 onChangeText={(nextQuery) => {
                   controller.setSearchQuery(nextQuery);

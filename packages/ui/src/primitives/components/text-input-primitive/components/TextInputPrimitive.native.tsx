@@ -13,7 +13,7 @@ import type { NativeSyntheticEvent, TextStyle } from "react-native";
 import type { TextInputPrimitiveProps } from "../types/text_input_primitive_props.js";
 
 export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement {
-  const { onChangeText, onKeyDown, onSubmit, value } = props;
+  const { enterKeyHint, multiline, onChangeText, onKeyDown, onSubmit, value } = props;
   useControlRegistration();
   const [, controller] = useMvcController(
     () => new TextInputPrimitiveController(value ?? props.defaultValue ?? ""),
@@ -31,21 +31,31 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
     [controller, onChangeText],
   );
 
+  const submitBehavior = TextInputPrimitiveController.resolveNativeSubmitBehavior(
+    multiline,
+    enterKeyHint,
+  );
+
+  // Phones report Enter as the end of the text, not as a key, unless it starts a new line.
   const handleSubmitEditing = useCallback((): void => {
-    onSubmit?.(controller.getSubmitValue(value));
-  }, [controller, onSubmit, value]);
+    const isPrevented =
+      onKeyDown !== undefined && TextInputPrimitiveController.sendNativeEnter(onKeyDown);
+    if (!isPrevented && multiline !== true) {
+      onSubmit?.(controller.getSubmitValue(value));
+    }
+  }, [controller, multiline, onKeyDown, onSubmit, value]);
 
   const handleKeyPress = useCallback(
     (event: NativeSyntheticEvent<{ readonly key: string }>): void => {
-      if (onKeyDown === undefined) {
-        return;
+      const { key } = event.nativeEvent;
+      if (key !== "Enter" || submitBehavior === "newline") {
+        onKeyDown?.(TextInputPrimitiveController.createNativeKeyEvent(key));
       }
-      onKeyDown(TextInputPrimitiveController.createNativeKeyEvent(event.nativeEvent.key));
     },
-    [onKeyDown],
+    [onKeyDown, submitBehavior],
   );
 
-  const { autoGrow, dir, multiline, rows, style } = props;
+  const { autoGrow, dir, rows, style } = props;
   const nativeStyle: TextStyle | undefined = useMemo(() => {
     const ownStyle = NativeStyleNormalizerController.normalizeTextStyle(
       style,
@@ -77,18 +87,27 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
   );
   const returnKeyType = TextInputPrimitiveController.resolveNativeReturnKeyType(
     props.inputType,
-    props.multiline,
+    multiline,
+    enterKeyHint,
+  );
+  // Browsers leave such a text alone without being told.
+  const isLiteral = TextInputPrimitiveController.isLiteralInput(
+    props.secureTextEntry,
+    props.inputType,
   );
 
   return (
     <TextInput
       accessibilityLabel={props.ariaLabel}
       accessibilityState={{ disabled: props.disabled === true }}
+      autoCapitalize={props.autoCapitalize ?? (isLiteral ? "none" : undefined)}
+      autoComplete={TextInputPrimitiveController.resolveNativeAutoComplete(props.autoComplete)}
+      autoCorrect={props.autoCorrect ?? (isLiteral ? false : undefined)}
       defaultValue={props.defaultValue}
       editable={editable}
       keyboardType={keyboardType}
       maxLength={props.maxLength}
-      multiline={props.multiline}
+      multiline={multiline}
       nativeID={props.id}
       numberOfLines={props.rows}
       onBlur={props.onBlur}
@@ -101,9 +120,11 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
       ref={props.ref}
       returnKeyType={returnKeyType}
       secureTextEntry={props.secureTextEntry === true || props.inputType === "password"}
+      spellCheck={props.spellCheck ?? (isLiteral ? false : undefined)}
       style={nativeStyle}
+      submitBehavior={submitBehavior}
       testID={props.testId}
-      textAlignVertical={props.multiline === true ? "top" : "center"}
+      textAlignVertical={multiline === true ? "top" : "center"}
       underlineColorAndroid="transparent"
       value={props.value}
     />

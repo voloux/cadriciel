@@ -12,7 +12,11 @@ import {
 } from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
-import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
+import {
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+  literalTextInput,
+} from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { OtpInputController } from "../controllers/otp_input_controller.js";
 
@@ -170,6 +174,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
             tone={isInvalid ? "danger" : "neutral"}
           >
             <TextInputPrimitive
+              {...literalTextInput}
               ariaDescribedBy={describedBy}
               ariaErrorMessage={isInvalid ? formField?.errorId : undefined}
               ariaInvalid={isInvalid}

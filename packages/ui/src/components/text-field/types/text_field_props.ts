@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { PrimitiveStyle, TextInputEnterKeyHint } from "@voloux/ui/primitives";
 import type { SurfaceEmphasis } from "@voloux/ui/surface";
 
 import type { TextFieldSize } from "./text_field_size.js";
@@ -51,6 +51,14 @@ export interface TextFieldProps {
     | "search"
     | undefined;
   readonly autoComplete?: string | undefined;
+  /** Which letters an on-screen keyboard writes as capitals by itself. */
+  readonly autoCapitalize?: "none" | "sentences" | "words" | "characters" | undefined;
+  /** Whether a keyboard may replace a word that it takes for a typing error. */
+  readonly autoCorrect?: boolean | undefined;
+  /** Whether unknown words are marked. Some browsers send the text to a service for that. */
+  readonly spellCheck?: boolean | undefined;
+  /** What the Enter key of an on-screen keyboard says. */
+  readonly enterKeyHint?: TextInputEnterKeyHint | undefined;
   readonly name?: string | undefined;
   readonly id?: string | undefined;
   readonly ariaLabel?: string | undefined;

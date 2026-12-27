@@ -17,6 +17,7 @@ import {
   DomInteractionController,
   PillRadiusResolver,
   RowHeightStyleResolver,
+  literalTextInput,
 } from "../../../shared/index.js";
 import { Button } from "../../button/index.js";
 import { Checkbox } from "../../checkbox/index.js";
@@ -358,9 +359,11 @@ export function DataTable<
                 }}
               >
                 <TextField
+                  {...literalTextInput}
                   ariaLabel={messages.filterRows}
                   clearable
                   clearLabel={messages.clearFilter}
+                  enterKeyHint="search"
                   inputType="search"
                   onChange={(nextValue) => {
                     controller.handleFilterChange(nextValue, onFilterChange);

@@ -180,6 +180,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
             <FormFieldContext value={undefined}>
               <TextField
                 ariaLabel={`Reply to ${comment.author}`}
+                enterKeyHint="send"
                 onChange={(nextDraft) => {
                   controller.setReplyDraft(nextDraft);
                 }}
