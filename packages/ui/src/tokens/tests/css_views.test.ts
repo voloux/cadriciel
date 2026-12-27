@@ -235,6 +235,16 @@ await describe("WebCssView and RuntimeCssView", async () => {
     }
   });
 
+  await it("fades the color of a backdrop without making it translucent", () => {
+    const css = RuntimeCssView.render();
+    assert.deepEqual(keyframeSteps(css, "vx-backdrop-in"), [
+      "  from { background-color: transparent; }",
+    ]);
+    assert.deepEqual(keyframeSteps(css, "vx-backdrop-out"), [
+      "  to { background-color: transparent; }",
+    ]);
+  });
+
   await it("fades elements in to their own opacity and out from it", () => {
     const css = RuntimeCssView.render();
     for (const name of [

@@ -1,8 +1,8 @@
-import { FocusRingShadowResolver } from "@voloux/ui/surface";
+import { FocusRingShadowResolver, SurfaceRecipeController } from "@voloux/ui/surface";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
-import type { SchemeTokenSet } from "@voloux/ui/tokens";
+import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
 
 export class SurfaceEffectsResolver {
   static resolveBackdropBlurStyle(options: {
@@ -23,6 +23,34 @@ export class SurfaceEffectsResolver {
       backdropFilter: blurValue,
       WebkitBackdropFilter: blurValue,
     };
+  }
+
+  /**
+   * How the backdrop around the panel of a dialog appears and leaves. A panel of glass blurs only
+   * what is inside of the nearest translucent box, so the color of the backdrop fades around it,
+   * and not the backdrop. A backdrop with a blur of its own hides the page from the panel anyway.
+   */
+  static resolveBackdropAnimation(options: {
+    readonly tokens: CompiledTokenSet;
+    readonly scheme: "light" | "dark";
+    readonly backdropBlur: boolean;
+    readonly reducedTransparency: boolean;
+    readonly isExiting: boolean;
+  }): string {
+    const { tokens, scheme, reducedTransparency } = options;
+    const isPanelGlass =
+      SurfaceRecipeController.resolve(tokens, {
+        emphasis: "soft",
+        reducedTransparency,
+        scheme,
+        state: "rest",
+        tier: "overlay",
+        tone: "neutral",
+      }).backdropBlur > 0;
+    const name = isPanelGlass && !options.backdropBlur ? "vx-backdrop" : "vx-fade";
+    return options.isExiting
+      ? `${name}-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards`
+      : `${name}-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)`;
   }
 
   static resolveFocusRingShadow(

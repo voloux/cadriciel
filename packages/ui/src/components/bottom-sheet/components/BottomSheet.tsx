@@ -259,9 +259,13 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
   let backdropAnimation: string | undefined;
   let sheetAnimation: string | undefined;
   if (!isMotionReduced) {
-    backdropAnimation = isExiting
-      ? "vx-fade-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
-      : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)";
+    backdropAnimation = SurfaceEffectsResolver.resolveBackdropAnimation({
+      backdropBlur: shouldBlurBackdrop,
+      isExiting,
+      reducedTransparency,
+      scheme,
+      tokens,
+    });
     sheetAnimation = isExiting
       ? "vx-sheet-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
       : "vx-sheet-in var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)";

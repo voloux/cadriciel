@@ -61,6 +61,21 @@ function countInRoom(
   });
 }
 
+/** The name of the keyframes for the backdrop of a dialog, without a blur of its own. */
+function backdropAnimation(
+  preset: "elevated" | "frosted-acrylic",
+  options: { backdropBlur?: boolean; isExiting?: boolean; reducedTransparency?: boolean } = {},
+): string | undefined {
+  return SurfaceEffectsResolver.resolveBackdropAnimation({
+    backdropBlur: false,
+    isExiting: false,
+    reducedTransparency: false,
+    scheme: "light",
+    tokens: TokenCompilerController.compile(ConfigController.resolve({ preset })),
+    ...options,
+  }).split(" ")[0];
+}
+
 function compileTestTokens(overrides?: {
   readonly inputBg?: string;
   readonly inputRadius?: string;
@@ -183,6 +198,16 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
     assert.equal(InputSurfaceStyleResolver.resolveRadius(round, "rounded"), 48);
     assert.equal(InputSurfaceStyleResolver.resolveRadius(round, "rounded", true), singleLine);
     assert.equal(InputSurfaceStyleResolver.resolveBoxRadius(round, "md", 12), singleLine + 12);
+  });
+
+  await it("fades only the color of a clear backdrop around a panel of glass", () => {
+    assert.equal(backdropAnimation("frosted-acrylic"), "vx-backdrop-in");
+    assert.equal(backdropAnimation("frosted-acrylic", { isExiting: true }), "vx-backdrop-out");
+    // Nothing is lost here: the backdrop has the blur, or the panel has none.
+    assert.equal(backdropAnimation("frosted-acrylic", { backdropBlur: true }), "vx-fade-in");
+    assert.equal(backdropAnimation("frosted-acrylic", { reducedTransparency: true }), "vx-fade-in");
+    assert.equal(backdropAnimation("elevated"), "vx-fade-in");
+    assert.equal(backdropAnimation("elevated", { isExiting: true }), "vx-fade-out");
   });
 
   await it("resolves backdrop blur and solid, glow, and double focus ring shadows in SurfaceEffectsResolver", () => {

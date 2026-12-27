@@ -337,9 +337,13 @@ export function Drawer(props: DrawerProps): ReactElement | null {
 
   let backdropAnimation: string | undefined;
   if (!isMotionReduced) {
-    backdropAnimation = isExiting
-      ? "vx-fade-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
-      : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)";
+    backdropAnimation = SurfaceEffectsResolver.resolveBackdropAnimation({
+      backdropBlur: shouldBlurBackdrop,
+      isExiting,
+      reducedTransparency,
+      scheme,
+      tokens,
+    });
   }
 
   const hasHeader = props.title !== undefined || showCloseButton;

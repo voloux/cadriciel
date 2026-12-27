@@ -105,6 +105,13 @@ export class RuntimeCssView extends BaseView<void, string> {
     "@keyframes vx-fade-out {",
     "  to { opacity: 0; }",
     "}",
+    // For the backdrop around a glass panel: the color goes, and the box never becomes translucent.
+    "@keyframes vx-backdrop-in {",
+    "  from { background-color: transparent; }",
+    "}",
+    "@keyframes vx-backdrop-out {",
+    "  to { background-color: transparent; }",
+    "}",
     "@keyframes vx-scale-out {",
     "  from { scale: none; }",
     "  to { opacity: 0; scale: 0.96; }",

@@ -11,6 +11,7 @@ import {
   AlertDialog,
   BackToTop,
   Banner,
+  BottomSheet,
   Breadcrumbs,
   Button,
   Card,
@@ -19,6 +20,7 @@ import {
   CommandPalette,
   CommentThread,
   ContextMenu,
+  Drawer,
   DropdownMenu,
   FloatingActionButton,
   HoverCard,
@@ -36,6 +38,8 @@ import {
 } from "../dist/index.js";
 
 import type { ReactElement } from "react";
+
+import type { PartialVolouxConfig } from "../dist/index.js";
 
 const noop = (): void => {};
 
@@ -56,6 +60,7 @@ const PANELS: Readonly<Record<string, (open: boolean) => ReactElement | null>> =
   BackToTop: (open) => createElement(BackToTop, { visible: open }),
   Banner: (open) =>
     open ? createElement(Banner, { title: "News", dismissible: true, testId: "note" }) : null,
+  BottomSheet: (open) => createElement(BottomSheet, { open, title: "Filters" }),
   Breadcrumbs: () =>
     createElement(Breadcrumbs, {
       items: ["Home", "Docs", "Guides", "Start"].map((label) => ({ label, onPress: noop })),
@@ -71,6 +76,7 @@ const PANELS: Readonly<Record<string, (open: boolean) => ReactElement | null>> =
         })
       : null,
   ContextMenu: (open) => createElement(ContextMenu, { open, items: ITEMS, trigger: "Photo" }),
+  Drawer: (open) => createElement(Drawer, { open, title: "Menu" }),
   DropdownMenu: (open) => createElement(DropdownMenu, { open, items: ITEMS, trigger: "Menu" }),
   FloatingActionButton: () =>
     createElement(FloatingActionButton, {
@@ -112,23 +118,53 @@ function clickAll(selector: string): void {
   }
 }
 
+/** Whether an animation of the stylesheet changes the opacity. */
+function isFade(animation: string): boolean {
+  const [name = ""] = animation.split(" ");
+  const [, steps = ""] = RuntimeCssView.render().split(`@keyframes ${name} {`);
+  return steps.slice(0, steps.indexOf("\n}")).includes("opacity");
+}
+
 /** Glass only shows what is behind it, blurred, while nothing around it fades. */
 function assertBlurred(when: string): void {
   const surfaces = [...document.querySelectorAll<HTMLElement>(GLASS)].filter(
     // What lies inside of another glass surface only sees the color of that one.
     (surface) => surface.parentElement?.closest(GLASS) === null,
   );
-  assert.ok(
-    surfaces.some(({ style }) => style.animation.startsWith("vx-") || style.opacity === "0"),
-    `${when}: the surface moves or fades by itself`,
-  );
+  let hasMotion = false;
   for (const surface of surfaces) {
+    hasMotion ||= surface.style.animation.startsWith("vx-") || surface.style.opacity === "0";
     let box = surface.parentElement;
     while (box?.style.backdropFilter === "") {
-      assert.equal(box.style.animation, "", `${when}: ${box.outerHTML.slice(0, 200)}`);
+      hasMotion ||= box.style.animation.startsWith("vx-");
+      assert.ok(!isFade(box.style.animation), `${when}: ${box.outerHTML.slice(0, 200)}`);
       assert.ok(["", "1"].includes(box.style.opacity), `${when}: ${box.outerHTML.slice(0, 200)}`);
       box = box.parentElement;
     }
+  }
+  assert.ok(hasMotion, `${when}: the surface moves or fades`);
+}
+
+/** Shows a panel and takes it away again, with time for its animations. */
+function assertBlurredThroughout(name: string, config: PartialVolouxConfig): void {
+  const page = (open: boolean): ReactElement =>
+    createElement(VolouxProvider, { config }, PANELS[name]?.(open));
+  const tree = DomTestController.renderWeb(page(false));
+  // Test pages take no time for animations otherwise.
+  Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Chrome/134" });
+  try {
+    tree.rerender(page(true));
+    clickAll('[aria-expanded="false"]');
+    assertBlurred("while it appears");
+    if (!GOES_AT_ONCE.has(name)) {
+      clickAll('[data-testid="note-dismiss"], [aria-expanded="true"]:not([role="menuitem"])');
+      if (document.querySelector('[data-testid="note"]') === null) {
+        tree.rerender(page(false));
+      }
+      assertBlurred("while it goes away");
+    }
+  } finally {
+    tree.unmount();
   }
 }
 
@@ -173,28 +209,20 @@ function readOpacity(element: HTMLElement): number {
 }
 
 await describe("Glass", async () => {
-  for (const [name, panel] of Object.entries(PANELS)) {
-    const page = (open: boolean): ReactElement =>
-      createElement(VolouxProvider, { config: { preset: "frosted-acrylic" } }, panel(open));
+  for (const name of Object.keys(PANELS)) {
     // oxlint-disable-next-line no-await-in-loop -- the tests share one document
     await it(`is blurred while it appears and goes away: ${name}`, () => {
-      const tree = DomTestController.renderWeb(page(false));
-      // Test pages take no time for animations otherwise.
-      Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Chrome/134" });
-      try {
-        tree.rerender(page(true));
-        clickAll('[aria-expanded="false"]');
-        assertBlurred("while it appears");
-        if (!GOES_AT_ONCE.has(name)) {
-          clickAll('[data-testid="note-dismiss"], [aria-expanded="true"]:not([role="menuitem"])');
-          if (document.querySelector('[data-testid="note"]') === null) {
-            tree.rerender(page(false));
-          }
-          assertBlurred("while it goes away");
-        }
-      } finally {
-        tree.unmount();
-      }
+      assertBlurredThroughout(name, { preset: "frosted-acrylic" });
+    });
+  }
+
+  for (const name of ["AlertDialog", "BottomSheet", "Drawer", "Modal"]) {
+    // oxlint-disable-next-line no-await-in-loop -- the tests share one document
+    await it(`is blurred on a backdrop without a blur of its own: ${name}`, () => {
+      assertBlurredThroughout(name, {
+        defaults: { sheet: { backdropBlur: false } },
+        preset: "frosted-acrylic",
+      });
     });
   }
 
