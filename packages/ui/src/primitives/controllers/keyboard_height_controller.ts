@@ -16,8 +16,14 @@ export class KeyboardHeightController extends BaseController<
     innerHeight: number,
     viewportHeight: number,
     offsetTop: number,
+    scale = 1,
   ): number {
-    return KeyboardHeightModel.computeVisualViewportDelta(innerHeight, viewportHeight, offsetTop);
+    return KeyboardHeightModel.computeVisualViewportDelta(
+      innerHeight,
+      viewportHeight,
+      offsetTop,
+      scale,
+    );
   }
 
   setHeight(height: number): void {

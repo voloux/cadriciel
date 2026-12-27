@@ -31,4 +31,11 @@ await describe("useKeyboardHeight", async () => {
     assert.equal(KeyboardHeightController.computeVisualViewportHeight(800, 500, 0), 300);
     assert.equal(KeyboardHeightController.computeVisualViewportHeight(800, 780, 0), 0);
   });
+
+  await it("does not take a page that is zoomed with two fingers for an open keyboard", () => {
+    assert.equal(KeyboardHeightController.computeVisualViewportHeight(800, 400, 0, 2), 0);
+    assert.equal(KeyboardHeightController.computeVisualViewportHeight(800, 400, 250, 2), 0);
+    // A keyboard of 300 pixels over a page of twice the size leaves half of the other 500.
+    assert.equal(KeyboardHeightController.computeVisualViewportHeight(800, 250, 100, 2), 300);
+  });
 });

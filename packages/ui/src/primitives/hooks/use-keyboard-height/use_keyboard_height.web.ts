@@ -39,6 +39,7 @@ export function useKeyboardHeight(): number {
       window.innerHeight,
       viewport.height,
       viewport.offsetTop,
+      viewport.scale,
     );
   }, []);
 
