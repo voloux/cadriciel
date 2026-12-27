@@ -15,6 +15,17 @@ import {
 
 import type { CommandPaletteItem } from "../../../../dist/components/command-palette/index.js";
 
+/** The headings and rows of the list, from top to bottom. */
+function readRows(view: ReturnType<typeof DomTestController.renderWeb>): readonly string[] {
+  return view
+    .queryAll("[data-testid^='cmd-group-'], [role='option']")
+    .map((row) =>
+      row.getAttribute("role") === "option"
+        ? (row.getAttribute("aria-label") ?? "")
+        : `# ${row.textContent}`,
+    );
+}
+
 const COMMAND_ITEMS: readonly CommandPaletteItem[] = [
   { id: "new-file", label: "New File", shortcut: "⌘N" },
   {
@@ -381,6 +392,68 @@ await describe("CommandPalette", async () => {
         files?.compareDocumentPosition(view.getByTestId(testId)) ?? 0;
       assert.equal(order("cmd-item-save"), Node.DOCUMENT_POSITION_PRECEDING);
       assert.equal(order("cmd-item-open"), Node.DOCUMENT_POSITION_FOLLOWING);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("lists each group once, those with the best results first", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CommandPalette, {
+          open: true,
+          portalDisabled: true,
+          items: [
+            { id: "usage", label: "Show disk usage", group: "View" },
+            { id: "open", label: "Open file", group: "Files" },
+            { id: "samples", label: "Samples", group: "View" },
+            { id: "save", label: "Save", group: "Files" },
+            { id: "all", label: "Close and save all files", group: "Files" },
+          ],
+          testId: "cmd",
+        }),
+      ),
+    );
+    const input = view.getByTestId("cmd-input");
+    try {
+      assert.deepEqual(readRows(view), [
+        "# View",
+        "Show disk usage",
+        "Samples",
+        "# Files",
+        "Open file",
+        "Save",
+        "Close and save all files",
+      ]);
+
+      typeQuery(input, "sa");
+      // In the test DOM, React reports the typed text once more with the next key.
+      DomTestController.dispatchKey(input, "Shift");
+      const rows = readRows(view);
+      assert.deepEqual(rows, [
+        "# Files",
+        "Save",
+        "Close and save all files",
+        "# View",
+        "Samples",
+        "Show disk usage",
+      ]);
+
+      const reached = rows.flatMap((row) => {
+        if (row.startsWith("#")) {
+          return [];
+        }
+        const id = input.getAttribute("aria-activedescendant") ?? "";
+        DomTestController.dispatchKey(input, "ArrowDown");
+        return [document.getElementById(id)?.getAttribute("aria-label")];
+      });
+      assert.deepEqual(
+        reached,
+        rows.filter((row) => !row.startsWith("#")),
+        "the arrow keys follow what is on the screen",
+      );
     } finally {
       view.unmount();
     }

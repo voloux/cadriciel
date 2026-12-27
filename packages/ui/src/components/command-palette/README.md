@@ -48,5 +48,6 @@ _Source: `packages/ui/src/components/command-palette/types/command_palette_props
 - **Architecture and state:** Separates state in `CommandPaletteModel`, behavior in `CommandPaletteController`, and style resolution in `CommandPaletteStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.button`, `config.defaults.sheet`, `config.layout.zIndex`, `config.motion.durationScale`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.overlineTransform` from the active `VolouxProvider` context.
 - **Layout:** Stays inside the window and above an open keyboard. `width`, `minWidth`, `maxWidth`, and margins in `style` size the palette, every other style shapes its panel.
+- **Groups:** Rows with the same `group` are listed together under one heading, wherever they are in `items`. In the results of a search, the group with the best result comes first.
 - **Accessibility and keyboard support:** Automatically exposes `role="alert"`, `role="combobox"`, `role="dialog"`, `role="listbox"`, `role="option"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.
