@@ -3,6 +3,7 @@ import { TemporalModel } from "@voloux/ui/core";
 import {
   calendarMonthNames,
   clampIsoDate,
+  parseIsoDate,
   resolveInitialYearMonth,
   resolveTodayIso,
 } from "../../calendar/index.js";
@@ -18,6 +19,7 @@ export class DateRangePickerModel extends TemporalModel {
   #isControlled: boolean;
   #controlledRange: DateRangeValue | undefined;
   #uncontrolledRange: DateRangeValue;
+  #requestedRange: DateRangeValue | undefined;
   #minDate: string | undefined;
   #maxDate: string | undefined;
   #referenceDate: string | undefined;
@@ -155,12 +157,18 @@ export class DateRangePickerModel extends TemporalModel {
       return;
     }
 
-    const next: DateRangePickerState = { ...prev, range, selectedIso: range.start, todayIso };
+    const next = this.#derive({
+      range,
+      selectedIso: range.start,
+      todayIso,
+      ...this.#findMonthsOf(range),
+    });
     this.#rangeState = next;
     this.syncStateSilent(() => next);
   }
 
   setRange(nextRange: DateRangeValue): void {
+    this.#requestedRange = nextRange;
     if (!this.#isControlled) {
       this.#uncontrolledRange = nextRange;
     }
@@ -255,7 +263,29 @@ export class DateRangePickerModel extends TemporalModel {
     this.#commitPatch({ navFocused: null });
   }
 
-  #commitPatch(patch: Partial<DateRangePickerState>): void {
+  /** Where a range is that the app has set. Nothing, if the user has just chosen or can see it. */
+  #findMonthsOf(range: DateRangeValue): Partial<DateRangePickerState> {
+    const requested = this.#requestedRange;
+    if (requested?.start === range.start && requested.end === range.end) {
+      return {};
+    }
+    const shownMonth = this.#rangeState.leftYear * 12 + this.#rangeState.leftMonth;
+    const months = [parseIsoDate(range.start), parseIsoDate(range.end)].flatMap((date) =>
+      date === null ? [] : [date.year * 12 + date.month],
+    );
+    const firstMonth = months[0];
+    if (
+      firstMonth === undefined ||
+      months.some((month) => month === shownMonth || month === shownMonth + 1)
+    ) {
+      return {};
+    }
+    const leftYear = Math.floor(firstMonth / 12);
+    const leftMonth = firstMonth % 12;
+    return { viewYear: leftYear, viewMonth: leftMonth, leftYear, leftMonth };
+  }
+
+  #derive(patch: Partial<DateRangePickerState>): DateRangePickerState {
     const prev = this.#rangeState;
     const leftYear = patch.leftYear ?? prev.leftYear;
     const leftMonth = patch.leftMonth ?? prev.leftMonth;
@@ -265,7 +295,7 @@ export class DateRangePickerModel extends TemporalModel {
     const leftView = patch.leftView ?? prev.leftView;
     const rightView = patch.rightView ?? prev.rightView;
 
-    const next: DateRangePickerState = {
+    return {
       ...prev,
       ...patch,
       leftYear,
@@ -277,6 +307,10 @@ export class DateRangePickerModel extends TemporalModel {
       leftTitle: DateRangePickerModel.#formatHeaderTitle(leftYear, leftMonth, leftView),
       rightTitle: DateRangePickerModel.#formatHeaderTitle(rightYear, rightMonth, rightView),
     };
+  }
+
+  #commitPatch(patch: Partial<DateRangePickerState>): void {
+    const next = this.#derive(patch);
     this.#rangeState = next;
     this.setState(next);
   }

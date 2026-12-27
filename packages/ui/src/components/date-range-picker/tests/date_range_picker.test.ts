@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { act, createElement } from "react";
+import { act, createElement, useEffect, useState } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 import { TemporalController, TemporalModel } from "@voloux/ui/core";
@@ -13,9 +13,66 @@ import {
   DateRangePickerModel,
 } from "../../../../dist/components/date-range-picker/index.js";
 
+import type { ReactElement } from "react";
+
 import type { DateRangeValue } from "../../../../dist/components/date-range-picker/index.js";
 
+/** A picker whose range is kept by the app, which can also set it by itself. */
+function useControlledPicker(props: {
+  readonly initial: DateRangeValue;
+  readonly app: { setRange: (range: DateRangeValue) => void };
+}): ReactElement {
+  const [value, setValue] = useState(props.initial);
+  useEffect(() => {
+    Object.assign(props.app, { setRange: setValue });
+  }, [props.app]);
+  return createElement(DateRangePicker, { value, onChange: setValue, testId: "range" });
+}
+
 await describe("DateRangePicker", async () => {
+  await it("goes to a range that the app sets, but never away from what the user chooses", () => {
+    const app = { setRange: (_range: DateRangeValue): void => {} };
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(useControlledPicker, {
+          initial: { start: "2026-01-10", end: "2026-01-12" },
+          app,
+        }),
+      ),
+    );
+    const setRange = (start: string | null, end: string | null): string => {
+      act(() => {
+        app.setRange({ start, end });
+      });
+      return tree.getByTestId("range-left-title").textContent;
+    };
+    const press = (part: string): string => {
+      act(() => {
+        tree.getByTestId(`range-${part}`).click();
+      });
+      return tree.getByTestId("range-left-title").textContent;
+    };
+    try {
+      assert.equal(setRange("2026-08-10", "2026-08-12"), "August 2026");
+      assert.equal(tree.getByTestId("range-right-title").textContent, "September 2026");
+      assert.equal(setRange("2026-09-20", "2026-10-05"), "August 2026", "its start is on screen");
+      assert.equal(setRange("2026-06-01", "2026-08-02"), "August 2026", "its end is on screen");
+      assert.equal(setRange(null, null), "August 2026");
+
+      press("right-day-2026-09-08");
+      press("next");
+      press("next");
+      assert.equal(press("next"), "November 2026");
+      assert.equal(press("right-day-2026-12-20"), "November 2026", "the start is far away");
+      assert.equal(press("right-day-2027-01-05"), "November 2026", "a day of the next month");
+      assert.equal(setRange("2025-12-30", null), "December 2025");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("renders linked dual months and automatically swaps inverted start/end selection", () => {
     const updates: DateRangeValue[] = [];
     const tree = DomTestController.renderWeb(
