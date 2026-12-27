@@ -4,6 +4,8 @@ export interface MarkdownShortcutSpec {
   readonly id: string;
   readonly label: string;
   readonly icon: BootstrapIconName;
+  /** The keys that do the same as the button. */
+  readonly keys?: string | undefined;
   /** The characters around a marked text, or at the start of a marked line. */
   readonly marker: string;
   /** What gets the marks where there is no text yet. */

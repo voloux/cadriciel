@@ -19,11 +19,19 @@ export class MarkdownInputModel extends BaseModel<MarkdownInputState> {
   static readonly #BLOCK_START = /^(\s*(?:>\s*)*)((?:#{1,6}|[-*+]|\d+[.)])\s+)?/u;
 
   static readonly SHORTCUTS: readonly MarkdownShortcutSpec[] = [
-    { id: "bold", label: "Insert bold", icon: "type-bold", marker: "**", placeholder: "bold" },
+    {
+      id: "bold",
+      label: "Insert bold",
+      icon: "type-bold",
+      keys: "Mod+B",
+      marker: "**",
+      placeholder: "bold",
+    },
     {
       id: "italic",
       label: "Insert italic",
       icon: "type-italic",
+      keys: "Mod+I",
       marker: "*",
       placeholder: "italic",
     },

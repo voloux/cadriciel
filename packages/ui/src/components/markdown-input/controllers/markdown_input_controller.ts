@@ -1,9 +1,11 @@
 import { BaseController } from "@voloux/ui/core";
+import { PlatformDetectorController } from "@voloux/ui/primitives";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, KeyShortcutMatcher } from "../../../shared/index.js";
 import { MarkdownInputModel } from "../models/markdown_input_model.js";
 import { MarkdownFormatter } from "../utils/markdown_formatter.js";
 
+import type { PrimitiveKeyEvent } from "@voloux/ui/primitives";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { MarkdownEdit } from "../types/markdown_edit.js";
@@ -156,36 +158,18 @@ export class MarkdownInputController extends BaseController<
     DomInteractionController.focusDomElement(textareaNode);
   }
 
-  handleEditorKeyDown(
-    event: {
-      readonly key: string;
-      readonly metaKey: boolean;
-      readonly ctrlKey: boolean;
-      readonly preventDefault: () => void;
-    },
-    textareaNode: unknown,
-  ): void {
-    const state = this.getState();
-    if (state.disabled || state.readOnly) {
+  handleEditorKeyDown(event: PrimitiveKeyEvent, textareaNode: unknown): void {
+    const { disabled, readOnly } = this.getState();
+    if (disabled || readOnly) {
       return;
     }
-    if (event.metaKey || event.ctrlKey) {
-      const lower = event.key.toLowerCase();
-      if (lower === "b") {
-        const boldShortcut = MarkdownInputController.SHORTCUTS[0];
-        if (boldShortcut !== undefined) {
-          event.preventDefault();
-          this.handleShortcut(boldShortcut, textareaNode);
-        }
-        return;
-      }
-      if (lower === "i") {
-        const italicShortcut = MarkdownInputController.SHORTCUTS[1];
-        if (italicShortcut !== undefined) {
-          event.preventDefault();
-          this.handleShortcut(italicShortcut, textareaNode);
-        }
-      }
+    const isApple = PlatformDetectorController.isApplePlatform();
+    const shortcut = MarkdownInputController.SHORTCUTS.find(
+      ({ keys }) => keys !== undefined && KeyShortcutMatcher.matches(event, keys, isApple),
+    );
+    if (shortcut !== undefined) {
+      event.preventDefault();
+      this.handleShortcut(shortcut, textareaNode);
     }
   }
 

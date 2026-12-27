@@ -266,6 +266,49 @@ await describe("MarkdownInput", async () => {
     );
   });
 
+  await it("knows its shortcuts on every keyboard, and leaves those of the browser alone", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(MarkdownInput, { defaultValue: "one", testId: "md" }),
+      ),
+    );
+    try {
+      const field = tree.getByTestId("md-input");
+      assert.ok(field instanceof HTMLTextAreaElement);
+      act(() => {
+        field.focus();
+      });
+      const pressKey = (key: string, code: string, held: KeyboardEventInit = {}): string => {
+        const event = new KeyboardEvent("keydown", {
+          bubbles: true,
+          cancelable: true,
+          code,
+          ctrlKey: true,
+          key,
+          ...held,
+        });
+        act(() => {
+          field.setSelectionRange(0, field.value.length);
+          field.dispatchEvent(event);
+        });
+        return `${field.value}${event.defaultPrevented ? "" : ", left to the browser"}`;
+      };
+      assert.equal(pressKey("b", "KeyB"), "**one**");
+      assert.equal(pressKey("b", "KeyB"), "one");
+      // Dvorak and Russian.
+      assert.equal(pressKey("i", "KeyG"), "*one*");
+      assert.equal(pressKey("\u0448", "KeyI"), "one");
+      // Most browsers open their tools with this one.
+      assert.equal(pressKey("I", "KeyI", { shiftKey: true }), "one, left to the browser");
+      assert.equal(pressKey("b", "KeyB", { altKey: true }), "one, left to the browser");
+      assert.equal(pressKey("c", "KeyI"), "one, left to the browser");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("never cuts the text for marks that do not fit", () => {
     assert.equal(pressShortcut("bold", "{one} two", 9), "{one} two");
     assert.equal(pressShortcut("italic", "{one} two", 9), "*{one}* two");

@@ -33,7 +33,7 @@ import { MarkdownPreview } from "./MarkdownPreview.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { PrimitiveKeyEvent, PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { MarkdownInputMode } from "../types/markdown_input_mode.js";
 import type { MarkdownInputProps } from "../types/markdown_input_props.js";
@@ -143,13 +143,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
   );
 
   const handleEditorKeyDown = useCallback(
-    (event: {
-      readonly key: string;
-      readonly metaKey: boolean;
-      readonly ctrlKey: boolean;
-      readonly isComposing?: boolean | undefined;
-      readonly preventDefault: () => void;
-    }): void => {
+    (event: PrimitiveKeyEvent): void => {
       if (composingRef.current || isComposingKeyEvent(event)) {
         return;
       }
