@@ -20,7 +20,7 @@ export class KeyShortcutMatcher {
       (parts.includes("Mod") ? hasMod : isPlain) &&
       event.shiftKey === parts.includes("Shift") &&
       event.altKey === parts.includes("Alt") &&
-      KeyShortcutMatcher.#matchesKey(event, key)
+      KeyShortcutMatcher.matchesKey(event, key)
     );
   }
 
@@ -29,8 +29,8 @@ export class KeyShortcutMatcher {
    * the keyboard counts where the key cannot type it: without Latin letters, or with Shift and
    * Option, which turn digits and letters into signs.
    */
-  static #matchesKey(
-    { code, key: typed }: Pick<PrimitiveKeyEvent, "code" | "key">,
+  static matchesKey(
+    { code, key: typed }: { readonly code?: string | undefined; readonly key: string },
     key: string,
   ): boolean {
     if (typed.toLowerCase() === key.toLowerCase() || (key === "." && typed === ">")) {
