@@ -13,25 +13,30 @@ import {
   TagInputModel,
 } from "../../../../dist/components/tag-input/index.js";
 
+/** Calls a handler that React has for an element. */
+function callHandler(element: HTMLElement, name: string, event: object = {}): void {
+  const propsKey = Object.keys(element).find((key) => key.startsWith("__reactProps$"));
+  if (propsKey === undefined) {
+    throw new Error("React props not found on element");
+  }
+  const reactProps: unknown = Reflect.get(element, propsKey);
+  if (typeof reactProps === "object" && reactProps !== null && name in reactProps) {
+    const handler: unknown = Reflect.get(reactProps, name);
+    if (typeof handler === "function") {
+      act(() => {
+        Reflect.apply(handler, undefined, [{ ...event, currentTarget: element, target: element }]);
+      });
+    }
+  }
+}
+
 function setInputValue(element: HTMLElement, nextValue: string): void {
   if (!(element instanceof HTMLInputElement)) {
     throw new TypeError("Expected HTMLInputElement");
   }
   const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
   descriptor?.set?.call(element, nextValue);
-  const propsKey = Object.keys(element).find((key) => key.startsWith("__reactProps$"));
-  if (propsKey === undefined) {
-    throw new Error("React props not found on element");
-  }
-  const reactProps: unknown = Reflect.get(element, propsKey);
-  if (typeof reactProps === "object" && reactProps !== null && "onChange" in reactProps) {
-    const handler: unknown = Reflect.get(reactProps, "onChange");
-    if (typeof handler === "function") {
-      act(() => {
-        Reflect.apply(handler, undefined, [{ target: element, currentTarget: element }]);
-      });
-    }
-  }
+  callHandler(element, "onChange");
 }
 
 /** Sends a touch event with one finger and returns whether its default was prevented. */
@@ -110,6 +115,41 @@ await describe("TagInput", async () => {
       assert.equal(click("tags-remove-two"), false);
       assert.equal(click("tags-chip-three"), false);
       assert.equal(click("tags-chip-three"), true);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("splits a text that was typed with an input method once it is finished", () => {
+    let latestTags: readonly string[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(TagInput, {
+          testId: "tags",
+          onChange: (next) => {
+            latestTags = next;
+          },
+        }),
+      ),
+    );
+    try {
+      const input = tree.getByTestId("tags-input");
+      callHandler(input, "onCompositionStart");
+      setInputValue(input, "あ,い");
+      assert.equal(latestTags.length, 0, "the word is still being chosen");
+      callHandler(input, "onCompositionEnd", { data: "あ,い" });
+      assert.deepEqual(latestTags, ["あ"]);
+      assert.equal(input.getAttribute("value"), "い");
+
+      // Firefox reports a word that is chosen at the end only after the composition.
+      callHandler(input, "onCompositionStart");
+      setInputValue(input, "いう,");
+      callHandler(input, "onCompositionEnd", { data: "言う," });
+      assert.deepEqual(latestTags, ["あ"]);
+      setInputValue(input, "言う,");
+      assert.deepEqual(latestTags, ["あ", "言う"]);
     } finally {
       tree.unmount();
     }

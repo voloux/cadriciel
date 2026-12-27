@@ -592,8 +592,9 @@ export function TagInput(props: TagInputProps): ReactElement {
             formField?.notifyBlur();
           }}
           onChangeText={handleTextChange}
-          onCompositionEnd={() => {
+          onCompositionEnd={(data) => {
             composingRef.current = false;
+            applyActionFeedback(controller.handleCompositionEnd(data));
           }}
           onCompositionStart={() => {
             composingRef.current = true;

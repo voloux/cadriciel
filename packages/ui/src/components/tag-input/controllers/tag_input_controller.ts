@@ -193,6 +193,14 @@ export class TagInputController extends BaseController<TagInputState, TagInputMo
     return feedback;
   }
 
+  /** Splits a text that an input method has finished. Firefox reports a last change after this. */
+  handleCompositionEnd(data: string): TagActionFeedback {
+    const { draft } = this.getState();
+    return draft.includes(data)
+      ? this.handleTextChange(draft)
+      : { changed: false, rejected: false };
+  }
+
   handleKeyDown(event: TagKeyEvent): TagActionFeedback {
     const state = this.getState();
     // Enter/"," while an IME composition is open confirms the candidate, not the tag.
