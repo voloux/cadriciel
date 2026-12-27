@@ -12,6 +12,9 @@ import {
   BackToTop,
   Banner,
   Breadcrumbs,
+  Button,
+  Card,
+  Checkbox,
   Coachmark,
   CommandPalette,
   CommentThread,
@@ -19,11 +22,16 @@ import {
   DropdownMenu,
   FloatingActionButton,
   HoverCard,
+  IconButton,
   Modal,
+  Pagination,
   Popover,
+  RadioGroup,
   ReactionPicker,
+  RuntimeCssView,
   Select,
   Toast,
+  ToggleButton,
   VolouxProvider,
 } from "../dist/index.js";
 
@@ -124,6 +132,46 @@ function assertBlurred(when: string): void {
   }
 }
 
+/** What can be pressed, and the part that is held down. */
+const PRESSED: Readonly<Record<string, readonly [ReactElement, string]>> = {
+  BackToTop: [createElement(BackToTop, { visible: true }), "button"],
+  Button: [createElement(Button, null, "Save"), "button"],
+  Card: [createElement(Card, { onPress: noop }, createElement("p", null, "Text")), "p"],
+  Checkbox: [createElement(Checkbox, { label: "Agree" }), '[role="checkbox"]'],
+  FloatingActionButton: [
+    createElement(FloatingActionButton, { ariaLabel: "New", icon: "plus-lg" }),
+    "button",
+  ],
+  IconButton: [createElement(IconButton, { ariaLabel: "Close", icon: "x" }), "button"],
+  Pagination: [createElement(Pagination, { page: 1, totalPages: 3 }), '[aria-label="Page 2"]'],
+  RadioGroup: [
+    createElement(RadioGroup, { label: "Plan", options: [{ value: "a", label: "Free" }] }),
+    '[role="radio"]',
+  ],
+  ToggleButton: [createElement(ToggleButton, null, "Bold"), "button"],
+};
+
+/** Whether an element is matched by the rule of the stylesheet with this declaration. */
+function hasRule(element: HTMLElement, declaration: string): boolean {
+  const css = RuntimeCssView.render();
+  const end = css.lastIndexOf(" {", css.indexOf(declaration));
+  const selector = css.slice(css.lastIndexOf("\n", end), end).trim();
+  return css.includes(declaration) && element.matches(selector);
+}
+
+/** The opacity of an element, with the rules for the boxes that move pressed controls. */
+function readOpacity(element: HTMLElement): number {
+  if (hasRule(element, "opacity: 1 !important;")) {
+    return 1;
+  }
+  const takesOver =
+    element.style.opacity === "" && hasRule(element, "opacity: var(--vx-box-opacity);");
+  const value = takesOver
+    ? element.closest<HTMLElement>("[data-motion-mode]")?.style.getPropertyValue("--vx-box-opacity")
+    : element.style.opacity;
+  return value === undefined || value === "" ? 1 : Number(value);
+}
+
 await describe("Glass", async () => {
   for (const [name, panel] of Object.entries(PANELS)) {
     const page = (open: boolean): ReactElement =>
@@ -149,4 +197,45 @@ await describe("Glass", async () => {
       }
     });
   }
+
+  await it("fades itself while it is pressed, and not a box around it", () => {
+    // Any configuration can have glass, and an opacity of its own for what is pressed.
+    const configs = [
+      { preset: "frosted-acrylic" },
+      {
+        defaults: { button: { emphasis: "soft" } },
+        interaction: { press: { opacity: 0.4 } },
+        preset: "elevated",
+        surface: { material: "frosted" },
+      },
+    ] as const;
+    for (const config of configs) {
+      for (const [name, [control, selector]] of Object.entries(PRESSED)) {
+        const tree = DomTestController.renderWeb(
+          createElement(VolouxProvider, { config }, control),
+        );
+        try {
+          const pressed = tree.container.querySelector<HTMLElement>(selector);
+          assert.ok(pressed !== null, name);
+          act(() => {
+            pressed.dispatchEvent(
+              new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerType: "mouse" }),
+            );
+          });
+          const around = pressed.closest<HTMLElement>("[data-vx-surface]");
+          const glass = [
+            ...pressed.querySelectorAll<HTMLElement>("[data-vx-surface]"),
+            around,
+          ].find((surface) => (surface?.style.backdropFilter ?? "").startsWith("blur("));
+          assert.ok(glass !== null && glass !== undefined, `${name} is made of glass`);
+          for (let box = glass.parentElement; box !== null; box = box.parentElement) {
+            assert.equal(readOpacity(box), 1, `${name}: ${box.outerHTML.slice(0, 200)}`);
+          }
+          assert.ok(readOpacity(glass) < 1, `the glass of ${name} fades`);
+        } finally {
+          tree.unmount();
+        }
+      }
+    }
+  });
 });

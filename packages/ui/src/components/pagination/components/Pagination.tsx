@@ -13,6 +13,7 @@ import {
 } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
+  SurfaceRecipeController,
   useColorScheme,
   useSurfaceContent,
   useVolouxConfig,
@@ -42,7 +43,7 @@ export function Pagination(props: PaginationProps): ReactElement {
   const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
-  const { direction } = useVolouxContext();
+  const { direction, reducedTransparency } = useVolouxContext();
   const schemeTokens = tokens[scheme];
   const haptics = useHaptics(config.interaction.haptics);
   const systemReducedMotion = useReducedMotion();
@@ -88,6 +89,20 @@ export function Pagination(props: PaginationProps): ReactElement {
   const canGoPrev = !isDisabled && state.clampedPage > 1;
   const canGoNext = !isDisabled && state.clampedPage < state.safeTotalPages;
   const pageSizeOptions = props.pageSizeOptions ?? [];
+
+  // In a translucent button, glass would lose its blur, so it fades by itself.
+  const isGlass = useMemo(
+    () =>
+      SurfaceRecipeController.resolve(tokens, {
+        scheme,
+        tier: "base",
+        emphasis: "outline",
+        tone: "neutral",
+        state: "rest",
+        reducedTransparency,
+      }).backdropBlur > 0,
+    [tokens, scheme, reducedTransparency],
+  );
 
   const prevMotion = usePressMotion({
     pressed: state.pressedKey === "prev",
@@ -195,7 +210,7 @@ export function Pagination(props: PaginationProps): ReactElement {
               borderRadius: buttonRadius,
               borderWidth: 0,
               backgroundColor: "transparent",
-              opacity: prevMotion.opacity,
+              opacity: isGlass ? 1 : prevMotion.opacity,
               transform: !isMotionReduced
                 ? `translateY(${String(prevMotion.translateY)}px) scale(${String(prevMotion.scale)})`
                 : undefined,
@@ -212,6 +227,7 @@ export function Pagination(props: PaginationProps): ReactElement {
               radius={buttonRadius}
               state={canGoPrev ? "rest" : "disabled"}
               style={{
+                opacity: isGlass && canGoPrev ? prevMotion.opacity : undefined,
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -326,7 +342,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                     borderRadius: buttonRadius,
                     borderWidth: 0,
                     backgroundColor: "transparent",
-                    opacity: isPagePressed ? pagePressMotion.opacity : 1,
+                    opacity: isPagePressed && !isGlass ? pagePressMotion.opacity : 1,
                     transform: !isMotionReduced
                       ? `translateY(${String(pageLift)}px) scale(${String(pageScale)})`
                       : undefined,
@@ -347,6 +363,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                     radius={buttonRadius}
                     state={isDisabled ? "disabled" : "rest"}
                     style={{
+                      opacity: isPagePressed && isGlass ? pagePressMotion.opacity : undefined,
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -359,7 +376,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                           ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
                           : undefined,
                       transition: !isMotionReduced
-                        ? "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
+                        ? "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                         : undefined,
                     }}
                     tier="base"
@@ -412,7 +429,7 @@ export function Pagination(props: PaginationProps): ReactElement {
               borderRadius: buttonRadius,
               borderWidth: 0,
               backgroundColor: "transparent",
-              opacity: nextMotion.opacity,
+              opacity: isGlass ? 1 : nextMotion.opacity,
               transform: !isMotionReduced
                 ? `translateY(${String(nextMotion.translateY)}px) scale(${String(nextMotion.scale)})`
                 : undefined,
@@ -429,6 +446,7 @@ export function Pagination(props: PaginationProps): ReactElement {
               radius={buttonRadius}
               state={canGoNext ? "rest" : "disabled"}
               style={{
+                opacity: isGlass && canGoNext ? nextMotion.opacity : undefined,
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",

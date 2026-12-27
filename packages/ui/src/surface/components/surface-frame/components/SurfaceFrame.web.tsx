@@ -261,6 +261,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       data-testid={props.testID}
       data-vx-emphasis={emphasis}
       data-vx-focus-ring={isFocusable ? "outside" : undefined}
+      data-vx-glass={SurfaceFrameController.isGlass(surfaceStyle) ? "true" : undefined}
       data-vx-inner-radius={String(recipe.innerRadius)}
       data-vx-radius={String(recipe.borderRadius)}
       data-vx-scroll-column={

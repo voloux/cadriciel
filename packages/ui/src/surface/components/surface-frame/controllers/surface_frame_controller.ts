@@ -43,6 +43,11 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
     return SurfaceRecipeController.resolve(tokens, coords);
   }
 
+  /** Whether a surface shows what is behind it, blurred. */
+  static isGlass(style: CSSProperties): boolean {
+    return style.backdropFilter !== undefined && style.backdropFilter !== "none";
+  }
+
   static buildWebSurfaceStyle(
     recipe: SurfaceRecipe,
     motion: ResolvedVolouxConfig["motion"],
@@ -90,7 +95,11 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
       style.boxShadow = boxShadow;
     }
 
-    const transition = SurfaceFrameController.#buildTransition(motion, suppressTransform);
+    const transition = SurfaceFrameController.#buildTransition(
+      motion,
+      suppressTransform,
+      recipe.backdropBlur > 0,
+    );
     if (transition !== undefined) {
       style.transition = transition;
     }
@@ -455,14 +464,17 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
   static #buildTransition(
     motion: ResolvedVolouxConfig["motion"],
     suppressTransform: boolean,
+    isBlurred: boolean,
   ): string | undefined {
     if (motion.reducedMotion === "instant" || motion.durationScale <= 0) {
       return undefined;
     }
     const baseTiming = "var(--vx-motion-duration-base) var(--vx-motion-ease-standard)";
-    const nonSpatial = suppressTransform
-      ? ["background-color", "border-color", "box-shadow", "backdrop-filter"]
-      : ["background-color", "border-color", "box-shadow", "opacity", "backdrop-filter"];
+    // The box that moves a pressed control fades with it, except around glass.
+    const nonSpatial =
+      suppressTransform && !isBlurred
+        ? ["background-color", "border-color", "box-shadow", "backdrop-filter"]
+        : ["background-color", "border-color", "box-shadow", "opacity", "backdrop-filter"];
     const parts = nonSpatial.map((prop) => `${prop} ${baseTiming}`);
     if (!suppressTransform) {
       parts.push(

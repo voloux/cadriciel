@@ -122,6 +122,10 @@ export class MotionViewController extends BaseController<MotionViewState, Motion
 
     if (activeOpacity !== undefined) {
       base.opacity = activeOpacity;
+      if (activeOpacity < 1) {
+        // Glass fades itself instead of its box, by a rule of the runtime stylesheet.
+        Object.assign(base, { "--vx-box-opacity": activeOpacity });
+      }
     }
 
     const transform = MotionViewController.buildTransformValue(

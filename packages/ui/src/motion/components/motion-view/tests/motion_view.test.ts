@@ -39,6 +39,7 @@ await describe("MotionView", async () => {
       assert.equal(node.getAttribute("data-motion-mode"), "fade");
       assert.equal(node.style.transform, "translate3d(0px, 0px, 0) rotate(0deg) scale(0.9)");
       assert.equal(node.style.opacity, "0.75");
+      assert.equal(node.style.getPropertyValue("--vx-box-opacity"), "0.75");
       assert.ok(node.style.transition.includes("opacity 150ms ease-out"));
       assert.equal(node.style.transition.includes("transform"), false);
 

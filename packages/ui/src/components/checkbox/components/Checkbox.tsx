@@ -198,10 +198,10 @@ export function Checkbox(props: CheckboxProps): ReactElement {
               ? undefined
               : BorderStyleResolver.resolveControlColor(tokens, schemeTokens),
             // The whole control is already faded when disabled.
-            opacity: 1,
+            opacity: isDisabled ? 1 : undefined,
             transition: reducedMotion
               ? undefined
-              : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+              : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
             animation:
               isFilled && !reducedMotion
                 ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"

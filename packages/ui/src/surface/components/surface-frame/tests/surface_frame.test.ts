@@ -115,6 +115,17 @@ await describe("SurfaceFrame", async () => {
           },
           "Suppressed",
         ),
+        createElement(
+          SurfaceFrame,
+          {
+            tier: "raised",
+            emphasis: "solid",
+            state: "press",
+            suppressTransform: true,
+            testID: "solid-press",
+          },
+          "Solid",
+        ),
       ),
     );
 
@@ -135,6 +146,12 @@ await describe("SurfaceFrame", async () => {
       assert.equal(suppressed.style.transform, "");
       assert.equal(suppressed.style.opacity, "");
       assert.equal(suppressed.style.transition.includes("transform "), false);
+      // Glass fades itself, everything else fades with the box that moves it.
+      const solid = tree.getByTestId("solid-press");
+      assert.equal(suppressed.getAttribute("data-vx-glass"), "true");
+      assert.ok(suppressed.style.transition.includes("opacity "));
+      assert.equal(solid.getAttribute("data-vx-glass"), null);
+      assert.equal(solid.style.transition.includes("opacity "), false);
 
       const noiseOverlay = normal.querySelector('[data-vx-noise="true"]');
       assert.ok(noiseOverlay !== null);

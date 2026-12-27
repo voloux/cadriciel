@@ -100,10 +100,10 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
             ? undefined
             : BorderStyleResolver.resolveControlColor(tokens, schemeTokens),
           // The whole option is already faded when disabled.
-          opacity: 1,
+          opacity: isItemDisabled ? 1 : undefined,
           transition: reducedMotion
             ? undefined
-            : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+            : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
         }}
         suppressTransform
         tier={isSelected ? "raised" : "recessed"}
