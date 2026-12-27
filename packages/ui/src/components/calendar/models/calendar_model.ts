@@ -207,13 +207,16 @@ export class CalendarModel extends TemporalModel {
     return false;
   }
 
+  /** Today at this moment. The state has the day of the last render, and a page can stay open. */
+  readToday(): string {
+    return resolveTodayIso(this.#todayDateOverride, this.#timeZone);
+  }
+
   syncOptions(options: CalendarModelOptions): void {
     const prev = this.#calendarState;
     const prevRangeStart = this.#rangeStart;
     const prevRangeEnd = this.#rangeEnd;
     const prevHoverDate = this.#hoverDate;
-    const isTodayStable =
-      this.#todayDateOverride === options.todayDate && this.#timeZone === options.timeZone;
 
     this.#isSelectedControlled = options.value !== undefined;
     this.#controlledValue = options.value;
@@ -231,9 +234,7 @@ export class CalendarModel extends TemporalModel {
     this.#todayDateOverride = options.todayDate;
     this.#timeZone = options.timeZone;
 
-    const todayIso = isTodayStable
-      ? prev.todayIso
-      : resolveTodayIso(options.todayDate, options.timeZone);
+    const todayIso = this.readToday();
     const selectedDate = this.#isSelectedControlled
       ? (this.#controlledValue ?? null)
       : this.#uncontrolledSelected;

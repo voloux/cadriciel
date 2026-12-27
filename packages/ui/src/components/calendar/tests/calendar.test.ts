@@ -65,7 +65,7 @@ function newYearIn(timeZone: string): ReactElement {
   return createElement(
     VolouxProvider,
     { config: { defaults: { date: { timeZone } } } },
-    createElement(Calendar, { defaultValue: "2026-12-31", testId: "zone" }),
+    createElement(Calendar, { defaultValue: "2026-12-31", showTodayButton: true, testId: "zone" }),
   );
 }
 
@@ -423,6 +423,16 @@ await describe("Calendar", async () => {
       assert.equal(readToday(), "zone-day-2027-01-01");
       tree.rerender(newYearIn("Pacific/Pago_Pago"));
       assert.equal(readToday(), "zone-day-2026-12-31");
+
+      // A page can stay open over midnight, also without another render.
+      context.mock.timers.setTime(Date.UTC(2027, 0, 1, 11, 30));
+      act(() => {
+        tree.getByTestId("zone-today").click();
+      });
+      assert.equal(readToday(), "zone-day-2027-01-01");
+      context.mock.timers.setTime(Date.UTC(2027, 0, 2, 11, 30));
+      tree.rerender(newYearIn("Pacific/Pago_Pago"));
+      assert.equal(readToday(), "zone-day-2027-01-02");
     } finally {
       tree.unmount();
     }

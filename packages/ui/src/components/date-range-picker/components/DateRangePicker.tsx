@@ -23,7 +23,6 @@ import { Calendar, CalendarLocaleFormatter } from "../../calendar/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { DateRangePickerController } from "../controllers/date_range_picker_controller.js";
 import { DateRangePickerStyleResolver } from "../styles/date_range_picker_style_resolver.js";
-import { buildDefaultRangePresets } from "../utils/build_default_range_presets.js";
 import { DateRangeActionButton } from "./DateRangeActionButton.js";
 import { DateRangeHeaderButton } from "./DateRangeHeaderButton.js";
 
@@ -80,10 +79,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
   const isNarrowContainer = useNarrowContainer(rootRef);
   const isCompact = isNarrowContainer || (breakpoint.width > 0 && breakpoint.isBelow("md"));
 
-  const presets = useMemo(
-    () => props.presets ?? buildDefaultRangePresets(state.todayIso),
-    [props.presets, state.todayIso],
-  );
+  const presets = controller.resolvePresets(props.presets);
 
   const onChange = useFormFieldChange(props.onChange);
   useFormFieldValue(state.range, state.range.start !== null && state.range.end === null);
@@ -217,7 +213,9 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   key={preset.id}
                   label={preset.label}
                   onPress={() => {
-                    controller.selectPreset(preset, {
+                    // Looked up again, as the day can have changed since the picker was drawn.
+                    const current = controller.resolvePresets(props.presets);
+                    controller.selectPreset(current.find(({ id }) => id === preset.id) ?? preset, {
                       nonInteractive: isNonInteractive,
                       onChange,
                       onHaptic: tactile.trigger,

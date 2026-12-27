@@ -122,9 +122,8 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     if (context.disabled || context.readOnly) {
       return;
     }
-    const { todayIso } = this.model.getState();
     context.onHaptic?.("selection");
-    this.commitDate(todayIso, context.onChange);
+    this.commitDate(this.model.readToday(), context.onChange);
     this.model.setOpen(false);
     DomInteractionController.focusDomElement(context.returnNode);
   }

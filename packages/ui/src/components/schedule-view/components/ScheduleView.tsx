@@ -67,6 +67,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
     snapIntervalMinutes: props.snapIntervalMinutes,
     dayLabels: props.dayLabels,
     firstDayOfWeek,
+    timeZone: config.defaults.date.timeZone,
   };
 
   const [_temporalSnapshot, controller] = useMvcController<TemporalState, ScheduleViewController>(

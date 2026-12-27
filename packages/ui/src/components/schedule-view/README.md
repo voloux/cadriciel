@@ -28,7 +28,7 @@ export function Example() {
 | `endHour`             | `number`                                                                    | `undefined` | Configures end hour behavior                                             |
 | `slotHeight`          | `number`                                                                    | `48`        | Configures slot height behavior                                          |
 | `snapIntervalMinutes` | `number`                                                                    | `undefined` | Configures snap interval minutes behavior                                |
-| `currentTimeMinutes`  | `number`                                                                    | `undefined` | Configures current time minutes behavior                                 |
+| `currentTimeMinutes`  | `number`                                                                    | `undefined` | Minute of today at which the line of the current time is drawn           |
 | `dayLabels`           | `readonly string[]`                                                         | `undefined` | Configures day labels behavior                                           |
 | `tone`                | `SemanticTone`                                                              | `"brand"`   | Semantic color ramp applied to background, border, and foreground tokens |
 | `id`                  | `string`                                                                    | `undefined` | Explicit element identifier used for label association and DOM targeting |

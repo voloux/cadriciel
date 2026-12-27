@@ -10,4 +10,5 @@ export interface ScheduleViewModelOptions {
   readonly snapIntervalMinutes?: number | undefined;
   readonly dayLabels?: readonly string[] | undefined;
   readonly firstDayOfWeek: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  readonly timeZone?: string | undefined;
 }

@@ -260,6 +260,19 @@ await describe("DateRangePicker", async () => {
         { start: "2026-12-26", end: "2027-01-01" },
         { start: "2027-01-01", end: "2027-01-01" },
       ]);
+
+      // Pressed again a day later, on a page that has stayed open.
+      context.mock.timers.setTime(Date.UTC(2027, 0, 1, 11, 30));
+      act(() => {
+        tree.getByTestId("zone-preset-last-7-days").click();
+      });
+      act(() => {
+        tree.getByTestId("zone-today").click();
+      });
+      assert.deepEqual(updates.slice(2), [
+        { start: "2026-12-27", end: "2027-01-02" },
+        { start: "2027-01-02", end: "2027-01-02" },
+      ]);
     } finally {
       tree.unmount();
     }

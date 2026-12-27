@@ -1,5 +1,6 @@
 import { ScheduleOverlapSolver, TemporalModel } from "@voloux/ui/core";
 
+import { resolveTodayIso } from "../../calendar/index.js";
 import { defaultScheduleDays } from "../constants/default_schedule_days.js";
 import { sundayFirstDays } from "../constants/sunday_first_days.js";
 
@@ -54,7 +55,7 @@ export class ScheduleViewModel extends TemporalModel {
       movingEventId: null,
       focusedTabIdx: null,
       createDrag: null,
-      currentDayOfWeek: new Date().getDay(),
+      currentDayOfWeek: ScheduleViewModel.#resolveDayOfWeek(options.timeZone),
       hasRoomForWeek: true,
       startHour,
       endHour,
@@ -78,6 +79,11 @@ export class ScheduleViewModel extends TemporalModel {
     this.#firstDayOfWeek = options.firstDayOfWeek;
 
     this.syncStateSilent(() => initialState);
+  }
+
+  /** The weekday of today, `0` for Sunday. */
+  static #resolveDayOfWeek(timeZone: string | undefined): number {
+    return new Date(resolveTodayIso(undefined, timeZone)).getUTCDay();
   }
 
   static #resolveDayLabels(
@@ -195,8 +201,18 @@ export class ScheduleViewModel extends TemporalModel {
     const hoursChanged = prev.startHour !== startHour || prev.endHour !== endHour;
     const viewChanged = prev.activeView !== activeView;
     const snapChanged = prev.snapInterval !== snapInterval;
+    // Not only once, as a page can stay open over midnight.
+    const currentDayOfWeek = ScheduleViewModel.#resolveDayOfWeek(options.timeZone);
+    const dayChanged = prev.currentDayOfWeek !== currentDayOfWeek;
 
-    if (!labelsChanged && !eventsChanged && !hoursChanged && !viewChanged && !snapChanged) {
+    if (
+      !labelsChanged &&
+      !eventsChanged &&
+      !hoursChanged &&
+      !viewChanged &&
+      !snapChanged &&
+      !dayChanged
+    ) {
       return;
     }
 
@@ -222,6 +238,7 @@ export class ScheduleViewModel extends TemporalModel {
     const next: ScheduleViewState = {
       ...prev,
       activeView,
+      currentDayOfWeek,
       startHour,
       endHour,
       snapInterval,

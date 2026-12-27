@@ -481,6 +481,15 @@ await describe("DatePicker", async () => {
         tree.getByTestId("zone-today").click();
       });
       assert.deepEqual(changes, ["2027-01-01"]);
+
+      context.mock.timers.setTime(Date.UTC(2027, 0, 1, 11, 30));
+      act(() => {
+        tree.getByTestId("zone-trigger").click();
+      });
+      act(() => {
+        tree.getByTestId("zone-today").click();
+      });
+      assert.deepEqual(changes, ["2027-01-01", "2027-01-02"], "a day later, on the same page");
     } finally {
       tree.unmount();
     }

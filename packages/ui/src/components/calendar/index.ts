@@ -12,7 +12,7 @@ export { parseIsoDate } from "./utils/parse_iso_date.js";
 export { resolveInitialYearMonth } from "./utils/resolve_initial_year_month.js";
 export { resolveOrderedWeekdays } from "./utils/resolve_ordered_weekdays.js";
 export { resolveTodayIso } from "./utils/resolve_today_iso.js";
-export { resolveZonedIsoDate } from "./utils/resolve_zoned_iso_date.js";
+export { ZonedDayResolver } from "./utils/zoned_day_resolver.js";
 export { shiftIsoDate } from "./utils/shift_iso_date.js";
 export { shiftIsoMonth } from "./utils/shift_iso_month.js";
 

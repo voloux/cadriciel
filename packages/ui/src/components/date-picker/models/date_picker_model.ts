@@ -87,10 +87,13 @@ export class DatePickerModel extends TemporalModel {
     return false;
   }
 
+  /** Today at this moment. The state has the day of the last render, and a page can stay open. */
+  readToday(): string {
+    return resolveTodayIso(this.#todayDateOverride, this.#timeZone);
+  }
+
   syncOptions(options: DatePickerModelOptions): void {
     const prev = this.#pickerState;
-    const isTodayStable =
-      this.#todayDateOverride === options.todayDate && this.#timeZone === options.timeZone;
 
     this.#isControlled = options.value !== undefined;
     this.#controlledValue = options.value;
@@ -103,9 +106,7 @@ export class DatePickerModel extends TemporalModel {
     const committedValue = this.#isControlled
       ? (this.#controlledValue ?? null)
       : this.#uncontrolledValue;
-    const todayIso = isTodayStable
-      ? prev.todayIso
-      : resolveTodayIso(options.todayDate, options.timeZone);
+    const todayIso = this.readToday();
 
     if (prev.selectedIso === committedValue && prev.todayIso === todayIso) {
       return;

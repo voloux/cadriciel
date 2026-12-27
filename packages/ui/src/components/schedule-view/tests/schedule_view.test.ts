@@ -26,6 +26,19 @@ const SAMPLE_EVENTS: readonly ScheduleEvent[] = [
   { id: "review", title: "Sprint Review", startMinutes: 660, endMinutes: 720, dayIndex: 2 },
 ];
 
+function weekIn(timeZone: string): ReactElement {
+  return createElement(
+    VolouxProvider,
+    { config: { defaults: { date: { timeZone } } } },
+    createElement(ScheduleView, {
+      currentTimeMinutes: 690,
+      defaultView: "week",
+      events: SAMPLE_EVENTS,
+      testId: "sched",
+    }),
+  );
+}
+
 /** How wide the days of a week are at least in a schedule of this width, and where it opens. */
 function openWeek(
   width: number,
@@ -517,6 +530,27 @@ await describe("ScheduleView", async () => {
       DomTestController.dispatchKey(event, "ArrowUp");
       assert.deepEqual(calls, [["move", "late", 995, 0]]);
     });
+  });
+
+  await it("draws the current time in the day of the configured time zone", (context) => {
+    // A Thursday at noon in London, and already Friday on the island of Kiritimati.
+    context.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 31, 12) });
+    const tree = DomTestController.renderWeb(weekIn("UTC"));
+    const readDay = (): string | null | undefined =>
+      tree
+        .getByTestId("sched-needle")
+        .parentElement?.querySelector("[data-testid^='sched-slot-']")
+        ?.getAttribute("data-testid");
+    try {
+      assert.equal(readDay(), "sched-slot-4-8");
+      tree.rerender(weekIn("Pacific/Kiritimati"));
+      assert.equal(readDay(), "sched-slot-5-8");
+      context.mock.timers.setTime(Date.UTC(2027, 0, 1, 12));
+      tree.rerender(weekIn("Pacific/Kiritimati"));
+      assert.equal(readDay(), "sched-slot-6-8", "a day later, on the same page");
+    } finally {
+      tree.unmount();
+    }
   });
 
   await it("names the end of the day in the agenda", () => {

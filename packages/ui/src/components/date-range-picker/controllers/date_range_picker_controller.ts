@@ -2,6 +2,7 @@ import { TemporalController } from "@voloux/ui/core";
 
 import { parseIsoDate } from "../../calendar/index.js";
 import { DateRangePickerModel } from "../models/date_range_picker_model.js";
+import { buildDefaultRangePresets } from "../utils/build_default_range_presets.js";
 
 import type { HapticEvent } from "@voloux/ui/motion";
 
@@ -150,6 +151,11 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
     return this.model.resolveAllowedRange(preset);
   }
 
+  /** The ranges on offer. Without any of the app, they count back from today. */
+  resolvePresets(given: readonly DateRangePreset[] | undefined): readonly DateRangePreset[] {
+    return given ?? buildDefaultRangePresets(this.model.readToday());
+  }
+
   selectPreset(
     preset: DateRangePreset,
     context: {
@@ -192,7 +198,7 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
     if (context.nonInteractive) {
       return;
     }
-    const { todayIso } = this.model.getState();
+    const todayIso = this.model.readToday();
     const parsed = parseIsoDate(todayIso);
     if (parsed !== null) {
       this.model.setViewMonth(parsed.year, parsed.month);

@@ -142,7 +142,8 @@ export class CalendarController extends TemporalController<CalendarModel> {
     readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
   }): void {
     const state = this.model.getState();
-    const parsed = parseIsoDate(state.todayIso);
+    const todayIso = this.model.readToday();
+    const parsed = parseIsoDate(todayIso);
     if (parsed === null) {
       return;
     }
@@ -154,14 +155,14 @@ export class CalendarController extends TemporalController<CalendarModel> {
     if (state.activeView !== "month") {
       this.updateView("month", callbacks.onViewChange);
     }
-    this.model.setFocusedIso(state.todayIso);
-    const existingNode = callbacks.dayNodes.get(state.todayIso);
+    this.model.setFocusedIso(todayIso);
+    const existingNode = callbacks.dayNodes.get(todayIso);
     if (existingNode !== undefined && staysInPlace) {
       DomInteractionController.focusDomElement(existingNode);
     } else {
-      this.#pendingFocusIso = state.todayIso;
+      this.#pendingFocusIso = todayIso;
     }
-    this.selectCalendarDate(state.todayIso, {
+    this.selectCalendarDate(todayIso, {
       onSelectDate: callbacks.onSelectDate,
       onHaptic: callbacks.onHaptic,
     });

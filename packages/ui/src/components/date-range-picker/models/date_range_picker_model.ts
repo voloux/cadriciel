@@ -130,10 +130,13 @@ export class DateRangePickerModel extends TemporalModel {
     return start > end ? null : { start, end };
   }
 
+  /** Today at this moment. The state has the day of the last render, and a page can stay open. */
+  readToday(): string {
+    return resolveTodayIso(this.#referenceDate, this.#timeZone);
+  }
+
   syncOptions(options: DateRangePickerModelOptions): void {
     const prev = this.#rangeState;
-    const isTodayStable =
-      this.#referenceDate === options.referenceDate && this.#timeZone === options.timeZone;
 
     this.#isControlled = options.value !== undefined;
     this.#controlledRange = options.value;
@@ -145,9 +148,7 @@ export class DateRangePickerModel extends TemporalModel {
     const range = this.#isControlled
       ? (this.#controlledRange ?? { start: null, end: null })
       : this.#uncontrolledRange;
-    const todayIso = isTodayStable
-      ? prev.todayIso
-      : resolveTodayIso(options.referenceDate, options.timeZone);
+    const todayIso = this.readToday();
 
     if (
       prev.range.start === range.start &&
