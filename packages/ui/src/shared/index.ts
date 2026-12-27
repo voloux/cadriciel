@@ -26,6 +26,7 @@ export { OptionTypeaheadController } from "./controllers/option_typeahead_contro
 export { PinchPanZoomController } from "./controllers/pinch_pan_zoom_controller.js";
 export { PressRippleController } from "./controllers/press_ripple_controller.js";
 export { PullToRefreshController } from "./controllers/pull_to_refresh_controller.js";
+export { ReleaseClickController } from "./controllers/release_click_controller.js";
 export { ResizeHandleController } from "./controllers/resize_handle_controller.js";
 export { ScrubDragController } from "./controllers/scrub_drag_controller.js";
 export { ShakeOnInvalidController } from "./controllers/shake_on_invalid_controller.js";
@@ -129,6 +130,7 @@ export type { PullToRefreshHandlers } from "./types/pull_to_refresh_handlers.js"
 export type { PullToRefreshOptions } from "./types/pull_to_refresh_options.js";
 export type { PullToRefreshResult } from "./types/pull_to_refresh_result.js";
 export type { RadiusStep } from "./types/radius_step.js";
+export type { ReleasedPointer } from "./types/released_pointer.js";
 export type { ResizeHandleHandlers } from "./types/resize_handle_handlers.js";
 export type { ResizeHandleOptions } from "./types/resize_handle_options.js";
 export type { ResizeHandleResult } from "./types/resize_handle_result.js";

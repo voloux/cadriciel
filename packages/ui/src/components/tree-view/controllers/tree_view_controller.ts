@@ -6,7 +6,7 @@ import {
 } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, ReleaseClickController } from "../../../shared/index.js";
 import { TREE_HOVER_EXPAND_DELAY_MS } from "../constants/tree_hover_expand_delay_ms.js";
 import { TREE_PENDING_FOCUS_TTL_MS } from "../constants/tree_pending_focus_ttl_ms.js";
 import { TreeViewModel } from "../models/tree_view_model.js";
@@ -38,8 +38,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
   #dropTarget: TreeViewDropTarget | null = null;
   #touchTimer: ReturnType<typeof setTimeout> | null = null;
   #hoverExpandTimer: ReturnType<typeof setTimeout> | null = null;
-  #suppressClickTimer: ReturnType<typeof setTimeout> | null = null;
-  #suppressClick = false;
+  readonly #releaseClick = new ReleaseClickController();
   #pendingFocus: TreeViewPendingFocus | null = null;
 
   constructor(modelOrOptions: TreeViewModel | TreeViewModelOptions) {
@@ -107,8 +106,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
     onSelect?: (nextSelectedIds: readonly string[], nodeId: string) => void,
     onTactile?: (event: HapticEvent) => void,
   ): void {
-    if (this.#suppressClick) {
-      this.#suppressClick = false;
+    if (this.#releaseClick.consumeClick()) {
       return;
     }
     if (!isDisabled) {
@@ -198,6 +196,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
     isDisabled: boolean,
     context: TreeViewDragContext,
   ): void {
+    this.#releaseClick.end();
     if (!context.isDraggable || isDisabled || event.button !== 0) {
       return;
     }
@@ -293,14 +292,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
     }
     const finalDrop = drag.active ? this.#dropTarget : null;
     if (drag.active) {
-      this.#suppressClick = true;
-      if (this.#suppressClickTimer !== null) {
-        clearTimeout(this.#suppressClickTimer);
-      }
-      this.#suppressClickTimer = setTimeout(() => {
-        this.#suppressClickTimer = null;
-        this.#suppressClick = false;
-      }, 0);
+      this.#releaseClick.expect(event);
     }
     this.clearDrag(event);
     if (finalDrop !== null) {
@@ -533,10 +525,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
 
   protected override onUnmount(): void {
     this.clearDragTimers();
-    if (this.#suppressClickTimer !== null) {
-      clearTimeout(this.#suppressClickTimer);
-      this.#suppressClickTimer = null;
-    }
+    this.#releaseClick.end();
     this.#drag = null;
     this.#dropTarget = null;
     this.#pendingFocus = null;
