@@ -22,6 +22,7 @@ export type { InteractionAxisConfig } from "./types/interaction_axis_config.js";
 export type { LayoutAxisConfig } from "./types/layout_axis_config.js";
 export type { MotionAxisConfig } from "./types/motion_axis_config.js";
 export type { PaletteConfig } from "./types/palette_config.js";
+export type { ParsedColorInput } from "./types/parsed_color_input.js";
 export type { PartialVolouxConfig } from "./types/partial_voloux_config.js";
 export type { PresetDefinition } from "./types/preset_definition.js";
 export type { ResolvedVolouxConfig } from "./types/resolved_voloux_config.js";
