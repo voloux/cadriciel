@@ -160,8 +160,8 @@ export class TextInputPrimitiveController extends BaseController<
       visibility: "hidden",
       width: `${String(offsetWidth)}px`,
     });
-    copy.placeholder = node.placeholder;
-    copy.value = node.value;
+    // Safari leaves out the padding below a placeholder, so it is measured like a text.
+    copy.value = node.value === "" ? node.placeholder : node.value;
     parentNode.append(copy);
     const height = copy.scrollHeight + copy.offsetHeight - copy.clientHeight;
     copy.remove();

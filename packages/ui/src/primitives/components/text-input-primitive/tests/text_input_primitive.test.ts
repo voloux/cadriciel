@@ -87,7 +87,10 @@ function typeText(node: HTMLInputElement, text: string, caret = text.length): vo
   callHandler(node, "onChange");
 }
 
-/** The test DOM has no layout. Here, each line of a text box is as tall as `LINE_HEIGHT`. */
+/**
+ * The test DOM has no layout. Here, each line of a text box is as tall as `LINE_HEIGHT`, and as in
+ * Safari, the end of a long placeholder does not count.
+ */
 function layOutTextBoxes(node: HTMLElement): () => void {
   const prototype: unknown = Object.getPrototypeOf(node);
   assert.ok(typeof prototype === "object" && prototype !== null);
@@ -98,7 +101,9 @@ function layOutTextBoxes(node: HTMLElement): () => void {
     scrollHeight: {
       configurable: true,
       get(this: HTMLTextAreaElement) {
-        return this.value.split("\n").length * LINE_HEIGHT;
+        const text = this.value.split("\n").length * LINE_HEIGHT;
+        const placeholder = this.placeholder.split("\n").length * LINE_HEIGHT - 7;
+        return this.value === "" ? Math.max(text, placeholder) : text;
       },
     },
   });
@@ -349,6 +354,31 @@ await describe("TextInputPrimitive", async () => {
       // The borders belong to the height, and the copy that is measured is gone.
       assert.deepEqual(heights, ["22px", "62px", "22px"]);
       assert.equal(tree.queryAll("textarea").length, 1);
+    } finally {
+      restore();
+      tree.unmount();
+    }
+  });
+
+  await it("gets as tall as its placeholder with `autoGrow`, but only while it is empty", () => {
+    const tree = DomTestController.renderWeb(growingBox(""));
+    const node = tree.getByTestId("notes");
+    const restore = layOutTextBoxes(node);
+    try {
+      const heights = ["", "one", ""].map((value) => {
+        tree.rerender(
+          createElement(TextInputPrimitive, {
+            autoGrow: true,
+            multiline: true,
+            onChangeText: () => {},
+            placeholder: "one\ntwo\nthree",
+            testId: "notes",
+            value,
+          }),
+        );
+        return node.style.height;
+      });
+      assert.deepEqual(heights, ["62px", "22px", "62px"]);
     } finally {
       restore();
       tree.unmount();
