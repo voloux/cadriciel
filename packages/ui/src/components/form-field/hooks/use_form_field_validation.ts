@@ -34,7 +34,7 @@ export function useFormFieldValidation(props: FormFieldProps): FormFieldValidati
     controller.settle();
   }, [controller, mode, schema, validate, value]);
 
-  useEffect(() => controller.watchForm(groupRef.current), [controller]);
+  useEffect(() => controller.watchField(groupRef.current), [controller]);
 
   const scrubHandlerRef = useRef<FormFieldScrubHandler | null>(null);
   const [hasScrubHandler, setHasScrubHandler] = useState(false);

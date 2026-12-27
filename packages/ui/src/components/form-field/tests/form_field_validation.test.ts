@@ -191,6 +191,45 @@ await describe("FormField validation", async () => {
     assert.deepEqual(checked, ["a"], "It did not come back");
   });
 
+  await it("waits for the focus that comes with the press on a stepper", async () => {
+    const env = DomTestController.createDomEnv();
+    const group = env.document.createElement("div");
+    env.document.body.append(group);
+    const press = (type: string): void => {
+      group.dispatchEvent(new env.window.PointerEvent(type, { bubbles: true, pointerId: 1 }));
+    };
+    const { checked, controller } = watchField("onBlur");
+    const stop = controller.watchField(group);
+    try {
+      controller.registerValue(2);
+      press("pointerdown");
+      controller.notifyChange(3);
+      controller.registerValue(3);
+      controller.handleFocus();
+      press("pointerup");
+      await wait(320);
+      assert.deepEqual(checked, [], "the visitor is still in the field");
+      controller.handleBlur({});
+      assert.deepEqual(checked, [3]);
+
+      const finger = watchField("onBlur");
+      const stopFinger = finger.controller.watchField(group);
+      finger.controller.registerValue(2);
+      press("pointerdown");
+      finger.controller.notifyChange(3);
+      finger.controller.registerValue(3);
+      press("pointerup");
+      await wait(20);
+      assert.deepEqual(finger.checked, [], "the focus may still come");
+      await wait(320);
+      assert.deepEqual(finger.checked, [3], "it did not");
+      stopFinger();
+    } finally {
+      stop();
+      env.dispose();
+    }
+  });
+
   await it("checks a choice without the focus at once, and an entry when it is finished", async () => {
     const choice = watchField("onBlur");
     choice.controller.registerValue("a");

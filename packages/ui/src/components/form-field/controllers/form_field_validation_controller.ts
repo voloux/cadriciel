@@ -1,5 +1,6 @@
 import { BaseController, BrowserNodeGuard } from "@voloux/ui/core";
 
+import { DomInteractionController } from "../../../shared/index.js";
 import { FormFieldValidationModel } from "../models/form_field_validation_model.js";
 import { readNativeValidity } from "../utils/read_native_validity.js";
 import { runFormFieldValidation } from "../utils/run_form_field_validation.js";
@@ -33,6 +34,8 @@ export class FormFieldValidationController extends BaseController<
   #hasOpenEntry = false;
   #hasFocus = false;
   #isPressed = false;
+  /** Set while a mouse button or a finger is down on the field. */
+  #stopReleaseWatch: (() => void) | null = null;
   /** The next value comes from the visitor, not from the app. */
   #isChangeOpen = false;
   #isLeaveReported = false;
@@ -87,7 +90,8 @@ export class FormFieldValidationController extends BaseController<
     // Without the focus there is no blur to wait for: React Native only gives it to text inputs,
     // and Safari does not give it to a button that is clicked.
     if (isChangeOfVisitor && this.#isConnected && !this.#hasFocus) {
-      if (this.#isUnfinished) {
+      // The buttons of a stepper change the value before the focus gets there with the same press.
+      if (this.#isUnfinished || this.#stopReleaseWatch !== null) {
         this.#hasOpenEntry = true;
       } else {
         this.#cancelLeave();
@@ -147,6 +151,7 @@ export class FormFieldValidationController extends BaseController<
   /** An element of the field got the focus. */
   handleFocus(): void {
     this.#hasFocus = true;
+    this.#hasOpenEntry = false;
     this.#cancelLeave();
   }
 
@@ -178,12 +183,20 @@ export class FormFieldValidationController extends BaseController<
     this.#scheduleLeave();
   }
 
-  /** Checks the field together with the form around it, and starts over when that is reset. */
-  watchForm(node: unknown): () => void {
-    const form = BrowserNodeGuard.isElement(node) ? node.closest("form") : null;
+  /**
+   * Follows the presses on the field, checks it together with the form around it, and starts over
+   * when that is reset. Returns a function that stops all of this.
+   */
+  watchField(node: unknown): () => void {
+    if (!BrowserNodeGuard.isElement(node)) {
+      return (): void => undefined;
+    }
+    const form = node.closest("form");
     form?.addEventListener("submit", this.#handleSubmit);
     form?.addEventListener("reset", this.#handleReset);
+    node.addEventListener("pointerdown", this.#handleHold, true);
     return (): void => {
+      node.removeEventListener("pointerdown", this.#handleHold, true);
       form?.removeEventListener("submit", this.#handleSubmit);
       form?.removeEventListener("reset", this.#handleReset);
     };
@@ -194,10 +207,27 @@ export class FormFieldValidationController extends BaseController<
       clearTimeout(timer);
     }
     this.#timers.clear();
+    this.#stopReleaseWatch?.();
+    this.#stopReleaseWatch = null;
     // A result that arrives after the field is gone no longer matters.
     this.#running = null;
     this.#lastCheck = null;
   }
+
+  readonly #handleHold = (event: Event): void => {
+    this.#stopReleaseWatch?.();
+    this.#stopReleaseWatch = DomInteractionController.watchPointerRelease(
+      undefined,
+      () => {
+        this.#stopReleaseWatch = null;
+        // A finger brings the focus only now, if at all.
+        if (this.#hasOpenEntry && !this.#isUnfinished) {
+          this.#scheduleLeave(FormFieldValidationController.#PRESS_MS);
+        }
+      },
+      event.currentTarget,
+    );
+  };
 
   readonly #handleSubmit = (): void => {
     this.notifySubmit();
