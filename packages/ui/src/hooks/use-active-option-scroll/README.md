@@ -7,7 +7,7 @@ Keeps the option marked with `aria-activedescendant` visible in its scrolling li
 ```tsx
 import { useRef, useState } from "react";
 
-import { Box, TextInputPrimitive } from "@voloux/ui";
+import { Box, TextInputPrimitive } from "@voloux/ui/primitives";
 
 import { useActiveOptionScroll } from "./index.js";
 

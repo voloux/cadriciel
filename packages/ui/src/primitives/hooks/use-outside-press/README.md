@@ -5,11 +5,21 @@ Invokes a dismissal callback on pointer presses outside one or more target refs,
 ## Usage
 
 ```tsx
+import { useRef, useState } from "react";
+
 import { useOutsidePress } from "@voloux/ui/primitives";
 
 export function Example() {
-  const result = useOutsidePress({ current: null }, () => {}, true);
-  return <pre>{String(result !== undefined)}</pre>;
+  const ref = useRef<HTMLDivElement>(null);
+  const [isOpen, setIsOpen] = useState(true);
+  useOutsidePress(
+    ref,
+    () => {
+      setIsOpen(false);
+    },
+    isOpen,
+  );
+  return isOpen ? <div ref={ref}>Press anywhere else to close me.</div> : null;
 }
 ```
 

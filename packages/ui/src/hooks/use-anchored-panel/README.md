@@ -7,7 +7,7 @@ Places a panel next to its anchor: on the side with enough room, no taller than 
 ```tsx
 import { useRef, useState } from "react";
 
-import { Box, PressablePrimitive } from "@voloux/ui";
+import { Box, PressablePrimitive } from "@voloux/ui/primitives";
 
 import { AnchoredPanel } from "../../shared/index.js";
 import { useAnchoredPanel } from "./index.js";

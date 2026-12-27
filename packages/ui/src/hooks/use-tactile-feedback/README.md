@@ -7,9 +7,20 @@ Combines haptic impulses and tactile audio feedback under active `VolouxConfig` 
 ```tsx
 import { useTactileFeedback } from "@voloux/ui";
 
-export function Example() {
-  const result = useTactileFeedback();
-  return <pre>{String(result !== undefined)}</pre>;
+export function Example({ onAdd }: { readonly onAdd: () => void }) {
+  // Vibrates or clicks as `interaction.haptics` and `interaction.audio` say.
+  const { trigger } = useTactileFeedback();
+  return (
+    <button
+      onClick={() => {
+        trigger("success");
+        onAdd();
+      }}
+      type="button"
+    >
+      Add to cart
+    </button>
+  );
 }
 ```
 

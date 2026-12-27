@@ -8,8 +8,9 @@ Detects browser support for modern `CSS` motion features such as `linear()` easi
 import { useSupportsCssMotion } from "@voloux/ui/motion";
 
 export function Example() {
-  const result = useSupportsCssMotion();
-  return <pre>{String(result !== undefined)}</pre>;
+  // False on React Native and while a server renders the page.
+  const canAnimate = useSupportsCssMotion();
+  return <p style={canAnimate ? { animation: "fade-in 200ms" } : undefined}>Welcome back</p>;
 }
 ```
 

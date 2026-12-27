@@ -6,10 +6,22 @@ Triggers subtle Web Audio tactile click and snap cues governed by `config.intera
 
 ```tsx
 import { useTactileAudio } from "@voloux/ui/motion";
+import { useVolouxConfig } from "@voloux/ui/surface";
 
-export function Example() {
-  const result = useTactileAudio();
-  return <pre>{String(result !== undefined)}</pre>;
+export function Example({ onSelect }: { readonly onSelect: () => void }) {
+  const config = useVolouxConfig();
+  const audio = useTactileAudio(config.interaction.audio);
+  return (
+    <button
+      onClick={() => {
+        audio.play("selection");
+        onSelect();
+      }}
+      type="button"
+    >
+      Choose
+    </button>
+  );
 }
 ```
 

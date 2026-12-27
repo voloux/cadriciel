@@ -10,8 +10,8 @@ Returns `true` when the operating system prefers reduced motion, and also when t
 import { useReducedMotion } from "@voloux/ui/motion";
 
 export function Example() {
-  const result = useReducedMotion();
-  return <pre>{String(result !== undefined)}</pre>;
+  const isReduced = useReducedMotion();
+  return <video autoPlay={!isReduced} controls={isReduced} loop muted src="/intro.mp4" />;
 }
 ```
 

@@ -11,7 +11,7 @@ import { VolouxProvider } from "@voloux/ui/surface";
 export function Example() {
   return (
     <VolouxProvider config={{ preset: "elevated" }}>
-      <Icon />
+      <Icon name="search" />
     </VolouxProvider>
   );
 }

@@ -5,29 +5,17 @@
 ## Usage
 
 ```tsx
-import { RichTextController } from "@voloux/ui/core";
+import { RichTextEngineController, useMvcController } from "@voloux/ui/core";
 import { RichTextInputPrimitive } from "@voloux/ui/primitives";
 
-export function Example() {
-  const controller = new RichTextController({ initialMarkdown: "Hello" });
-  return (
-    <RichTextInputPrimitive
-      controller={controller}
-      theme={{
-        textColor: "#111827",
-        mutedColor: "#6B7280",
-        placeholderColor: "#9CA3AF",
-        accentColor: "#2563EB",
-        codeBackground: "#F3F4F6",
-        borderColor: "#E5E7EB",
-        fontFamily: "Inter, system-ui, sans-serif",
-        monoFontFamily: "monospace",
-        fontSize: 14,
-        lineHeight: 20,
-        borderRadius: 8,
-      }}
-    />
+import type { RichTextEngineState } from "@voloux/ui/core";
+import type { RichTextInputTheme } from "@voloux/ui/primitives";
+
+export function Example({ theme }: { readonly theme: RichTextInputTheme }) {
+  const [, engine] = useMvcController<RichTextEngineState, RichTextEngineController>(
+    () => new RichTextEngineController({ mode: "document", value: "Hello **there**" }),
   );
+  return <RichTextInputPrimitive ariaLabel="Notes" controller={engine} theme={theme} />;
 }
 ```
 

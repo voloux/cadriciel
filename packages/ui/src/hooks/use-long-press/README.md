@@ -6,10 +6,22 @@ Tracks pointer press duration and movement slop to trigger long-press callbacks 
 
 ```tsx
 import { useLongPress } from "@voloux/ui";
+import { Box } from "@voloux/ui/primitives";
 
-export function Example() {
-  const result = useLongPress({ onLongPress: () => {} });
-  return <pre>{String(result !== undefined)}</pre>;
+export function Example({ onOptions }: { readonly onOptions: () => void }) {
+  const { handlers, isPressing } = useLongPress({ delayMs: 500, onLongPress: onOptions });
+  return (
+    <Box
+      onPointerCancel={handlers.onPointerCancel}
+      onPointerDown={handlers.onPointerDown}
+      onPointerLeave={handlers.onPointerLeave}
+      onPointerMove={handlers.onPointerMove}
+      onPointerUp={handlers.onPointerUp}
+      style={{ opacity: isPressing ? 0.7 : 1 }}
+    >
+      Hold for options
+    </Box>
+  );
 }
 ```
 

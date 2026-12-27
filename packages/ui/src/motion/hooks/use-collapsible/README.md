@@ -5,11 +5,31 @@ Coordinates animated grid-row height expansion, unmount deferral, and reduced-mo
 ## Usage
 
 ```tsx
+import { useState } from "react";
+
+import { Button } from "@voloux/ui";
 import { useCollapsible } from "@voloux/ui/motion";
 
 export function Example() {
-  const result = useCollapsible({ open: true });
-  return <pre>{String(result !== undefined)}</pre>;
+  const [isOpen, setIsOpen] = useState(false);
+  const { containerStyle, innerStyle, isMounted } = useCollapsible({ open: isOpen });
+  return (
+    <div>
+      <Button
+        ariaExpanded={isOpen}
+        onPress={() => {
+          setIsOpen(!isOpen);
+        }}
+      >
+        Details
+      </Button>
+      {isMounted ? (
+        <div style={containerStyle}>
+          <div style={innerStyle}>Arrives on Tuesday between 9 and 12.</div>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 ```
 

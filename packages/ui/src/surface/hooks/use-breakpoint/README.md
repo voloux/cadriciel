@@ -5,11 +5,17 @@ Subscribes to viewport width and evaluates responsive breakpoint predicates from
 ## Usage
 
 ```tsx
+import { Card, Stack } from "@voloux/ui";
 import { useBreakpoint } from "@voloux/ui/surface";
 
 export function Example() {
-  const result = useBreakpoint();
-  return <pre>{String(result !== undefined)}</pre>;
+  const breakpoint = useBreakpoint();
+  return (
+    <Stack direction={breakpoint.isBelow("md") ? "vertical" : "horizontal"} gap="4">
+      <Card>Filters</Card>
+      <Card>Results</Card>
+    </Stack>
+  );
 }
 ```
 

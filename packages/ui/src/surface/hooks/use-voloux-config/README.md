@@ -8,8 +8,8 @@ Returns the active `ResolvedVolouxConfig` from the nearest `VolouxProvider`. Exp
 import { useVolouxConfig } from "@voloux/ui/surface";
 
 export function Example() {
-  const result = useVolouxConfig();
-  return <pre>{String(result !== undefined)}</pre>;
+  const config = useVolouxConfig();
+  return <p>Controls are at least {config.geometry.touchTargetMin}px high on touch screens.</p>;
 }
 ```
 

@@ -7,7 +7,7 @@ Tells the click that ends the press which opened a menu from a click that should
 ```tsx
 import { useRef, useState } from "react";
 
-import { Box } from "@voloux/ui";
+import { Box } from "@voloux/ui/primitives";
 
 import { useOpeningPress } from "./index.js";
 

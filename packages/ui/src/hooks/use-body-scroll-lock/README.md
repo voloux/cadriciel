@@ -7,9 +7,10 @@ Acquires and releases a reference-counted document scroll lock while modal overl
 ```tsx
 import { useBodyScrollLock } from "./index.js";
 
-export function Example() {
-  const result = useBodyScrollLock(true);
-  return <pre>{String(result !== undefined)}</pre>;
+/** The page behind the dialog stays where it is. */
+export function Example({ isOpen }: { readonly isOpen: boolean }) {
+  useBodyScrollLock(isOpen);
+  return isOpen ? <div role="dialog">Delete this project?</div> : null;
 }
 ```
 

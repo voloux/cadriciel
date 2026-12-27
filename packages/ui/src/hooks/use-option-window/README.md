@@ -7,7 +7,7 @@ Renders long option lists only where they are in view, and keeps the active opti
 ```tsx
 import { useRef } from "react";
 
-import { Box, ScrollViewPrimitive } from "@voloux/ui";
+import { Box, ScrollViewPrimitive } from "@voloux/ui/primitives";
 
 import { useOptionWindow } from "./index.js";
 

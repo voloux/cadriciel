@@ -7,9 +7,20 @@ Structurally memoizes configuration parsing, resolution, system-contrast elevati
 ```tsx
 import { useProviderTheme } from "@voloux/ui/surface";
 
+/** Shows the main color of another theme without a provider for it. */
 export function Example() {
-  const result = useProviderTheme({ preset: "elevated" }, null);
-  return <pre>{String(result !== undefined)}</pre>;
+  const { tokens } = useProviderTheme({ palette: { brand: "#0F766E", neutral: "#64748B" } }, null);
+  return (
+    <span
+      style={{
+        background: tokens.light.ramps.brand.step9,
+        borderRadius: tokens.radii.full,
+        display: "inline-block",
+        height: 24,
+        width: 24,
+      }}
+    />
+  );
 }
 ```
 

@@ -127,7 +127,7 @@ export function DesktopApp({
 }) {
   return (
     <VolouxProvider config={config} electronAdapter={adapter} styleNonce={nonce}>
-      <TopAppBar title="Voloux Desktop" desktopDragRegion />
+      <TopAppBar title="Voloux Desktop" desktopDragRegion="drag" />
       <Stack direction="horizontal" gap="3">
         <Button emphasis="solid">Open Workspace</Button>
       </Stack>

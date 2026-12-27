@@ -5,11 +5,17 @@ Tracks on-screen virtual keyboard inset height on mobile web and React Native vi
 ## Usage
 
 ```tsx
+import { Button } from "@voloux/ui";
 import { useKeyboardHeight } from "@voloux/ui/primitives";
 
+/** Keeps the button above the on-screen keyboard. */
 export function Example() {
-  const result = useKeyboardHeight();
-  return <pre>{String(result !== undefined)}</pre>;
+  const keyboardHeight = useKeyboardHeight();
+  return (
+    <div style={{ bottom: keyboardHeight + 16, position: "fixed", right: 16 }}>
+      <Button emphasis="solid">Send</Button>
+    </div>
+  );
 }
 ```
 

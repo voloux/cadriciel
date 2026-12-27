@@ -8,8 +8,12 @@ Returns the full `VolouxContextValue` including config, tokens, scheme, directio
 import { useVolouxContext } from "@voloux/ui/surface";
 
 export function Example() {
-  const result = useVolouxContext();
-  return <pre>{String(result !== undefined)}</pre>;
+  const { config, direction, scheme } = useVolouxContext();
+  return (
+    <p>
+      {config.preset}, {scheme}, {direction === "rtl" ? "right to left" : "left to right"}
+    </p>
+  );
 }
 ```
 

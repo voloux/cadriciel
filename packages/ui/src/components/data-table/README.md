@@ -8,10 +8,22 @@
 import { DataTable } from "@voloux/ui/collections";
 import { VolouxProvider } from "@voloux/ui/surface";
 
+const ORDERS = [
+  { id: "1042", customer: "Ada Lovelace", total: 120 },
+  { id: "1043", customer: "Grace Hopper", total: 86 },
+];
+
 export function Example() {
   return (
     <VolouxProvider config={{ preset: "elevated" }}>
-      <DataTable columns={[]} rows={[]} getRowId={() => {}} />
+      <DataTable
+        columns={[
+          { id: "customer", header: "Customer" },
+          { id: "total", header: "Total" },
+        ]}
+        getRowId={(order) => order.id}
+        rows={ORDERS}
+      />
     </VolouxProvider>
   );
 }

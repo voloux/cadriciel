@@ -5,11 +5,24 @@ Computes subtle pointer-tracking translation offsets bounded by `config.interact
 ## Usage
 
 ```tsx
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box } from "@voloux/ui/primitives";
+import { useVolouxConfig } from "@voloux/ui/surface";
+
 import { useMagneticHover } from "./index.js";
 
 export function Example() {
-  const result = useMagneticHover(0, true, true);
-  return <pre>{String(result !== undefined)}</pre>;
+  const { magnetism } = useVolouxConfig().interaction.hover;
+  const hover = useMagneticHover(magnetism, false, useReducedMotion());
+  return (
+    <Box
+      onPointerLeave={hover.onPointerLeave}
+      onPointerMove={hover.onPointerMove}
+      style={{ transform: `translate(${String(hover.offsetX)}px, ${String(hover.offsetY)}px)` }}
+    >
+      Follows the pointer a little
+    </Box>
+  );
 }
 ```
 

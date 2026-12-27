@@ -5,11 +5,19 @@ Detects directional double-tap gestures within the configured time window. Expor
 ## Usage
 
 ```tsx
+import { useState } from "react";
+
 import { useDoubleTap } from "@voloux/ui";
+import { Box } from "@voloux/ui/primitives";
 
 export function Example() {
-  const result = useDoubleTap({ onDoubleTap: () => {} });
-  return <pre>{String(result !== undefined)}</pre>;
+  const [isLiked, setIsLiked] = useState(false);
+  const { handleTap } = useDoubleTap({
+    onDoubleTap: () => {
+      setIsLiked(true);
+    },
+  });
+  return <Box onPointerUp={handleTap}>{isLiked ? "Liked" : "Tap twice to like"}</Box>;
 }
 ```
 

@@ -8,8 +8,8 @@ Returns the active resolved color scheme (`light` or `dark`) from `VolouxProvide
 import { useColorScheme } from "@voloux/ui/surface";
 
 export function Example() {
-  const result = useColorScheme();
-  return <pre>{String(result !== undefined)}</pre>;
+  const scheme = useColorScheme();
+  return <img alt="Voloux" src={scheme === "dark" ? "/logo-light.svg" : "/logo-dark.svg"} />;
 }
 ```
 

@@ -7,14 +7,20 @@ Computes collision-aware floating coordinates, `CSS` variables, anchor styles, a
 ```tsx
 import { useFloatingPosition } from "./index.js";
 
-export function Example() {
-  const result = useFloatingPosition({
+/** Places a tip above a target, or below it where the window leaves no room. */
+export function Example({ target }: { readonly target: DOMRect }) {
+  const { maxHeight, x, y } = useFloatingPosition({
+    anchorRect: target,
+    floatingRect: { height: 48, width: 200, x: 0, y: 0 },
+    offset: 8,
     open: true,
-    anchorRect: { x: 0, y: 0, width: 120, height: 40 },
-    floatingRect: { x: 0, y: 0, width: 200, height: 120 },
-    placement: "bottom",
+    placement: "top",
   });
-  return <pre>{String(result !== undefined)}</pre>;
+  return (
+    <div role="tooltip" style={{ left: x, maxHeight, position: "fixed", top: y, width: 200 }}>
+      Saved a minute ago
+    </div>
+  );
 }
 ```
 

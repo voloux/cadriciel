@@ -7,9 +7,20 @@ Manages mount and exit animation phases (`entering`, `entered`, `exiting`) with 
 ```tsx
 import { usePresence } from "@voloux/ui/motion";
 
-export function Example() {
-  const result = usePresence(true);
-  return <pre>{String(result !== undefined)}</pre>;
+/** Keeps the message on the page until it has faded out. */
+export function Example({ isVisible }: { readonly isVisible: boolean }) {
+  const { exitingProps, isMounted, phase } = usePresence(isVisible, { exitDurationMs: 200 });
+  if (!isMounted) {
+    return null;
+  }
+  return (
+    <p
+      inert={exitingProps.inert}
+      style={{ opacity: phase === "exiting" ? 0 : 1, transition: "opacity 200ms" }}
+    >
+      Saved
+    </p>
+  );
 }
 ```
 

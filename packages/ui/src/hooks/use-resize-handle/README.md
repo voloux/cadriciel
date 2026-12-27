@@ -5,18 +5,42 @@ Drives pointer and keyboard panel resizing with grid snapping, double-click rese
 ## Usage
 
 ```tsx
+import { useState } from "react";
+
 import { useResizeHandle } from "@voloux/ui";
+import { Box } from "@voloux/ui/primitives";
 
 export function Example() {
-  const result = useResizeHandle({
-    orientation: "horizontal",
-    size: 280,
-    defaultSize: 280,
-    minSize: 180,
+  const [width, setWidth] = useState(240);
+  const { handlers } = useResizeHandle({
+    defaultSize: 240,
     maxSize: 480,
-    onSizeChange: () => {},
+    minSize: 160,
+    onSizeChange: setWidth,
+    orientation: "horizontal",
+    size: width,
   });
-  return <pre>{String(result !== undefined)}</pre>;
+  return (
+    <Box style={{ display: "flex" }}>
+      <Box style={{ width }}>Folders</Box>
+      <Box
+        ariaLabel="Width of the folders"
+        ariaOrientation="vertical"
+        ariaValueMax={480}
+        ariaValueMin={160}
+        ariaValueNow={width}
+        onKeyDown={handlers.onKeyDown}
+        onPointerCancel={handlers.onPointerCancel}
+        onPointerDown={handlers.onPointerDown}
+        onPointerMove={handlers.onPointerMove}
+        onPointerUp={handlers.onPointerUp}
+        role="separator"
+        style={{ cursor: "col-resize", width: 8 }}
+        tabIndex={0}
+      />
+      <Box style={{ flex: 1 }}>Messages</Box>
+    </Box>
+  );
 }
 ```
 

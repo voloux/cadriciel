@@ -8,8 +8,8 @@ Subscribes to the operating system light or dark color scheme preference across 
 import { useSystemScheme } from "@voloux/ui/surface";
 
 export function Example() {
-  const result = useSystemScheme();
-  return <pre>{String(result !== undefined)}</pre>;
+  const scheme = useSystemScheme();
+  return <p>Your device uses the {scheme} appearance.</p>;
 }
 ```
 

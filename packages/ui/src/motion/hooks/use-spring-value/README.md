@@ -7,9 +7,9 @@ Animates a scalar numeric value with damped spring physics and automatic frame c
 ```tsx
 import { useSpringValue } from "@voloux/ui/motion";
 
-export function Example() {
-  const result = useSpringValue(1);
-  return <pre>{String(result !== undefined)}</pre>;
+export function Example({ isOpen }: { readonly isOpen: boolean }) {
+  const { value } = useSpringValue({ target: isOpen ? 180 : 0, tier: "expressive" });
+  return <span style={{ transform: `rotate(${String(value)}deg)` }}>▾</span>;
 }
 ```
 
