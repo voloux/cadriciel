@@ -1,6 +1,6 @@
 import { useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
+import { isComposingKeyEvent, NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -158,6 +158,13 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
     [controller],
   );
 
+  const handleBarPress = useCallback(
+    (event: { readonly button?: number; readonly preventDefault: () => void }): void => {
+      controller.handleBarPress(event, textareaRef.current);
+    },
+    [controller],
+  );
+
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const editorFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
   const editorLineHeight = Math.round(editorFontSize * 1.5);
@@ -196,7 +203,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
   const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;
 
   return (
-    <Box style={rootStyle} testId={props.testId}>
+    <Box dataAttributes={NestedEventGuard.PRESS_AREA} style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
         fill={fieldFill}
@@ -221,6 +228,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
         tone={isInvalid ? "danger" : "neutral"}
       >
         <Box
+          onMouseDown={handleBarPress}
           style={{
             display: "flex",
             flexDirection: "row",
@@ -430,6 +438,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
         </Box>
 
         <Box
+          onMouseDown={handleBarPress}
           style={{
             display: "flex",
             flexDirection: "row",

@@ -134,6 +134,28 @@ export class MarkdownInputController extends BaseController<
     }
   }
 
+  /** For `onMouseDown` of the bars around the text: a press beside their buttons is one of it. */
+  handleBarPress(
+    event: { readonly button?: number | undefined; readonly preventDefault: () => void },
+    textareaNode: unknown,
+  ): void {
+    const { disabled, value } = this.getState();
+    if (
+      disabled ||
+      (event.button ?? 0) !== 0 ||
+      !MarkdownInputController.#isTextNode(textareaNode) ||
+      DomInteractionController.isFromNestedControl(event)
+    ) {
+      return;
+    }
+    // The browser would move the focus to the page.
+    event.preventDefault();
+    if (this.#readSelection(textareaNode) === null) {
+      textareaNode.setSelectionRange?.(value.length, value.length);
+    }
+    DomInteractionController.focusDomElement(textareaNode);
+  }
+
   handleEditorKeyDown(
     event: {
       readonly key: string;

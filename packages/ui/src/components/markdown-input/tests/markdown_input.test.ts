@@ -6,6 +6,7 @@ import { act, createElement } from "react";
 import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
+import { Card } from "../../../../dist/components/card/index.js";
 import {
   MarkdownInput,
   MarkdownInputController,
@@ -50,6 +51,17 @@ function pressShortcut(shortcut: string, marked: string, maxLength?: number): st
   } finally {
     tree.unmount();
   }
+}
+
+/** Presses an element with the mouse, and tells whether the browser leaves the focus alone. */
+function pressMouse(node: Element | null | undefined, button = 0): boolean {
+  assert.ok(node instanceof HTMLElement);
+  const event = new MouseEvent("mousedown", { bubbles: true, button, cancelable: true });
+  act(() => {
+    node.dispatchEvent(event);
+    node.click();
+  });
+  return event.defaultPrevented;
 }
 
 await describe("MarkdownInput", async () => {
@@ -277,6 +289,58 @@ await describe("MarkdownInput", async () => {
       "one\ntwo\n> Quote",
       "one\ntwo\n- Item",
     ]);
+  });
+
+  await it("takes a press on the bars around the text for one of the text", () => {
+    let cardPresses = 0;
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Card,
+          {
+            onPress: () => {
+              cardPresses += 1;
+            },
+          },
+          createElement(MarkdownInput, { defaultValue: "one two", testId: "md" }),
+        ),
+      ),
+    );
+    try {
+      const field = tree.getByTestId("md-input");
+      const count = tree.getByTestId("md-count");
+      const toolbar = tree.query('[role="toolbar"]');
+      assert.ok(field instanceof HTMLTextAreaElement);
+      const readSelection = (): readonly [boolean, number, number] => [
+        document.activeElement === field,
+        field.selectionStart,
+        field.selectionEnd,
+      ];
+
+      // A right click opens the menu of the browser.
+      assert.equal(pressMouse(count, 2), false);
+      assert.equal(pressMouse(count), true);
+      assert.deepEqual(readSelection(), [true, 7, 7]);
+
+      act(() => {
+        field.setSelectionRange(0, 3);
+        field.blur();
+      });
+      assert.equal(pressMouse(toolbar?.parentElement), true);
+      assert.deepEqual(readSelection(), [true, 0, 3]);
+
+      // The buttons keep their own press.
+      act(() => {
+        field.blur();
+      });
+      assert.equal(pressMouse(tree.getByTestId("md-mode-split")), false);
+      assert.equal(document.activeElement === field, false);
+      assert.equal(cardPresses, 0);
+    } finally {
+      tree.unmount();
+    }
   });
 
   await it("shows text that is bold and italic in the preview", () => {
