@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
-import { MotionView, useHaptics, useReducedMotion } from "@voloux/ui/motion";
+import { useHaptics, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   Icon,
@@ -157,213 +157,205 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
     config.layout.safeArea === "none" ? [] : ["bottom"];
 
   const bar = (
-    <MotionView
+    <Box
+      ariaLabel={props.ariaLabel ?? "Bulk actions"}
+      id={props.id}
+      onKeyDown={handleKeyDown}
+      role="toolbar"
       style={{
         display: "inline-flex",
         ...ControlLabelStyleResolver.WRAPPER,
-        animation: reducedMotion
-          ? undefined
-          : "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease) both",
+        borderRadius: barRadius,
       }}
-      tier="standard"
+      tabIndex={-1}
+      testId={props.testId}
     >
-      <Box
-        ariaLabel={props.ariaLabel ?? "Bulk actions"}
-        id={props.id}
-        onKeyDown={handleKeyDown}
-        role="toolbar"
+      <SurfaceFrame
+        emphasis={emphasis}
+        radius={barRadius}
         style={{
           display: "inline-flex",
+          flexDirection: "row",
+          alignItems: "center",
           ...ControlLabelStyleResolver.WRAPPER,
-          borderRadius: barRadius,
+          boxSizing: "border-box",
+          gap: barGap,
+          paddingInline: barPadding,
+          paddingBlock: barPaddingBlock,
+          animation: reducedMotion
+            ? undefined
+            : "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)",
         }}
-        tabIndex={-1}
-        testId={props.testId}
+        tier="floating"
+        tone={tone}
       >
-        <SurfaceFrame
-          emphasis={emphasis}
-          radius={barRadius}
+        {/* Stable live region around the keyed (re-mounting) count so a changed
+              selection size is announced, not only animated. */}
+        <Box ariaLive="polite" role="status" style={{ display: "inline-flex", flexShrink: 0 }}>
+          <MeasuredView
+            onMeasure={(rect) => {
+              overflow.measureItem("count", rect);
+            }}
+            style={{ display: "inline-flex", flexShrink: 0 }}
+          >
+            <Box
+              key={props.selectedCount}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                animation: reducedMotion
+                  ? undefined
+                  : "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) both",
+              }}
+            >
+              <TextPrimitive
+                as="span"
+                numberOfLines={1}
+                style={{
+                  fontFamily: uiFontFamily,
+                  fontSize: labelSize,
+                  lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
+                  fontVariantNumeric: "tabular-nums",
+                  color: schemeTokens.foreground,
+                }}
+                testId={props.testId !== undefined ? `${props.testId}-count` : undefined}
+              >
+                {countText}
+              </TextPrimitive>
+            </Box>
+          </MeasuredView>
+        </Box>
+
+        <Box
+          ariaHidden
+          style={{
+            flexShrink: 0,
+            width: dividerWidth,
+            height: TextScaleResolver.resolveRoom(tokens, 18),
+            backgroundColor: schemeTokens.borderSubtle,
+          }}
+        />
+
+        <Box
           style={{
             display: "inline-flex",
             flexDirection: "row",
             alignItems: "center",
-            ...ControlLabelStyleResolver.WRAPPER,
-            boxSizing: "border-box",
-            gap: barGap,
-            paddingInline: barPadding,
-            paddingBlock: barPaddingBlock,
+            gap: actionGap,
+            minWidth: 0,
           }}
-          tier="floating"
-          tone={tone}
         >
-          {/* Stable live region around the keyed (re-mounting) count so a changed
-                selection size is announced, not only animated. */}
-          <Box ariaLive="polite" role="status" style={{ display: "inline-flex", flexShrink: 0 }}>
-            <MeasuredView
+          {visibleActions.map((action, index) => (
+            <ActionBarButton
+              action={action}
+              canShrink={overflow.isTight}
+              durationScale={config.motion.durationScale}
+              fontFamily={uiFontFamily}
+              fontSize={labelSize}
+              fontWeight={FontWeightStyleResolver.resolve(config.typography.weights.medium)}
+              gap={tokens.spacing["1.5"] ?? 6}
+              index={index}
+              key={action.id}
+              lineHeight={tokens.typography.sm.lineHeight}
+              measureKey={actionKeys[index]}
+              minHeight={iconButtonSize}
               onMeasure={(rect) => {
-                overflow.measureItem("count", rect);
+                overflow.measureItem(actionKeys[index] ?? action.id, rect);
               }}
-              style={{ display: "inline-flex", flexShrink: 0 }}
-            >
-              <Box
-                key={props.selectedCount}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  animation: reducedMotion
-                    ? undefined
-                    : "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) both",
-                }}
-              >
-                <TextPrimitive
-                  as="span"
-                  numberOfLines={1}
+              onSelect={handleSelectAction}
+              paddingInline={tokens.spacing["3"] ?? 12}
+              radius={actionRadius}
+              reducedMotion={reducedMotion}
+              testId={
+                props.testId !== undefined ? `${props.testId}-action-${action.id}` : undefined
+              }
+            />
+          ))}
+          {overflowActions.length > 0 ? (
+            <DropdownMenu
+              align="end"
+              ariaLabel={messages.moreActions}
+              items={overflowActions.map((action) => ({
+                id: action.id,
+                label: action.label,
+                icon: action.icon,
+                tone: action.tone === "danger" ? "danger" : "neutral",
+                disabled: action.disabled,
+                onSelect: () => {
+                  handleSelectAction(action);
+                },
+              }))}
+              testId={props.testId !== undefined ? `${props.testId}-overflow` : undefined}
+              trigger={
+                <PressablePrimitive
+                  ariaLabel={messages.moreActions}
+                  expandHitTarget
                   style={{
-                    fontFamily: uiFontFamily,
-                    fontSize: labelSize,
-                    lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                    fontVariantNumeric: "tabular-nums",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                    width: iconButtonSize,
+                    height: iconButtonSize,
+                    borderRadius: actionRadius,
+                    borderWidth: 0,
+                    backgroundColor: "transparent",
                     color: schemeTokens.foreground,
                   }}
-                  testId={props.testId !== undefined ? `${props.testId}-count` : undefined}
+                  type="button"
                 >
-                  {countText}
-                </TextPrimitive>
-              </Box>
-            </MeasuredView>
-          </Box>
-
-          <Box
-            ariaHidden
-            style={{
-              flexShrink: 0,
-              width: dividerWidth,
-              height: TextScaleResolver.resolveRoom(tokens, 18),
-              backgroundColor: schemeTokens.borderSubtle,
-            }}
-          />
-
-          <Box
-            style={{
-              display: "inline-flex",
-              flexDirection: "row",
-              alignItems: "center",
-              gap: actionGap,
-              minWidth: 0,
-            }}
-          >
-            {visibleActions.map((action, index) => (
-              <ActionBarButton
-                action={action}
-                canShrink={overflow.isTight}
-                durationScale={config.motion.durationScale}
-                fontFamily={uiFontFamily}
-                fontSize={labelSize}
-                fontWeight={FontWeightStyleResolver.resolve(config.typography.weights.medium)}
-                gap={tokens.spacing["1.5"] ?? 6}
-                index={index}
-                key={action.id}
-                lineHeight={tokens.typography.sm.lineHeight}
-                measureKey={actionKeys[index]}
-                minHeight={iconButtonSize}
-                onMeasure={(rect) => {
-                  overflow.measureItem(actionKeys[index] ?? action.id, rect);
-                }}
-                onSelect={handleSelectAction}
-                paddingInline={tokens.spacing["3"] ?? 12}
-                radius={actionRadius}
-                reducedMotion={reducedMotion}
-                testId={
-                  props.testId !== undefined ? `${props.testId}-action-${action.id}` : undefined
-                }
-              />
-            ))}
-            {overflowActions.length > 0 ? (
-              <DropdownMenu
-                align="end"
-                ariaLabel={messages.moreActions}
-                items={overflowActions.map((action) => ({
-                  id: action.id,
-                  label: action.label,
-                  icon: action.icon,
-                  tone: action.tone === "danger" ? "danger" : "neutral",
-                  disabled: action.disabled,
-                  onSelect: () => {
-                    handleSelectAction(action);
-                  },
-                }))}
-                testId={props.testId !== undefined ? `${props.testId}-overflow` : undefined}
-                trigger={
-                  <PressablePrimitive
-                    ariaLabel={messages.moreActions}
-                    expandHitTarget
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexShrink: 0,
-                      width: iconButtonSize,
-                      height: iconButtonSize,
-                      borderRadius: actionRadius,
-                      borderWidth: 0,
-                      backgroundColor: "transparent",
-                      color: schemeTokens.foreground,
-                    }}
-                    type="button"
-                  >
-                    <Icon color={schemeTokens.foreground} name="three-dots" size="md" />
-                  </PressablePrimitive>
-                }
-              />
-            ) : null}
-          </Box>
-
-          <PressablePrimitive
-            ariaLabel={props.clearLabel ?? messages.clearSelection}
-            expandHitTarget
-            onBlur={() => {
-              controller.handleClearBlur();
-            }}
-            onFocus={() => {
-              controller.handleClearFocus(shouldShowFocusRing());
-            }}
-            onHoverIn={() => {
-              controller.handleClearHoverIn();
-            }}
-            onHoverOut={() => {
-              controller.handleClearHoverOut();
-            }}
-            onPress={handleClear}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
-              width: iconButtonSize,
-              height: iconButtonSize,
-              borderRadius: actionRadius,
-              borderWidth: 0,
-              backgroundColor: state.clearHovered
-                ? TonalFillResolver.resolve(schemeTokens)
-                : "transparent",
-              boxShadow: state.clearFocused ? focusRingShadow : undefined,
-              outline: "none",
-              color: state.clearHovered ? schemeTokens.foreground : schemeTokens.foregroundMuted,
-            }}
-            suppressDefaultFocusRing
-            testId={props.testId !== undefined ? `${props.testId}-clear` : undefined}
-            type="button"
-          >
-            <Icon
-              color={state.clearHovered ? schemeTokens.foreground : schemeTokens.foregroundMuted}
-              name="x-lg"
-              size="md"
+                  <Icon color={schemeTokens.foreground} name="three-dots" size="md" />
+                </PressablePrimitive>
+              }
             />
-          </PressablePrimitive>
-        </SurfaceFrame>
-      </Box>
-    </MotionView>
+          ) : null}
+        </Box>
+
+        <PressablePrimitive
+          ariaLabel={props.clearLabel ?? messages.clearSelection}
+          expandHitTarget
+          onBlur={() => {
+            controller.handleClearBlur();
+          }}
+          onFocus={() => {
+            controller.handleClearFocus(shouldShowFocusRing());
+          }}
+          onHoverIn={() => {
+            controller.handleClearHoverIn();
+          }}
+          onHoverOut={() => {
+            controller.handleClearHoverOut();
+          }}
+          onPress={handleClear}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+            width: iconButtonSize,
+            height: iconButtonSize,
+            borderRadius: actionRadius,
+            borderWidth: 0,
+            backgroundColor: state.clearHovered
+              ? TonalFillResolver.resolve(schemeTokens)
+              : "transparent",
+            boxShadow: state.clearFocused ? focusRingShadow : undefined,
+            outline: "none",
+            color: state.clearHovered ? schemeTokens.foreground : schemeTokens.foregroundMuted,
+          }}
+          suppressDefaultFocusRing
+          testId={props.testId !== undefined ? `${props.testId}-clear` : undefined}
+          type="button"
+        >
+          <Icon
+            color={state.clearHovered ? schemeTokens.foreground : schemeTokens.foregroundMuted}
+            name="x-lg"
+            size="md"
+          />
+        </PressablePrimitive>
+      </SurfaceFrame>
+    </Box>
   );
 
   if (placement === "in-flow") {

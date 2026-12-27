@@ -380,7 +380,6 @@ export function Modal(props: ModalProps): ReactElement | null {
                   isHeaderDragging || swipe.isSwiping || isMotionReduced
                     ? "none"
                     : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
-                animation: panelAnimation,
               }}
               swipeDirections={swipe.swipeDirections}
               testId={props.testId}
@@ -392,7 +391,7 @@ export function Modal(props: ModalProps): ReactElement | null {
                   config.defaults.tokens.modalRadius,
                   tokens.radii.xl,
                 )}
-                style={panelStyle}
+                style={{ animation: panelAnimation, ...panelStyle }}
                 tier="overlay"
                 tone="neutral"
               >

@@ -295,19 +295,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
             }}
           >
             <MeasuredView onMeasure={handleFloatingMeasure}>
-              <Box
-                ref={panelRef}
-                style={{
-                  transformOrigin:
-                    floatingPosition.transformOrigin.length > 0
-                      ? floatingPosition.transformOrigin
-                      : ContextMenuOriginStyleResolver.resolve({
-                          placement: floatingPosition.placement,
-                          isRtl,
-                        }),
-                  animation: menuAnimation,
-                }}
-              >
+              <Box ref={panelRef}>
                 <SurfaceFrame
                   emphasis="soft"
                   padding={panelPadding}
@@ -323,6 +311,14 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                     maxHeight: floatingPosition.maxHeight,
                     overflowY: floatingPosition.needsScroll ? "auto" : undefined,
                     boxSizing: "border-box",
+                    transformOrigin:
+                      floatingPosition.transformOrigin.length > 0
+                        ? floatingPosition.transformOrigin
+                        : ContextMenuOriginStyleResolver.resolve({
+                            placement: floatingPosition.placement,
+                            isRtl,
+                          }),
+                    animation: menuAnimation,
                   }}
                   tier="floating"
                   tone="neutral"

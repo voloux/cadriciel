@@ -41,6 +41,8 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
     selectOnPointerUp,
     maxHeight,
     needsScroll,
+    transformOrigin,
+    isExiting,
     onCloseAll,
     onCloseLevel,
     onSelectItem,
@@ -140,6 +142,13 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
     inset: panelPadding + config.surface.border.width,
   });
 
+  let menuAnimation: string | undefined;
+  if (!isMotionReduced) {
+    menuAnimation = isExiting
+      ? "vx-scale-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
+      : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
+  }
+
   const menu = (
     <SurfaceFrame
       emphasis="soft"
@@ -156,6 +165,8 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
         maxHeight,
         overflowY: needsScroll ? "auto" : undefined,
         boxSizing: "border-box",
+        transformOrigin,
+        animation: menuAnimation,
       }}
       tier="floating"
       tone="neutral"
@@ -401,30 +412,23 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
           style={{ ...submenuPosition.style, zIndex: config.layout.zIndex.dropdown + level + 1 }}
         >
           <MeasuredView onMeasure={submenuPosition.onMeasure}>
-            <Box
-              style={{
-                transformOrigin: submenuPosition.transformOrigin,
-                animation: !isMotionReduced
-                  ? "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
-                  : undefined,
-              }}
-            >
-              <DropdownMenuPanel
-                ariaLabel={openItem?.label}
-                items={submenuItems}
-                level={level + 1}
-                maxHeight={submenuPosition.maxHeight}
-                menuId={`${menuId}-sub-${String(openItem?.id)}`}
-                needsScroll={submenuPosition.needsScroll}
-                onCloseAll={onCloseAll}
-                onCloseLevel={handleCloseSubmenu}
-                onSelectItem={onSelectItem}
-                selectOnPointerUp={selectOnPointerUp}
-                testId={
-                  testId !== undefined ? `${testId}-submenu-${String(openItem?.id)}` : undefined
-                }
-              />
-            </Box>
+            <DropdownMenuPanel
+              ariaLabel={openItem?.label}
+              isExiting={isExiting}
+              items={submenuItems}
+              level={level + 1}
+              maxHeight={submenuPosition.maxHeight}
+              menuId={`${menuId}-sub-${String(openItem?.id)}`}
+              needsScroll={submenuPosition.needsScroll}
+              onCloseAll={onCloseAll}
+              onCloseLevel={handleCloseSubmenu}
+              onSelectItem={onSelectItem}
+              selectOnPointerUp={selectOnPointerUp}
+              testId={
+                testId !== undefined ? `${testId}-submenu-${String(openItem?.id)}` : undefined
+              }
+              transformOrigin={submenuPosition.transformOrigin}
+            />
           </MeasuredView>
         </Box>
       ) : null}

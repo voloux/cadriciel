@@ -120,6 +120,14 @@ export function Banner(props: BannerProps): ReactElement | null {
 
   const pressedTransform = `scale(${String(config.interaction.press.scale)})`;
 
+  // The surface fades itself. Below a box that fades, glass would lose its blur.
+  let fadeStyle: PrimitiveStyle = {};
+  if (!dismissCollapsible.isExpanded) {
+    fadeStyle = { opacity: 0 };
+  } else if (swipe.offsetPx !== 0) {
+    fadeStyle = { opacity: Math.max(0.3, 1 - Math.abs(swipe.offsetPx) / 220), transition: "none" };
+  }
+
   let actionBg = "transparent";
   if (hoveredBtn === "action") {
     actionBg =
@@ -147,7 +155,6 @@ export function Banner(props: BannerProps): ReactElement | null {
       style={{
         display: "grid",
         gridTemplateRows: dismissCollapsible.isExpanded ? "1fr" : "0fr",
-        opacity: dismissCollapsible.isExpanded ? 1 : 0,
         transition: dismissCollapsible.containerStyle.transition,
         ...BoxStyleResolver.resolveFullWidth(box.outer),
         ...FoldStyleResolver.resolveOuter(dismissCollapsible.isExpanded, box.outer),
@@ -169,15 +176,10 @@ export function Banner(props: BannerProps): ReactElement | null {
             touchAction: swipe.touchAction,
             transform:
               swipe.offsetPx !== 0 ? `translate3d(${String(swipe.offsetPx)}px, 0, 0)` : undefined,
-            opacity:
-              swipe.offsetPx !== 0 ? Math.max(0.3, 1 - Math.abs(swipe.offsetPx) / 220) : undefined,
             transition:
               !swipe.isSwiping && !isMotionReduced
-                ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
                 : undefined,
-            animation: !isMotionReduced
-              ? "vx-slide-down var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
-              : undefined,
           }}
           swipeDirections={swipe.swipeDirections}
           testId={props.testId}
@@ -186,7 +188,13 @@ export function Banner(props: BannerProps): ReactElement | null {
             as="div"
             emphasis={emphasis}
             radius={0}
-            style={frameStyle}
+            style={{
+              animation: !isMotionReduced
+                ? "vx-slide-down var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
+                : undefined,
+              ...frameStyle,
+              ...fadeStyle,
+            }}
             tier="base"
             tone={tone}
           >

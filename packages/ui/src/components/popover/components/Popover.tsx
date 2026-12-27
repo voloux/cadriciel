@@ -264,15 +264,7 @@ export function Popover(props: PopoverProps): ReactElement {
                 onKeyDown={handlePanelKeyDown}
                 ref={panelRef}
                 role="dialog"
-                style={{
-                  position: "relative",
-                  outline: "none",
-                  transformOrigin:
-                    floatingPosition.transformOrigin.length > 0
-                      ? floatingPosition.transformOrigin
-                      : PopoverOriginStyleResolver.resolve({ placement: activePlacement, isRtl }),
-                  animation: panelAnimation,
-                }}
+                style={{ position: "relative", outline: "none" }}
                 tabIndex={-1}
                 testId={props.testId !== undefined ? `${props.testId}-content` : undefined}
               >
@@ -285,6 +277,11 @@ export function Popover(props: PopoverProps): ReactElement {
                     flexDirection: "column",
                     maxHeight: floatingPosition.maxHeight,
                     boxSizing: "border-box",
+                    transformOrigin:
+                      floatingPosition.transformOrigin.length > 0
+                        ? floatingPosition.transformOrigin
+                        : PopoverOriginStyleResolver.resolve({ placement: activePlacement, isRtl }),
+                    animation: panelAnimation,
                   }}
                   tier="floating"
                   tone="neutral"

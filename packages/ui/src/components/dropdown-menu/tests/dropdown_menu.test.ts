@@ -53,6 +53,24 @@ const getById = (testId: string): HTMLElement => {
   return element;
 };
 
+const fileMenu = (open: boolean): ReactElement =>
+  createElement(
+    VolouxProvider,
+    null,
+    createElement(DropdownMenu, {
+      items: SAMPLE_ITEMS,
+      open,
+      testId: "file",
+      trigger: createElement("span", null, "File"),
+    }),
+  );
+
+/** How the panel of `fileMenu` and that of its submenu move. */
+const readPanelAnimations = (): readonly string[] =>
+  ["file-menu", "file-menu-submenu-export"].map(
+    (testId) => getById(testId).parentElement?.style.animation.split(" ")[0] ?? "",
+  );
+
 const pressKeyOnFocused = (key: string): void => {
   const focused = document.activeElement;
   assert.ok(focused instanceof HTMLElement);
@@ -212,6 +230,22 @@ await describe("DropdownMenu", async () => {
       assert.ok(!menu.contains(submenu));
       // Still a part of the same popup, so that a press on it does not close the menu.
       assert.ok(menu.closest('[data-vx-portal="true"]')?.contains(submenu) === true);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("takes its open submenus along when it goes away", () => {
+    const tree = DomTestController.renderWeb(fileMenu(true));
+    // Test pages take no time for animations otherwise.
+    Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Chrome/134" });
+    try {
+      act(() => {
+        getById("file-menu-item-export").click();
+      });
+      assert.deepEqual(readPanelAnimations(), ["vx-scale-in", "vx-scale-in"]);
+      tree.rerender(fileMenu(false));
+      assert.deepEqual(readPanelAnimations(), ["vx-scale-out", "vx-scale-out"]);
     } finally {
       tree.unmount();
     }

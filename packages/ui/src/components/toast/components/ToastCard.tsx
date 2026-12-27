@@ -195,12 +195,10 @@ export function ToastCard(props: ToastCardProps): ReactElement {
         touchAction: horizontalSwipe.swipeDirections === undefined ? undefined : "none",
         marginTop: isCollapsedStackCard ? -36 : undefined,
         transform: cardTransform,
-        opacity: cardOpacity,
         transition:
           !isSwiping && !reducedMotion
-            ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard), margin-top var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+            ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), margin-top var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
             : undefined,
-        animation: toastAnimation,
       }}
     >
       <SurfaceFrame
@@ -220,6 +218,9 @@ export function ToastCard(props: ToastCardProps): ReactElement {
           padding: tokens.spacing["3"] ?? 12,
           width: "100%",
           boxSizing: "border-box",
+          opacity: cardOpacity,
+          transition: isSwiping ? "none" : undefined,
+          animation: toastAnimation,
         }}
         testID={testId !== undefined ? `${testId}-item-${item.id}` : undefined}
         tier="overlay"

@@ -1,7 +1,7 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
-import { useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
+import { useHaptics, usePresence } from "@voloux/ui/motion";
 import { Box, MeasuredView, PortalPrimitive, useOutsidePress } from "@voloux/ui/primitives";
 import { useVolouxConfig, useVolouxContext, useVolouxTokens } from "@voloux/ui/surface";
 
@@ -46,8 +46,6 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
   const tokens = useVolouxTokens();
   const { direction } = useVolouxContext();
   const haptics = useHaptics(config.interaction.haptics);
-  const reducedMotion = useReducedMotion();
-  const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const isRtl = direction === "rtl";
   const openOnPointerDown = config.interaction.menuOpenOnPointerDown;
 
@@ -268,13 +266,6 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
     pointerEvents: presence.exitingProps.style?.pointerEvents,
   };
 
-  let menuAnimation: string | undefined;
-  if (!isMotionReduced) {
-    menuAnimation = isExiting
-      ? "vx-scale-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
-      : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
-  }
-
   // The panel only exists while it is open or closing.
   const controlledId = presence.isMounted ? menuId : undefined;
   const resolvedTrigger = useTrigger(trigger);
@@ -320,21 +311,10 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
             style={panelWrapperStyle}
           >
             <MeasuredView onMeasure={handleFloatingMeasure}>
-              <Box
-                ref={panelRef}
-                style={{
-                  transformOrigin:
-                    floatingPosition.transformOrigin.length > 0
-                      ? floatingPosition.transformOrigin
-                      : DropdownMenuOriginStyleResolver.resolve({
-                          placement: floatingPosition.placement,
-                          isRtl,
-                        }),
-                  animation: menuAnimation,
-                }}
-              >
+              <Box ref={panelRef}>
                 <DropdownMenuPanel
                   ariaLabel={ariaLabel}
+                  isExiting={isExiting}
                   items={items}
                   level={0}
                   maxHeight={floatingPosition.maxHeight}
@@ -345,6 +325,14 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
                   onSelectItem={handleSelectItem}
                   selectOnPointerUp={dragSelectActive}
                   testId={testId !== undefined ? `${testId}-menu` : undefined}
+                  transformOrigin={
+                    floatingPosition.transformOrigin.length > 0
+                      ? floatingPosition.transformOrigin
+                      : DropdownMenuOriginStyleResolver.resolve({
+                          placement: floatingPosition.placement,
+                          isRtl,
+                        })
+                  }
                 />
               </Box>
             </MeasuredView>

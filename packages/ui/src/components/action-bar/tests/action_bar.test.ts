@@ -192,8 +192,7 @@ await describe("ActionBar", async () => {
     );
 
     try {
-      const bar = tree.getByTestId("inline-bar");
-      const safeArea = bar.parentElement?.parentElement;
+      const safeArea = tree.getByTestId("inline-bar").parentElement;
       assert.ok(safeArea instanceof HTMLElement);
       assert.equal(safeArea.style.position, "absolute");
       assert.equal(safeArea.style.transform, "");

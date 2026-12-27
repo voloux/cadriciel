@@ -118,28 +118,24 @@ export function Alert(props: AlertProps): ReactElement | null {
       style={{
         display: "grid",
         gridTemplateRows: dismissCollapsible.isExpanded ? "1fr" : "0fr",
-        opacity: dismissCollapsible.isExpanded ? 1 : 0,
         transition: dismissCollapsible.containerStyle.transition,
         ...FoldStyleResolver.resolveOuter(dismissCollapsible.isExpanded, box.outer),
       }}
     >
       <Box style={FoldStyleResolver.resolveInner(dismissCollapsible.isSettled)}>
-        <Box
-          ariaLabel={props.ariaLabel}
-          id={props.id}
-          role={resolvedRole}
-          style={{
-            animation: !isMotionReduced
-              ? "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
-              : undefined,
-          }}
-          testId={props.testId}
-        >
+        <Box ariaLabel={props.ariaLabel} id={props.id} role={resolvedRole} testId={props.testId}>
           <SurfaceFrame
             as="div"
             emphasis={emphasis}
             radius={tokens.radii.md}
-            style={frameStyle}
+            style={{
+              animation: !isMotionReduced
+                ? "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
+                : undefined,
+              ...frameStyle,
+              // The surface fades itself. Below a box that fades, glass would lose its blur.
+              ...(dismissCollapsible.isExpanded ? undefined : { opacity: 0 }),
+            }}
             tier="raised"
             tone={tone}
           >

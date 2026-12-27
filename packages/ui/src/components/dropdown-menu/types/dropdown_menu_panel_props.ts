@@ -11,6 +11,10 @@ export interface DropdownMenuPanelProps {
   readonly maxHeight: number;
   /** `true` when the panel is that tall, so that its items have to scroll. */
   readonly needsScroll: boolean;
+  /** The point that the panel grows from. */
+  readonly transformOrigin: string;
+  /** `true` while the whole menu goes away, together with the submenus that are open. */
+  readonly isExiting: boolean;
   readonly onCloseAll: () => void;
   readonly onCloseLevel: () => void;
   readonly onSelectItem: (item: DropdownMenuItem) => void;

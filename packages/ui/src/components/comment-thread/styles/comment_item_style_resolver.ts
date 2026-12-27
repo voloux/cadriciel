@@ -73,6 +73,13 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
           : undefined,
     });
 
+    const entranceStyle: PrimitiveStyle = {
+      animation: reducedMotion
+        ? undefined
+        : "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease) backwards",
+      animationDelay: staggerDelay,
+    };
+
     // A resolved comment steps back through its text color. Fading the whole card would also fade
     // the button that reopens it, and leave small text unreadable.
     const contentColor = resolved ? schemeTokens.foregroundMuted : schemeTokens.foreground;
@@ -83,16 +90,14 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         flexDirection: "column",
         gap: space2,
         paddingInlineStart: shouldIndent ? space4 : 0,
-        animation: reducedMotion
-          ? undefined
-          : "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease) both",
-        animationDelay: staggerDelay,
       },
       cardStyle: {
         display: "flex",
         flexDirection: "column",
         gap: space2,
         padding: depth > 0 ? space2 : space3,
+        // Not on the whole item: glass has no blur below a box that fades.
+        ...entranceStyle,
       },
       headerRowStyle: {
         display: "flex",
@@ -221,7 +226,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         color: schemeTokens.ramps.brand.onSolid,
         ...UiLabelStyleResolver.resolveButton(config),
       },
-      repliesRowStyle: { display: "flex", flexDirection: "row", gap: space2 },
+      repliesRowStyle: { display: "flex", flexDirection: "row", gap: space2, ...entranceStyle },
       railButtonStyle: {
         display: "flex",
         alignItems: "center",

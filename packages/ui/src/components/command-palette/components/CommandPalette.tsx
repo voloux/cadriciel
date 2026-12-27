@@ -234,7 +234,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
     [config, schemeTokens, reducedTransparency],
   );
 
-  const dialogStyle = useMemo(
+  const { animation: dialogAnimation, ...dialogStyle } = useMemo(
     () =>
       CommandPaletteStyleResolver.resolveDialogStyle({
         fontFamily,
@@ -359,7 +359,12 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                 tokens.radii.lg,
               )}
               ref={FieldPressController.observe}
-              style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                overflow: "hidden",
+                animation: dialogAnimation,
+              }}
               tier="floating"
               tone="neutral"
             >

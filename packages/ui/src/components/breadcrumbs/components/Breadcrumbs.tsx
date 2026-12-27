@@ -417,13 +417,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                       }}
                       ref={menuRef}
                       role="menu"
-                      style={{
-                        minWidth: 160,
-                        transformOrigin: menuPosition.transformOrigin,
-                        animation: !isMotionReduced
-                          ? "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
-                          : undefined,
-                      }}
+                      style={{ minWidth: 160 }}
                       testId={
                         props.testId !== undefined ? `${props.testId}-ellipsis-menu` : undefined
                       }
@@ -443,6 +437,10 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                           maxHeight: menuPosition.maxHeight,
                           overflowY: "auto",
                           boxSizing: "border-box",
+                          transformOrigin: menuPosition.transformOrigin,
+                          animation: !isMotionReduced
+                            ? "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                            : undefined,
                         }}
                         tier="floating"
                         tone="neutral"

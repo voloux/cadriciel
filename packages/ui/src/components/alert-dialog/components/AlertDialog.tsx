@@ -260,7 +260,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
             onPointerDown={handlePanelPointerDown}
             ref={panelRef}
             role="alertdialog"
-            style={{ width: "100%", animation: panelAnimation }}
+            style={{ width: "100%" }}
             testId={props.testId}
           >
             <SurfaceFrame
@@ -270,7 +270,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                 config.defaults.tokens.modalRadius,
                 tokens.radii.xl,
               )}
-              style={panelStyle}
+              style={{ animation: panelAnimation, ...panelStyle }}
               tier="overlay"
               tone="neutral"
             >

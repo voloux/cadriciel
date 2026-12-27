@@ -48,12 +48,7 @@ export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
 
   return (
     <MotionView
-      style={{
-        display: "inline-flex",
-        pointerEvents: exiting ? "none" : undefined,
-        animation: itemAnimation,
-        animationDelay: staggerDelay,
-      }}
+      style={{ display: "inline-flex", pointerEvents: exiting ? "none" : undefined }}
       tier="micro"
     >
       <InteractiveSurface
@@ -72,6 +67,8 @@ export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
           gap,
           minHeight: FloatingActionButtonController.FAB_ACTION_SIZE_PX,
           paddingInline,
+          animation: itemAnimation,
+          animationDelay: staggerDelay,
         }}
         testID={testId}
         tier="floating"

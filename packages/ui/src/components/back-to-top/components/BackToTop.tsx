@@ -113,9 +113,6 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
           borderWidth: 0,
           borderRadius: ButtonRadiusResolver.resolveRound(tokens),
           backgroundColor: "transparent",
-          animation: !isMotionReduced
-            ? "vx-pop var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
-            : undefined,
         }}
         testId={props.testId}
         type="button"
@@ -140,6 +137,9 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
               width: BackToTopStyleResolver.buttonSizePx,
               height: BackToTopStyleResolver.buttonSizePx,
               boxSizing: "border-box",
+              animation: !isMotionReduced
+                ? "vx-pop var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                : undefined,
             }}
             suppressTransform
             tier="floating"
