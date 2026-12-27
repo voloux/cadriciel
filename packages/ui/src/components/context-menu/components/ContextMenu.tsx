@@ -174,7 +174,11 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
     },
   });
 
-  const { onPointerDown: startLongPress } = longPress.handlers;
+  const {
+    onPointerDown: startLongPress,
+    onPointerMove: trackLongPress,
+    onPointerUp: endLongPress,
+  } = longPress.handlers;
   const handleTriggerPointerDown = useCallback(
     (event: BoxPointerEvent): void => {
       if (!controller.handlePressStart(event)) {
@@ -193,6 +197,22 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
       startLongPress(event);
     },
     [controller, openingPress, startLongPress],
+  );
+
+  const handleTriggerPointerMove = useCallback(
+    (event: BoxPointerEvent): void => {
+      trackLongPress(event);
+      controller.handleSlide(event, panelRef.current);
+    },
+    [controller, trackLongPress],
+  );
+
+  const handleTriggerPointerUp = useCallback(
+    (event: BoxPointerEvent): void => {
+      endLongPress(event);
+      controller.handleSlideEnd(event, panelRef.current, triggerSelectionTactile);
+    },
+    [controller, endLongPress, triggerSelectionTactile],
   );
 
   const handleContextMenu = useCallback(
@@ -260,12 +280,13 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
   return (
     <Box id={id} ref={containerRef} style={containerStyle} testId={testId}>
       <Box
+        holdsTouch={isDisabled ? undefined : isOpen}
         onContextMenu={handleContextMenu}
         onPointerCancel={longPress.handlers.onPointerCancel}
         onPointerDown={handleTriggerPointerDown}
         onPointerLeave={longPress.handlers.onPointerLeave}
-        onPointerMove={longPress.handlers.onPointerMove}
-        onPointerUp={longPress.handlers.onPointerUp}
+        onPointerMove={handleTriggerPointerMove}
+        onPointerUp={handleTriggerPointerUp}
         ref={ref}
         testId={testId !== undefined ? `${testId}-trigger` : undefined}
       >

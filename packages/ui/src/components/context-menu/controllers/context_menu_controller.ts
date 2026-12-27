@@ -3,6 +3,7 @@ import {
   createOpenChangeDetails,
   ElectronBridgeController,
   NestedEventGuard,
+  NodeBoundsReader,
   RovingFocusController,
   isBrowserShortcut,
 } from "@voloux/ui/core";
@@ -22,6 +23,9 @@ import type { ContextMenuSyncOptions } from "../types/context_menu_sync_options.
 export class ContextMenuController extends BaseController<ContextMenuState, ContextMenuModel> {
   /** The presses that a menu has taken, so that a menu around its area leaves them alone. */
   static readonly #takenPresses = new WeakSet<object>();
+
+  /** A finger that opens the menu rests on its corner. It has to go this far to choose an item. */
+  static readonly #SLIDE_PX = 16;
 
   readonly #bridge: ElectronBridgeController;
   readonly #itemRefs = new Map<number, unknown>();
@@ -98,8 +102,7 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
 
   /** The item that the keyboard is on. */
   getActiveItem(): ContextMenuItem | undefined {
-    const itemIndex = this.#actionMeta.focusableToItem[this.getState().activeFocusableIndex];
-    return itemIndex === undefined ? undefined : this.#items[itemIndex];
+    return this.#findItem(this.getState().activeFocusableIndex);
   }
 
   getActionMeta(): ContextMenuActionMeta {
@@ -249,6 +252,64 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
 
   handlePressEnd(): void {
     this.#press = "none";
+  }
+
+  /** Highlights the item under the finger that has opened the menu and is still down. */
+  handleSlide(event: ContextMenuPointerEvent, panelNode: unknown): void {
+    const index = this.#findSlideTarget(event, panelNode);
+    if (index !== -1) {
+      this.model.setActiveFocusableIndex(this.#roving.setActiveIndex(index));
+    }
+  }
+
+  /** Chooses the item on which that finger is lifted. Beside the items, the menu stays open. */
+  handleSlideEnd(
+    event: ContextMenuPointerEvent,
+    panelNode: unknown,
+    onSelectTactile?: () => void,
+  ): void {
+    const item = this.#findItem(this.#findSlideTarget(event, panelNode));
+    if (item !== undefined) {
+      this.selectItem(item, onSelectTactile);
+    }
+  }
+
+  #findItem(focusableIndex: number): ContextMenuItem | undefined {
+    const itemIndex = this.#actionMeta.focusableToItem[focusableIndex];
+    return itemIndex === undefined ? undefined : this.#items[itemIndex];
+  }
+
+  /** All events of a finger go to the element that it was put on, so the items hear nothing. */
+  #findSlideTarget(event: ContextMenuPointerEvent, panelNode: unknown): number {
+    const { anchorX, anchorY, open } = this.getState();
+    if (
+      !open ||
+      event.pointerType !== "touch" ||
+      (this.#press !== "opened" && this.#press !== "dragged") ||
+      Math.hypot(event.clientX - anchorX, event.clientY - anchorY) <
+        ContextMenuController.#SLIDE_PX ||
+      // Items that are scrolled out of the panel lie below or above it.
+      !ContextMenuController.#isInside(event, panelNode)
+    ) {
+      return -1;
+    }
+    for (const [index, node] of this.#itemRefs) {
+      if (ContextMenuController.#isInside(event, node)) {
+        return this.#findItem(index)?.disabled === true ? -1 : index;
+      }
+    }
+    return -1;
+  }
+
+  static #isInside({ clientX, clientY }: ContextMenuPointerEvent, node: unknown): boolean {
+    const bounds = NodeBoundsReader.read(node);
+    return (
+      bounds !== null &&
+      clientX >= bounds.left &&
+      clientX <= bounds.right &&
+      clientY >= bounds.top &&
+      clientY <= bounds.bottom
+    );
   }
 
   handleItemHoverIn(focusableIdx: number, isItemDisabled: boolean): void {

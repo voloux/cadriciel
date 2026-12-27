@@ -43,5 +43,6 @@ _Source: `packages/ui/src/components/context-menu/types/context_menu_props.ts`._
 
 - **Architecture and state:** Separates state in `ContextMenuModel`, behavior in `ContextMenuController`, and style resolution in `ContextMenuOriginStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.tokens`, `config.geometry.concentricRadius`, `config.layout.zIndex`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.overlineTransform`, `config.typography.roles` from the active `VolouxProvider` context.
+- **Touch:** A long press opens the menu. The finger can slide to an item then, which is chosen where the finger is lifted. Lifted anywhere else, the menu stays open for a tap.
 - **Accessibility and keyboard support:** Automatically exposes `role="menu"`, `role="menuitem"`, `role="separator"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

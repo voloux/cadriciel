@@ -83,6 +83,13 @@ const pressRight = (target: Element, point = REGION): void => {
   send(target, "contextmenu", { ...point, button: 2, buttons: 2 });
 };
 
+/** Gives an element a place on the page, because the test DOM has no layout. */
+const place = (node: Element | null | undefined, top: number, height: number): void => {
+  assert.ok(node);
+  const rect = { left: 46, top, width: 180, height };
+  Object.defineProperty(node, "getBoundingClientRect", { configurable: true, value: () => rect });
+};
+
 const focusedId = (): string | null | undefined =>
   document.activeElement?.getAttribute("data-testid");
 
@@ -343,6 +350,52 @@ await describe("ContextMenu", async () => {
       assert.deepEqual(opened, ["outer"]);
     } finally {
       treeWithDisabledMenu.unmount();
+    }
+  });
+
+  await it("selects the item to which the finger slides after a long press", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const log: string[] = [];
+    const tree = DomTestController.renderWeb(regionMenu(log));
+    const region = getById("region");
+    const touch = (type: string, clientX = REGION.clientX, clientY = REGION.clientY): void => {
+      send(region, type, { clientX, clientY, pointerType: "touch" });
+    };
+    const openMenu = (): void => {
+      touch("pointerdown");
+      passTime(context, 600);
+      // The last item is scrolled out of the panel.
+      for (const [index, id] of ["copy", "rename", "delete"].entries()) {
+        place(getById(`ctx-item-${id}`), 86 + index * 30, 30);
+      }
+      place(getById("ctx-menu").parentElement?.parentElement, 86, 60);
+    };
+    try {
+      openMenu();
+      touch("pointermove", 50, 90);
+      touch("pointerup", 50, 90);
+      passTime(context, 20);
+      assert.deepEqual(log, ["open"], "a finger is never quite still");
+      DomTestController.dispatchKey(getById("ctx-item-copy"), "Escape");
+      log.length = 0;
+
+      openMenu();
+      touch("pointermove", 90, 130);
+      assert.equal(focusedId(), "ctx-item-rename");
+      touch("pointermove", 90, 160);
+      touch("pointerup", 90, 160);
+      passTime(context, 20);
+      assert.deepEqual(log, ["open"], "beside the panel, the menu stays open");
+      assert.equal(focusedId(), "ctx-item-rename");
+      DomTestController.dispatchKey(getById("ctx-item-rename"), "Escape");
+      log.length = 0;
+
+      openMenu();
+      touch("pointermove", 90, 130);
+      touch("pointerup", 90, 130);
+      assert.deepEqual(log, ["open", "rename", "closed by item-press"]);
+    } finally {
+      tree.unmount();
     }
   });
 
