@@ -19,6 +19,7 @@ import {
   FontWeightStyleResolver,
   IconSlot,
   UiLabelStyleResolver,
+  toIdPart,
 } from "../../../shared/index.js";
 import { DropdownMenuPanelController } from "../controllers/dropdown_menu_panel_controller.js";
 import { useSubmenuPosition } from "../hooks/use_submenu_position.js";
@@ -236,7 +237,7 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
           return (
             <PressablePrimitive
               ariaChecked={isCheckable ? item.checked === true : undefined}
-              ariaControls={isExpanded ? `${menuId}-sub-${item.id}` : undefined}
+              ariaControls={isExpanded ? `${menuId}-sub-${toIdPart(item.id)}` : undefined}
               ariaExpanded={hasSubmenu ? isExpanded : undefined}
               ariaHasPopup={hasSubmenu ? "menu" : undefined}
               disabled={isItemDisabled}
@@ -418,7 +419,7 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
               items={submenuItems}
               level={level + 1}
               maxHeight={submenuPosition.maxHeight}
-              menuId={`${menuId}-sub-${String(openItem?.id)}`}
+              menuId={`${menuId}-sub-${toIdPart(String(openItem?.id))}`}
               needsScroll={submenuPosition.needsScroll}
               onCloseAll={onCloseAll}
               onCloseLevel={handleCloseSubmenu}

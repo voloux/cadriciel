@@ -62,6 +62,7 @@ export { estimateWordWidth } from "./utils/estimate_word_width.js";
 export { findClosestNodeIndex } from "./utils/find_closest_node_index.js";
 export { hasElements } from "./utils/has_elements.js";
 export { readNodeText } from "./utils/read_node_text.js";
+export { toIdPart } from "./utils/to_id_part.js";
 
 export type { AnchoredPanelProps } from "./components/anchored-panel/index.js";
 export type { IconSlotProps, IconSlotState } from "./components/icon-slot/index.js";

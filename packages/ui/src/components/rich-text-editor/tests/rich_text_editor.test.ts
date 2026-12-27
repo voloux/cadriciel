@@ -344,6 +344,31 @@ await describe("RichTextEditor", async () => {
     }
   });
 
+  await it("names the highlighted command whatever an app calls it", () => {
+    const command = { type: "insertDivider" } as const;
+    const tree = DomTestController.renderWeb(
+      editorTree({
+        slashCommands: [
+          { id: "big line", label: "Line", description: "", icon: "dash", command },
+          { id: "small line", label: "Small line", description: "", icon: "dash", command },
+        ],
+      }),
+    );
+    try {
+      const root = tree.getByTestId("rte-input");
+      act(() => {
+        root.focus();
+      });
+      typeText(root, "/");
+      DomTestController.dispatchKey(root, "ArrowDown");
+      const id = root.getAttribute("aria-activedescendant") ?? "";
+      assert.doesNotMatch(id, /\s/u);
+      assert.match(root.ownerDocument.getElementById(id)?.textContent ?? "", /Small line/u);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("opens the slash menu, filters it, and runs the chosen block command", () => {
     const changes: string[] = [];
     const tree = DomTestController.renderWeb(

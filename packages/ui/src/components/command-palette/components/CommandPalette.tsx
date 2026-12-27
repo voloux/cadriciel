@@ -45,6 +45,7 @@ import {
   FieldPressController,
   IconSlot,
   UiLabelStyleResolver,
+  toIdPart,
 } from "../../../shared/index.js";
 import { Highlight } from "../../highlight/index.js";
 import { Kbd } from "../../kbd/index.js";
@@ -183,7 +184,10 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
   );
 
   const activeOptionId = useMemo(
-    () => (state.activeItemId !== undefined ? `${rootId}-item-${state.activeItemId}` : undefined),
+    () =>
+      state.activeItemId !== undefined
+        ? `${rootId}-item-${toIdPart(state.activeItemId)}`
+        : undefined,
     [state.activeItemId, rootId],
   );
 
@@ -697,7 +701,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                             ariaLabel={item.label}
                             ariaSelected={isActive}
                             disabled={item.disabled === true}
-                            id={`${rootId}-item-${item.id}`}
+                            id={`${rootId}-item-${toIdPart(item.id)}`}
                             onHoverIn={() => {
                               if (item.disabled !== true) {
                                 controller.setActiveIndex(itemIndex);

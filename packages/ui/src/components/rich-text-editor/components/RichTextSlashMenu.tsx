@@ -6,7 +6,7 @@ import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useActiveOptionScroll } from "../../../hooks/use-active-option-scroll/index.js";
 import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
-import { AnchoredPanel, ComponentTokenOverrideResolver } from "../../../shared/index.js";
+import { AnchoredPanel, ComponentTokenOverrideResolver, toIdPart } from "../../../shared/index.js";
 import { RichTextEditorStyleResolver } from "../styles/rich_text_editor_style_resolver.js";
 
 import type { ReactElement } from "react";
@@ -21,7 +21,7 @@ export function RichTextSlashMenu(props: RichTextSlashMenuProps): ReactElement {
   const activeItem = menu.items[menu.activeIndex];
   useActiveOptionScroll({
     containerRef,
-    activeOptionId: activeItem === undefined ? undefined : `${menuId}-${activeItem.id}`,
+    activeOptionId: activeItem === undefined ? undefined : toIdPart(`${menuId}-${activeItem.id}`),
   });
   const position = useAnchoredPanel({
     anchorRef,
@@ -56,7 +56,7 @@ export function RichTextSlashMenu(props: RichTextSlashMenuProps): ReactElement {
             return (
               <PressablePrimitive
                 ariaSelected={highlighted}
-                id={`${menuId}-${item.id}`}
+                id={toIdPart(`${menuId}-${item.id}`)}
                 key={item.id}
                 onHoverIn={() => {
                   onHighlight(index);

@@ -35,6 +35,7 @@ import {
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   MicroTextStyleResolver,
+  toIdPart,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { defaultPhoneCountries } from "../constants/default_phone_countries.js";
@@ -228,7 +229,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
   const controlHeight = tokens.controlHeights.md;
   const activeCountry = pickerOpen ? filteredCountries[activeOptionIndex] : undefined;
   const activeOptionId =
-    activeCountry !== undefined ? `${listboxId}-${activeCountry.code}` : undefined;
+    activeCountry !== undefined ? `${listboxId}-${toIdPart(activeCountry.code)}` : undefined;
   useActiveOptionScroll({ containerRef, activeOptionId });
   const panelPosition = useAnchoredPanel({
     anchorRef: containerRef,
@@ -501,7 +502,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
                 return (
                   <PressablePrimitive
                     ariaSelected={isSelected}
-                    id={`${listboxId}-${country.code}`}
+                    id={`${listboxId}-${toIdPart(country.code)}`}
                     key={country.code}
                     onHoverIn={() => {
                       controller.setActiveOptionIndex(index);

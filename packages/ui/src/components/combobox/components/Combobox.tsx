@@ -31,6 +31,7 @@ import {
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   RowHeightStyleResolver,
+  toIdPart,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { ComboboxController } from "../controllers/combobox_controller.js";
@@ -202,7 +203,9 @@ export function Combobox(props: ComboboxProps): ReactElement {
     }
     if (state.clampedActiveIndex < state.filteredOptions.length) {
       const activeOption = state.filteredOptions[state.clampedActiveIndex];
-      return activeOption !== undefined ? `${rootId}-option-${activeOption.value}` : undefined;
+      return activeOption !== undefined
+        ? `${rootId}-option-${toIdPart(activeOption.value)}`
+        : undefined;
     }
     if (state.showCreateRow) {
       return `${rootId}-create-option`;
@@ -525,7 +528,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
                       }
                       const isSelected = state.value === option.value;
                       const isActive = optionIdx === state.clampedActiveIndex;
-                      const optionId = `${rootId}-option-${option.value}`;
+                      const optionId = `${rootId}-option-${toIdPart(option.value)}`;
                       const backgroundColor = ComboboxController.resolveOptionBackground(
                         isActive,
                         isSelected,

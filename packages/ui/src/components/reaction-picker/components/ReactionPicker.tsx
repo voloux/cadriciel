@@ -35,6 +35,7 @@ import {
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   PillRadiusResolver,
+  toIdPart,
 } from "../../../shared/index.js";
 import { ReactionPickerController } from "../controllers/reaction_picker_controller.js";
 
@@ -186,7 +187,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
   const activeReaction = state.filteredGridReactions[state.activeGridIndex];
   const activeTileId =
     presence.isMounted && activeReaction !== undefined
-      ? `${panelId}-${activeReaction.id}`
+      ? `${panelId}-${toIdPart(activeReaction.id)}`
       : undefined;
   useActiveOptionScroll({ containerRef: gridRef, activeOptionId: activeTileId });
 
@@ -506,7 +507,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                         ariaPressed={isSelected}
                         disabled={isDisabled}
                         focusRing="inside"
-                        id={`${panelId}-${item.id}`}
+                        id={`${panelId}-${toIdPart(item.id)}`}
                         onHoverIn={() => {
                           controller.setActiveGridIndex(idx);
                         }}

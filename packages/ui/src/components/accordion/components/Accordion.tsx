@@ -7,7 +7,11 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+  toIdPart,
+} from "../../../shared/index.js";
 import { AccordionController } from "../controllers/accordion_controller.js";
 import { AccordionStyleResolver } from "../styles/accordion_style_resolver.js";
 import { AccordionItemPanel } from "./AccordionItemPanel.js";
@@ -90,8 +94,8 @@ export function Accordion(props: AccordionProps): ReactElement {
           const isDisabled = item.disabled === true;
           const isHovered = state.hoveredId === item.id && !isDisabled;
           const isPressed = state.pressedId === item.id && !isDisabled;
-          const headerId = `${baseId}-header-${item.id}`;
-          const panelId = `${baseId}-panel-${item.id}`;
+          const headerId = `${baseId}-header-${toIdPart(item.id)}`;
+          const panelId = `${baseId}-panel-${toIdPart(item.id)}`;
           const triggerBg = AccordionStyleResolver.resolveTriggerBackground(
             isPressed,
             isHovered,

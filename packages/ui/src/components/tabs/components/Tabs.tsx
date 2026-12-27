@@ -24,10 +24,10 @@ import {
   PillRadiusResolver,
   TextSlot,
   UiLabelStyleResolver,
+  toIdPart,
 } from "../../../shared/index.js";
 import { TabsController } from "../controllers/tabs_controller.js";
 import { TabsStyleResolver } from "../styles/tabs_style_resolver.js";
-import { toIdPart } from "../utils/to_id_part.js";
 
 import type { ReactElement } from "react";
 

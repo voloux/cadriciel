@@ -12,7 +12,7 @@ import {
 } from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
-import { InputSurfaceStyleResolver } from "../../../shared/index.js";
+import { InputSurfaceStyleResolver, toIdPart } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { defaultSlashCommands } from "../constants/default_slash_commands.js";
 import { RichTextEditorController } from "../controllers/rich_text_editor_controller.js";
@@ -258,7 +258,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
         />
         <RichTextInputPrimitive
           ariaActiveDescendant={
-            activeOption === undefined ? undefined : `${slashMenuId}-${activeOption.id}`
+            activeOption === undefined ? undefined : toIdPart(`${slashMenuId}-${activeOption.id}`)
           }
           ariaControls={menu.open ? slashMenuId : undefined}
           ariaDescribedBy={describedBy}

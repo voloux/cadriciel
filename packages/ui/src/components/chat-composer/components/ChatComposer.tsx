@@ -30,6 +30,7 @@ import {
   ComponentTokenOverrideResolver,
   FieldPressController,
   InputSurfaceStyleResolver,
+  toIdPart,
 } from "../../../shared/index.js";
 import { chatComposerDefaults } from "../constants/chat_composer_defaults.js";
 import { ChatComposerController } from "../controllers/chat_composer_controller.js";
@@ -130,7 +131,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
   const activeOptionId =
     highlightedSuggestion === undefined
       ? undefined
-      : `${suggestionsListId}-option-${highlightedSuggestion.id}`;
+      : `${suggestionsListId}-option-${toIdPart(highlightedSuggestion.id)}`;
   useActiveOptionScroll({ containerRef: rootNodeRef, activeOptionId });
 
   const dismissSuggestions = useCallback((): void => {
@@ -211,7 +212,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                 return (
                   <PressablePrimitive
                     ariaSelected={isHighlighted}
-                    id={`${suggestionsListId}-option-${item.id}`}
+                    id={`${suggestionsListId}-option-${toIdPart(item.id)}`}
                     key={item.id}
                     onHoverIn={() => {
                       controller.handleSuggestionHover(idx);
