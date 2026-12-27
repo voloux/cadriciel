@@ -50,5 +50,6 @@ _Source: `packages/ui/src/components/combobox/types/combobox_props.ts`._
 - **Architecture and state:** Separates state in `ComboboxModel` and behavior in `ComboboxController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.input`, `config.interaction.haptics`, `config.layout.zIndex`, `config.typography.fontFamily`, `config.typography.roles`, `config.typography.weights` from the active `VolouxProvider` context.
 - **Typed text:** The text only searches the options. A field that is left shows the chosen option again, or nothing if none is chosen. With `creatable`, a new option is made by choosing its "Create" row.
+- **Loaded options:** `onLoadOptions` gets an empty text until something is typed, also while an option is chosen. Return every option then, or the most likely ones.
 - **Accessibility and keyboard support:** Automatically exposes `role="alert"`, `role="combobox"`, `role="listbox"`, `role="option"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

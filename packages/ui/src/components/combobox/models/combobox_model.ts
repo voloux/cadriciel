@@ -54,6 +54,14 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
     return value === undefined ? "" : (knownOptions.get(value)?.label ?? value);
   }
 
+  /** The label of the chosen option is not a search, so everything is listed with it. */
+  static #readSearchText({
+    query,
+    selectedLabel,
+  }: Pick<ComboboxState, "query" | "selectedLabel">): string {
+    return query === selectedLabel ? "" : query;
+  }
+
   static #deriveQueryState(
     options: readonly ComboboxOption[],
     searchedQuery: string | undefined,
@@ -70,8 +78,9 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
     | "trimmedQuery"
   > {
     const trimmedQuery = input.query.trim();
-    const isFiltered = input.query !== input.selectedLabel && input.query !== searchedQuery;
-    const filterQuery = isFiltered ? input.query : "";
+    const searchText = ComboboxModel.#readSearchText(input);
+    // What the app has found for a text is listed as it is.
+    const filterQuery = searchText === searchedQuery ? "" : searchText;
     // A message takes the place of the options then, so none of them can be chosen.
     const filteredOptions =
       input.loading || input.failed
@@ -237,6 +246,11 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
       }
       return this.#derive({ ...prev, query: nextQuery, open: false });
     });
+  }
+
+  /** The text to find options for. It is empty until something is typed. */
+  getSearchText(): string {
+    return ComboboxModel.#readSearchText(this.getState());
   }
 
   /** Shows the chosen option again in place of a text that was only typed. */

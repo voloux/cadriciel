@@ -134,6 +134,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
     onLoadOptionsRef.current = onLoadOptions;
   }, [onLoadOptions]);
   const loadsOptions = onLoadOptions !== undefined;
+  const searchText = controller.getSearchText();
 
   useEffect(() => {
     if (!loadsOptions || !state.open || isDisabled) {
@@ -147,10 +148,10 @@ export function Combobox(props: ComboboxProps): ReactElement {
       setAsyncError(null);
       const execute = async (): Promise<void> => {
         try {
-          const loaded = await onLoadOptionsRef.current?.(state.query, abortController.signal);
+          const loaded = await onLoadOptionsRef.current?.(searchText, abortController.signal);
           if (loaded !== undefined && !abortController.signal.aborted) {
             setAsyncOptions(loaded);
-            setAsyncQuery(state.query);
+            setAsyncQuery(searchText);
             setAsyncLoading(false);
           }
         } catch (error: unknown) {
@@ -166,7 +167,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
       clearTimeout(timer);
       abortRef.current?.abort();
     };
-  }, [debounceMs, isDisabled, loadsOptions, retryCounter, state.open, state.query]);
+  }, [debounceMs, isDisabled, loadsOptions, retryCounter, searchText, state.open]);
 
   const handleRetryAsync = useCallback((): void => {
     setRetryCounter((prev) => prev + 1);

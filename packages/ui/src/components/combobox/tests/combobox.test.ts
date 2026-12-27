@@ -319,6 +319,59 @@ await describe("Combobox", async () => {
     }
   });
 
+  await it("asks for every option when it opens again, until something is typed", async () => {
+    const searched: string[] = [];
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(Combobox, {
+          debounceMs: 0,
+          defaultValue: "vue",
+          options: SAMPLE_OPTIONS,
+          testId: "combo",
+          onLoadOptions: async (query: string) => {
+            searched.push(query);
+            await Promise.resolve();
+            return SAMPLE_OPTIONS.filter((option) => option.value.startsWith(query));
+          },
+        }),
+      ),
+    );
+    const input = view.getByTestId("combo-input");
+    const press = async (key: string): Promise<void> => {
+      DomTestController.dispatchKey(input, key);
+      await passTime();
+    };
+    const readList = (): readonly string[] =>
+      view.queryAll('[role="option"]').map((option) => option.textContent);
+    const labels = SAMPLE_OPTIONS.map((option) => option.label);
+    try {
+      await press("ArrowDown");
+      assert.deepEqual(searched.splice(0), [""]);
+      assert.deepEqual(readList(), labels);
+
+      typeText(input, "s");
+      await passTime();
+      assert.deepEqual(searched.splice(0), ["s"]);
+      assert.deepEqual(readList(), ["Svelte"]);
+      await press("Enter");
+      assert.ok(input instanceof HTMLInputElement);
+      assert.equal(input.value, "Svelte");
+
+      await press("ArrowDown");
+      assert.deepEqual(searched.splice(0), [""]);
+      assert.deepEqual(readList(), labels);
+
+      typeText(input, "v");
+      await press("Escape");
+      await press("ArrowDown");
+      assert.equal(searched.at(-1), "v", "a text that is still there is searched for");
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("renders in SSR", () => {
     const html = DomTestController.renderSsr(
       createElement(

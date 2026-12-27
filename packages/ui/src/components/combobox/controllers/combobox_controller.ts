@@ -183,6 +183,11 @@ export class ComboboxController extends BaseController<ComboboxState, ComboboxMo
     }
   }
 
+  /** The text to find options for. It is empty until something is typed. */
+  getSearchText(): string {
+    return this.model.getSearchText();
+  }
+
   setActiveIndex(index: number): void {
     this.model.setActiveIndex(index);
   }
