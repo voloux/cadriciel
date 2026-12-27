@@ -327,7 +327,8 @@ export function TagInput(props: TagInputProps): ReactElement {
               dataAttributes={NestedEventGuard.PRESS_AREA}
               key={chipKey}
               onClick={(event) => {
-                if (isEditing) {
+                // Its remove button is no part of a double tap on the tag.
+                if (isEditing || NestedEventGuard.isFromControl(event)) {
                   return;
                 }
                 pendingTapIndexRef.current = tagIndex;

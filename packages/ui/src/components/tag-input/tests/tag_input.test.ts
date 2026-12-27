@@ -90,6 +90,31 @@ await describe("TagInput", async () => {
     }
   });
 
+  await it("opens the editor with two clicks on a tag, not with those on remove buttons", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(TagInput, { defaultTags: ["one", "two", "three"], testId: "tags" }),
+      ),
+    );
+    /** Clicks an element, and returns whether the editor is open afterwards. */
+    const click = (testId: string): boolean => {
+      act(() => {
+        tree.getByTestId(testId).click();
+      });
+      return tree.query('[data-testid="tags-edit-three"]') !== null;
+    };
+    try {
+      assert.equal(click("tags-remove-one"), false);
+      assert.equal(click("tags-remove-two"), false);
+      assert.equal(click("tags-chip-three"), false);
+      assert.equal(click("tags-chip-three"), true);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("renders initial tags in SSR", () => {
     const html = DomTestController.renderSsr(
       createElement(
