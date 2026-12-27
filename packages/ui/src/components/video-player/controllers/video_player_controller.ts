@@ -50,6 +50,22 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     );
   }
 
+  /** An iPhone refuses a video of unknown size, so this tries again as soon as the size is known. */
+  static #enterVideoFullscreen(
+    video: HTMLVideoElement & { readonly webkitEnterFullscreen: () => void },
+  ): void {
+    try {
+      video.webkitEnterFullscreen();
+    } catch {
+      if (video.readyState === 0) {
+        const retry = (): void => {
+          VideoPlayerController.#enterVideoFullscreen(video);
+        };
+        video.addEventListener("loadedmetadata", retry, { once: true });
+      }
+    }
+  }
+
   static async #runFullscreenOp(op: () => Promise<void> | void): Promise<void> {
     try {
       await op();
@@ -397,7 +413,7 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     // An iPhone shows only the video itself in fullscreen, with the controls of the system.
     const video = DomInteractionController.isHtmlElement(el) ? el.querySelector("video") : null;
     if (VideoPlayerController.#hasVideoFullscreen(video)) {
-      video.webkitEnterFullscreen();
+      VideoPlayerController.#enterVideoFullscreen(video);
     }
   }
 

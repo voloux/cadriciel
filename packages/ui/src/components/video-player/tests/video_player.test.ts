@@ -630,6 +630,41 @@ await describe("VideoPlayer", async () => {
     }
   });
 
+  await it("waits with the fullscreen until an iPhone knows the size of the video", () => {
+    let entered = 0;
+    let attempts = 0;
+    const env = DomTestController.createDomEnv();
+    try {
+      const root = document.createElement("div");
+      const video = document.createElement("video");
+      root.append(video);
+      let readyState = 0;
+      Object.defineProperty(root, "requestFullscreen", { value: undefined });
+      Object.defineProperty(video, "readyState", { get: () => readyState });
+      Object.defineProperty(video, "webkitEnterFullscreen", {
+        value: () => {
+          attempts += 1;
+          if (readyState === 0) {
+            throw new DOMException("The object is in an invalid state.", "InvalidStateError");
+          }
+          entered += 1;
+        },
+      });
+      const controller = new VideoPlayerController();
+      controller.setRootNode(root);
+      controller.toggleFullscreen();
+      assert.deepEqual([attempts, entered], [1, 0]);
+
+      readyState = 1;
+      video.dispatchEvent(new Event("loadedmetadata"));
+      assert.deepEqual([attempts, entered], [2, 1]);
+      video.dispatchEvent(new Event("loadedmetadata"));
+      assert.equal(entered, 1, "another file does not open it again");
+    } finally {
+      env.dispose();
+    }
+  });
+
   await it("draws the captions of a file itself, above its controls", () => {
     let showCaption: (() => void) | undefined;
     let cue = "";
