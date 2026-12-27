@@ -21,6 +21,7 @@ import {
   FittedWidthStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  KeyShortcutMatcher,
   MinimumWidth,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -139,6 +140,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
   const handleRootKeyDown = useCallback(
     (event: {
       readonly key: string;
+      readonly code?: string | undefined;
       readonly metaKey: boolean;
       readonly ctrlKey: boolean;
       readonly shiftKey: boolean;
@@ -147,7 +149,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
       if (isDisabled) {
         return;
       }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
+      if ((event.metaKey || event.ctrlKey) && KeyShortcutMatcher.matchesKey(event, "z")) {
         event.preventDefault();
         if (event.shiftKey) {
           handleRedo();
@@ -156,7 +158,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
         }
         return;
       }
-      if (event.ctrlKey && event.key.toLowerCase() === "y") {
+      if (event.ctrlKey && KeyShortcutMatcher.matchesKey(event, "y")) {
         event.preventDefault();
         handleRedo();
       }

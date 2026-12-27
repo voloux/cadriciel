@@ -9,7 +9,7 @@ import {
 } from "@voloux/ui/core";
 import { DragOwnershipController, FocusScopePrimitiveController } from "@voloux/ui/primitives";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, KeyShortcutMatcher } from "../../../shared/index.js";
 import { DataTableModel } from "../models/data_table_model.js";
 import { formatCellValue } from "../utils/format_cell_value.js";
 import { hasNoButtonsPressed } from "../utils/has_no_buttons_pressed.js";
@@ -733,7 +733,7 @@ export class DataTableController<
     const isSelectAll =
       (event.metaKey === true || event.ctrlKey === true) &&
       event.altKey !== true &&
-      event.key.toLowerCase() === "a";
+      KeyShortcutMatcher.matchesKey(event, "a");
     if (
       isSelectAll &&
       options.table.selectable === true &&
