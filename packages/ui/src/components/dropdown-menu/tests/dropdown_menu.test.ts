@@ -80,6 +80,15 @@ const pressKeyOnFocused = (key: string): void => {
 const focusedId = (): string | null | undefined =>
   document.activeElement?.getAttribute("data-testid")?.replace("view-menu-item-", "");
 
+/** Whether a press on an element leaves the focus where it is. */
+const keepsFocus = (target: Element | null | undefined): boolean => {
+  const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  act(() => {
+    target?.dispatchEvent(event);
+  });
+  return event.defaultPrevented;
+};
+
 await describe("DropdownMenu", async () => {
   await it("opens menu, renders headers, shortcuts, checkbox/radio items, and selects an item", () => {
     const selected: string[] = [];
@@ -337,6 +346,20 @@ await describe("DropdownMenu", async () => {
         assert.equal(trigger.getAttribute("aria-expanded"), "false");
         assert.ok(document.activeElement === trigger, id);
       }
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the keyboard on its item when the space around the items is pressed", () => {
+    const tree = DomTestController.renderWeb(viewMenu(["new", "delete"]));
+    try {
+      act(() => {
+        getById("view").querySelector("button")?.click();
+      });
+      assert.equal(focusedId(), "new");
+      assert.equal(keepsFocus(getById("view-menu").parentElement), true);
+      assert.equal(keepsFocus(getById("view-menu-item-delete")), false, "an item gets the focus");
     } finally {
       tree.unmount();
     }

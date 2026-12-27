@@ -102,6 +102,15 @@ const passTime = (context: TestContext, ms: number): void => {
   }
 };
 
+/** Whether a press on an element leaves the focus where it is. */
+const keepsFocus = (target: Element | null | undefined): boolean => {
+  const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  act(() => {
+    target?.dispatchEvent(event);
+  });
+  return event.defaultPrevented;
+};
+
 await describe("ContextMenu", async () => {
   await it("opens on right-click, selects an item, and closes on Escape", () => {
     const selected: string[] = [];
@@ -451,6 +460,18 @@ await describe("ContextMenu", async () => {
         assert.equal(event.defaultPrevented, true);
       }
       assert.deepEqual(log, ["open"], "the menu stays, and nothing around it opens another one");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the keyboard on its item when the space around the items is pressed", () => {
+    const tree = DomTestController.renderWeb(regionMenu([]));
+    try {
+      pressRight(getById("region"));
+      assert.equal(focusedId(), "ctx-item-copy");
+      assert.equal(keepsFocus(getById("ctx-menu").parentElement), true);
+      assert.equal(keepsFocus(getById("ctx-item-rename")), false, "an item gets the focus");
     } finally {
       tree.unmount();
     }

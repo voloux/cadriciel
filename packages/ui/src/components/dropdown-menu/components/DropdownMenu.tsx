@@ -8,7 +8,12 @@ import { useVolouxConfig, useVolouxContext, useVolouxTokens } from "@voloux/ui/s
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useOpeningPress } from "../../../hooks/use-opening-press/index.js";
-import { ControlAttributesController, TriggerSlot, useTrigger } from "../../../shared/index.js";
+import {
+  ControlAttributesController,
+  DomInteractionController,
+  TriggerSlot,
+  useTrigger,
+} from "../../../shared/index.js";
 import { defaultDropdownMenuAnchorRect } from "../constants/default_dropdown_menu_anchor_rect.js";
 import { defaultDropdownMenuFloatingRect } from "../constants/default_dropdown_menu_floating_rect.js";
 import { DropdownMenuController } from "../controllers/dropdown_menu_controller.js";
@@ -312,7 +317,7 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
             style={panelWrapperStyle}
           >
             <MeasuredView onMeasure={handleFloatingMeasure}>
-              <Box ref={panelRef}>
+              <Box onMouseDown={DomInteractionController.keepFocusInside} ref={panelRef}>
                 <DropdownMenuPanel
                   ariaLabel={ariaLabel}
                   isExiting={isExiting}

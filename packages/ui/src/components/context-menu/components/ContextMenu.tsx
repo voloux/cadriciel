@@ -35,6 +35,7 @@ import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js
 import {
   BorderStyleResolver,
   ComponentTokenOverrideResolver,
+  DomInteractionController,
   FontWeightStyleResolver,
   IconSlot,
   UiLabelStyleResolver,
@@ -318,7 +319,11 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
             }}
           >
             <MeasuredView onMeasure={handleFloatingMeasure}>
-              <Box onContextMenu={ContextMenuController.keepBrowserMenuClosed} ref={panelRef}>
+              <Box
+                onContextMenu={ContextMenuController.keepBrowserMenuClosed}
+                onMouseDown={DomInteractionController.keepFocusInside}
+                ref={panelRef}
+              >
                 <SurfaceFrame
                   emphasis="soft"
                   padding={panelPadding}
