@@ -5,6 +5,7 @@ export { TabsStyleResolver } from "./styles/tabs_style_resolver.js";
 export { isTabsRovingKey } from "./utils/is_tabs_roving_key.js";
 export { reorderTabValues } from "./utils/reorder_tab_values.js";
 export { resolveHoveredTabIndex } from "./utils/resolve_hovered_tab_index.js";
+export { toIdPart } from "./utils/to_id_part.js";
 
 export type { TabItem } from "./types/tab_item.js";
 export type { TabItemDescriptor } from "./types/tab_item_descriptor.js";

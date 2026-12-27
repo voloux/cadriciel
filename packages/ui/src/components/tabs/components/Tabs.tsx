@@ -27,6 +27,7 @@ import {
 } from "../../../shared/index.js";
 import { TabsController } from "../controllers/tabs_controller.js";
 import { TabsStyleResolver } from "../styles/tabs_style_resolver.js";
+import { toIdPart } from "../utils/to_id_part.js";
 
 import type { ReactElement } from "react";
 
@@ -158,8 +159,8 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
     const isDisabled = item.disabled === true;
     const isHovered = state.hoveredValue === item.value && !isDisabled;
     const isTabTarget = state.activeIndex >= 0 ? isSelected : idx === state.firstEnabledIndex;
-    const tabId = `${baseId}-tab-${item.value}`;
-    const panelId = `${baseId}-panel-${item.value}`;
+    const tabId = `${baseId}-tab-${toIdPart(item.value)}`;
+    const panelId = `${baseId}-panel-${toIdPart(item.value)}`;
     const isDraggingThis = state.dragVisual?.draggingValue === item.value;
     const isDropTarget = state.dragVisual?.overIndex === idx && !isDraggingThis;
 
@@ -489,8 +490,8 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
 
       {activeItem !== undefined && activeItem.content !== undefined ? (
         <Box
-          ariaLabelledBy={`${baseId}-tab-${activeItem.value}`}
-          id={`${baseId}-panel-${activeItem.value}`}
+          ariaLabelledBy={`${baseId}-tab-${toIdPart(activeItem.value)}`}
+          id={`${baseId}-panel-${toIdPart(activeItem.value)}`}
           key={activeItem.value}
           onLostPointerCapture={
             canSwipePanels ? panelSwipe.handlers.onLostPointerCapture : undefined

@@ -236,6 +236,25 @@ await describe("Tabs", async () => {
     }
   });
 
+  await it("ties tabs and panels together whatever their values are", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(Tabs, { items: [{ value: "my team", label: "Team", content: "Ada" }] }),
+      ),
+    );
+    try {
+      const tab = tree.query('[role="tab"]');
+      const panel = tree.query('[role="tabpanel"]');
+      assert.match(tab?.id ?? "", /^\S+$/u);
+      assert.equal(panel?.getAttribute("aria-labelledby"), tab?.id);
+      assert.equal(tab?.getAttribute("aria-controls"), panel?.id);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("moves the panel of vertical tabs below them where it would get too narrow", () => {
     assert.deepEqual(wrapOf("vertical"), ["wrap", "160px"]);
     assert.notEqual(wrapOf("horizontal")[0], "wrap");
