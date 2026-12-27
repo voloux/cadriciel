@@ -8,6 +8,7 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { DomInteractionController } from "../../../shared/index.js";
 import { SplitPaneController } from "../controllers/split_pane_controller.js";
 import { SplitPaneStyleResolver } from "../styles/split_pane_style_resolver.js";
 
@@ -110,6 +111,10 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: SplitPaneKeyEvent): void => {
+      // A key shows the ring of a separator that a press has focused.
+      if (shouldShowFocusRing()) {
+        controller.setFocused(true);
+      }
       if (event.key === "Enter" && state.collapsible) {
         event.preventDefault();
         controller.toggleCollapse(() => {
@@ -132,7 +137,15 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
       }
       resizeHandle.handlers.onKeyDown(event);
     },
-    [controller, state.collapsible, state.maxRatio, state.minRatio, resizeHandle.handlers, tactile],
+    [
+      controller,
+      shouldShowFocusRing,
+      state.collapsible,
+      state.maxRatio,
+      state.minRatio,
+      resizeHandle.handlers,
+      tactile,
+    ],
   );
 
   const handlePointerDown = useCallback(
@@ -142,17 +155,26 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
         return;
       }
       event.preventDefault();
+      // Browsers leave the focus where it is then. A finger moves it with a tap only, because the
+      // on-screen keyboard closes with it.
+      if (event.pointerType !== "touch") {
+        DomInteractionController.focusDomElement(event.currentTarget, { preventScroll: true });
+      }
       controller.measureRootElement();
       resizeHandle.handlers.onPointerDown(event);
     },
     [controller, resizeHandle.handlers],
   );
 
-  const handleClick = useCallback((): void => {
-    controller.handleClick(Date.now(), () => {
-      resizeHandle.handlers.onDoubleClick();
-    });
-  }, [controller, resizeHandle.handlers]);
+  const handleClick = useCallback(
+    (event: Pick<SplitPanePointerEvent, "currentTarget">): void => {
+      DomInteractionController.focusDomElement(event.currentTarget, { preventScroll: true });
+      controller.handleClick(Date.now(), () => {
+        resizeHandle.handlers.onDoubleClick();
+      });
+    },
+    [controller, resizeHandle.handlers],
+  );
 
   const handleFocus = useCallback((): void => {
     controller.setFocused(shouldShowFocusRing());
