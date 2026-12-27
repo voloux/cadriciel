@@ -148,6 +148,42 @@ await describe("NotificationCenter", async () => {
     assert.equal(rowModel.getState().archiving, true);
   });
 
+  await it("shows an archived item in its place again when the app keeps it", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    for (const reducedMotion of ["system", "instant"] as const) {
+      const view = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { motion: { reducedMotion } } },
+          createElement(NotificationCenter, {
+            items: [{ id: "n1", title: "Invoice", timestamp: "now", read: true }],
+            testId: "inbox",
+            onArchive: () => {},
+          }),
+        ),
+      );
+      try {
+        const item = view.getByTestId("inbox-item-n1");
+        const readShift = (): string | undefined =>
+          view.getByTestId("inbox-select-n1").parentElement?.style.transform;
+        act(() => {
+          view.getByTestId("inbox-archive-n1").click();
+        });
+        assert.notEqual(item.style.opacity, "0");
+        assert.equal(
+          readShift(),
+          `translate3d(${reducedMotion === "instant" ? "0" : "16px"}, 0, 0)`,
+        );
+        act(() => {
+          context.mock.timers.tick(NotificationRowController.ARCHIVING_MS);
+        });
+        assert.equal(readShift(), "translate3d(0, 0, 0)");
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
   await it("supports SSR rendering", () => {
     const html = DomTestController.renderSsr(
       createElement(

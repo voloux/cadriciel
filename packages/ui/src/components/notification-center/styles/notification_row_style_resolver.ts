@@ -64,7 +64,6 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
         borderStyle: "solid",
         borderBottomColor: schemeTokens.borderSubtle,
-        opacity: archiving ? 0 : 1,
         animation: reducedMotion
           ? undefined
           : "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease) both",

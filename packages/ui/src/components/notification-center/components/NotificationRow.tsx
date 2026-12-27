@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 import { useMvcController } from "@voloux/ui/core";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
@@ -28,6 +30,18 @@ export function NotificationRow(props: NotificationRowProps): ReactElement {
   const [state, controller] = useMvcController<NotificationRowState, NotificationRowController>(
     () => NotificationRowController.create(),
   );
+
+  useEffect(() => {
+    if (!state.archiving) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      controller.clearArchiving();
+    }, NotificationRowController.ARCHIVING_MS);
+    return (): void => {
+      clearTimeout(timer);
+    };
+  }, [controller, state.archiving]);
 
   const canSwipeRead = !item.read && onMarkRead !== undefined;
   const canSwipeArchive = onArchive !== undefined;
