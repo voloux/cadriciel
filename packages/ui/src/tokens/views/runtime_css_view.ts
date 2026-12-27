@@ -238,6 +238,10 @@ export class RuntimeCssView extends BaseView<void, string> {
     "  [data-vx-surface]:not([style*='border-width']) {",
     "    border: 1px solid transparent;",
     "  }",
+    // This border only makes room, and an image is the one thing that keeps it out of sight here.
+    "  [data-vx-scroll-inset] {",
+    "    border-image: linear-gradient(transparent, transparent) 1;",
+    "  }",
     "}",
     // Opacity fades that already replace a spatial animation are the reduced-motion alternative, so
     // they keep their duration.
@@ -392,6 +396,11 @@ export class RuntimeCssView extends BaseView<void, string> {
     "  :where([data-vx-preset], [data-vx-preset] :is(button, input, select, textarea)) {",
     "    word-spacing: 0.001em;",
     "  }",
+    // It also takes the dots of a password from the font of the system, but draws them with the one
+    // before it, where they are other glyphs or none. This font goes between the two.
+    "  [data-vx-preset] input:not(:placeholder-shown) {",
+    "    --vx-dots-font: sans-serif,;",
+    "  }",
     "}",
     // Safari on an iPhone zooms into a field whose text is smaller than 16px as soon as it has the
     // focus, and does not zoom back. Part of the page is out of sight then.
@@ -399,6 +408,17 @@ export class RuntimeCssView extends BaseView<void, string> {
     "  [data-vx-preset] {",
     "    --vx-field-text-min: 16px;",
     "  }",
+    "}",
+    // Browsers paint a field that they have filled in, for example with an address, in a color of
+    // their own, which would only cover the line of text in a frame. It is cut to the letters here,
+    // and those are painted in the color of the field. Firefox changes the colors with a filter.
+    // An app's own fields, which have no such color, stay as they are.
+    ":where([data-vx-preset] [style*='--vx-field-ink']):autofill {",
+    "  -webkit-background-clip: text;",
+    "  background-clip: text;",
+    "  caret-color: var(--vx-field-ink);",
+    "  filter: none;",
+    "  -webkit-text-fill-color: var(--vx-field-ink);",
     "}",
     // Long text next to an icon takes the room that is left; it never squeezes the icon.
     "[data-vx-icon] {",

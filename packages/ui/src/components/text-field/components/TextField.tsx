@@ -22,6 +22,8 @@ import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
+  FieldPressController,
+  FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   SurfaceEffectsResolver,
@@ -168,6 +170,8 @@ export function TextField(props: TextFieldProps): ReactElement {
   const showClearButton = controller.canClear(props.clearable);
   const { maxLength, onSubmit } = props;
   const showCounter = maxLength !== undefined && props.showCharacterCount !== false;
+  const reachStart = props.prefix === undefined ? metrics.paddingInline : 0;
+  const reachEnd = props.suffix === undefined && !showClearButton ? metrics.paddingInline : 0;
 
   const rootStyle = useMemo<PrimitiveStyle>(() => {
     const base: PrimitiveStyle = {
@@ -197,10 +201,18 @@ export function TextField(props: TextFieldProps): ReactElement {
       lineHeight: `${String(metrics.lineHeight)}px`,
       paddingTop: isFloating ? 16 : 0,
       paddingBottom: isFloating ? 4 : 0,
-      paddingInline: 0,
+      ...FieldReachStyleResolver.resolvePadding({ start: reachStart, end: reachEnd }),
       boxSizing: "border-box",
     }),
-    [fieldTokens.foreground, fontFamily, metrics.fontSize, metrics.lineHeight, isFloating],
+    [
+      fieldTokens.foreground,
+      fontFamily,
+      metrics.fontSize,
+      metrics.lineHeight,
+      isFloating,
+      reachStart,
+      reachEnd,
+    ],
   );
 
   const affixTextStyle: PrimitiveStyle = {
@@ -241,6 +253,7 @@ export function TextField(props: TextFieldProps): ReactElement {
         focused={focused}
         invalid={isInvalid}
         radius={metrics.radius}
+        ref={FieldPressController.observe}
         state={surfaceState}
         style={{
           display: "flex",
@@ -253,6 +266,7 @@ export function TextField(props: TextFieldProps): ReactElement {
           width: "100%",
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           animation: shakeAnimation,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
             emphasis,
@@ -285,6 +299,7 @@ export function TextField(props: TextFieldProps): ReactElement {
             flexDirection: "column",
             flexGrow: 1,
             minWidth: 0,
+            ...FieldReachStyleResolver.resolveBox({ start: reachStart, end: reachEnd }),
           }}
         >
           {isFloating ? (
@@ -293,7 +308,7 @@ export function TextField(props: TextFieldProps): ReactElement {
               htmlFor={inputId}
               style={{
                 position: "absolute",
-                insetInlineStart: 0,
+                insetInlineStart: reachStart,
                 top: isFloated ? 2 : "50%",
                 transform: isFloated ? "translateY(0)" : "translateY(-50%)",
                 fontFamily,

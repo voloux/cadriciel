@@ -70,5 +70,6 @@ _Source: `packages/ui/src/primitives/components/text-input-primitive/types/text_
 
 - **Architecture and state:** Separates state in `TextInputPrimitiveModel` and behavior in `TextInputPrimitiveController` under unidirectional `MVC` layer rules.
 - **Text size on iPhones:** Shows typed text in `16px` at least on iPhones and iPads, because Safari zooms into fields with smaller text. The custom property `--vx-field-text-min` holds this minimum.
+- **Fields that the browser fills in:** Keeps the colors of the brand when a browser fills in an address or a password. The field tells the stylesheet of the provider its text color in `--vx-field-ink`.
 - **Text that the app changes:** An app may answer typed text with another one, such as capitals or a grouped number. The cursor keeps its place then. While an input method or the keyboard of a phone is still composing a word, the field shows it as it was typed, and `onChangeText` reports every step.
 - **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.

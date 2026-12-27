@@ -13,7 +13,14 @@ import {
 
 import type { ReactElement } from "react";
 
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+
 const LINE_HEIGHT = 20;
+
+/** The color that the stylesheet uses for a field that the browser has filled in. */
+function readInk(style: PrimitiveStyle): unknown {
+  return Reflect.get(TextInputPrimitiveController.resolveWebFieldStyle(style), "--vx-field-ink");
+}
 
 function growingBox(value: string): ReturnType<typeof createElement> {
   return createElement(TextInputPrimitive, {
@@ -211,6 +218,23 @@ await describe("TextInputPrimitive", async () => {
     assert.equal(TextInputPrimitiveController.resolveWebFieldStyle({}).fontSize, undefined);
     // Browsers do not zoom into a list of options, which shares the other styles.
     assert.equal(TextInputPrimitiveController.resolveWebStyle({ fontSize: 14 }).fontSize, 14);
+  });
+
+  await it("lets the stylesheet put a font before the one of the system for the dots of a password", () => {
+    const { resolveWebSecretStyle } = TextInputPrimitiveController;
+    assert.equal(
+      resolveWebSecretStyle({ fontFamily: "Inter, system-ui, -apple-system, sans-serif" })
+        .fontFamily,
+      "Inter, var(--vx-dots-font,) system-ui, -apple-system, sans-serif",
+    );
+    // The font of the system draws its own dots.
+    assert.equal(resolveWebSecretStyle({ fontFamily: "system-ui" }).fontFamily, "system-ui");
+    assert.deepEqual(resolveWebSecretStyle({ color: "red" }), { color: "red" });
+  });
+
+  await it("tells the stylesheet the color of its text, for fields that a browser fills in", () => {
+    assert.equal(readInk({ color: "#0f172a" }), "#0f172a");
+    assert.equal(readInk({}), undefined);
   });
 
   await it("keeps the text selected that Tab has selected when another one is shown", () => {

@@ -23,6 +23,8 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
   ButtonRadiusResolver,
+  FieldPressController,
+  FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   SurfaceEffectsResolver,
@@ -207,6 +209,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
         focused={focused}
         invalid={isInvalid}
         radius={inputRadius}
+        ref={FieldPressController.observe}
         state={surfaceState}
         style={{
           display: "flex",
@@ -218,6 +221,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
           width: "100%",
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           animation: shakeAnimation,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
             emphasis,
@@ -259,8 +263,9 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
             fontFamily,
             fontSize: inputFontSize,
             lineHeight: `${String(inputLineHeight)}px`,
-            padding: 0,
+            paddingBlock: 0,
             boxSizing: "border-box",
+            ...FieldReachStyleResolver.resolve({ start: tokens.spacing["3"] ?? 12 }),
           }}
           testId={props.testId}
           value={currentValue}

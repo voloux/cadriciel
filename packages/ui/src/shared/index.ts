@@ -17,6 +17,7 @@ export { ControlAttributesController } from "./controllers/control_attributes_co
 export { DomInteractionController } from "./controllers/dom_interaction_controller.js";
 export { DoubleTapController } from "./controllers/double_tap_controller.js";
 export { EdgeScrollController } from "./controllers/edge_scroll_controller.js";
+export { FieldPressController } from "./controllers/field_press_controller.js";
 export { FocusVisibleModalityController } from "./controllers/focus_visible_modality_controller.js";
 export { HintController } from "./controllers/hint_controller.js";
 export { LongPressController } from "./controllers/long_press_controller.js";
@@ -35,6 +36,7 @@ export { BoxStyleResolver } from "./styles/box_style_resolver.js";
 export { ButtonFillResolver } from "./styles/button_fill_resolver.js";
 export { ButtonRadiusResolver } from "./styles/button_radius_resolver.js";
 export { ComponentTokenOverrideResolver } from "./styles/component_token_override_resolver.js";
+export { FieldReachStyleResolver } from "./styles/field_reach_style_resolver.js";
 export { FillHeightStyleResolver } from "./styles/fill_height_style_resolver.js";
 export { ControlLabelStyleResolver } from "./styles/control_label_style_resolver.js";
 export { FirstLineStyleResolver } from "./styles/first_line_style_resolver.js";

@@ -30,6 +30,8 @@ import {
   BorderStyleResolver,
   ComponentTokenOverrideResolver,
   DomInteractionController,
+  FieldPressController,
+  FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   PillRadiusResolver,
@@ -412,6 +414,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                 emphasis={config.defaults.input.emphasis}
                 fill={fieldFill}
                 radius={InputSurfaceStyleResolver.resolvePartRadius(tokens, "sm")}
+                ref={FieldPressController.observe}
                 style={{
                   display: "flex",
                   flexDirection: "row",
@@ -419,6 +422,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                   flexShrink: 0,
                   gap: tokens.spacing["1.5"] ?? 6,
                   paddingInline: tokens.spacing["2"] ?? 8,
+                  cursor: isDisabled ? undefined : "text",
                   ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
                     emphasis: config.defaults.input.emphasis,
                     state: isDisabled ? "disabled" : "rest",
@@ -442,6 +446,8 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                   placeholder={props.searchPlaceholder ?? "Search reactions..."}
                   style={{
                     flex: 1,
+                    width: "100%",
+                    minWidth: 0,
                     borderWidth: 0,
                     outline: "none",
                     backgroundColor: "transparent",
@@ -449,6 +455,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                     fontFamily,
                     fontSize: tokens.typography.sm.fontSize,
                     paddingBlock: tokens.spacing["1.5"] ?? 6,
+                    ...FieldReachStyleResolver.resolve({ end: tokens.spacing["2"] ?? 8, own: 2 }),
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-search` : undefined}
                   value={state.searchQuery}

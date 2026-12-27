@@ -25,6 +25,8 @@ import {
   AnchoredPanel,
   BorderStyleResolver,
   ComponentTokenOverrideResolver,
+  FieldPressController,
+  FieldReachStyleResolver,
   InputSurfaceStyleResolver,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
@@ -219,6 +221,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
         focused={focused}
         invalid={isInvalid}
         radius={inputRadius}
+        ref={FieldPressController.observe}
         state={surfaceState}
         style={{
           display: "flex",
@@ -230,6 +233,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
           width: "100%",
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           animation: shakeAnimation,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
             emphasis,
@@ -290,8 +294,11 @@ export function SearchInput(props: SearchInputProps): ReactElement {
             fontFamily,
             fontSize: inputFontSize,
             lineHeight: `${String(inputLineHeight)}px`,
-            padding: 0,
+            paddingBlock: 0,
             boxSizing: "border-box",
+            ...FieldReachStyleResolver.resolve({
+              end: showShortcut || showClear ? 0 : (tokens.spacing["3"] ?? 12),
+            }),
           }}
           testId={props.testId}
           value={currentValue}

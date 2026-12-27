@@ -30,6 +30,8 @@ import {
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   DomInteractionController,
+  FieldPressController,
+  FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   MicroTextStyleResolver,
@@ -234,6 +236,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
     offset: tokens.spacing["1"] ?? 4,
     zIndex: config.layout.zIndex.dropdown,
   });
+  const paddingInline = tokens.spacing["2"] ?? 8;
   const panelPadding = tokens.spacing["2"] ?? 8;
   const fontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
   const lineHeight = `${String(Math.round(fontSize * 1.4))}px`;
@@ -246,16 +249,18 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
         focused={focused}
         invalid={isInvalid}
         radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape)}
+        ref={FieldPressController.observe}
         state={surfaceState}
         style={{
           display: "flex",
           flexDirection: "row",
           alignItems: "center",
           minHeight: controlHeight,
-          paddingInline: tokens.spacing["2"] ?? 8,
+          paddingInline,
           gap: tokens.spacing["2"] ?? 8,
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           animation: shakeAnimation,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
             emphasis,
@@ -379,6 +384,10 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
             // The number reads from left to right everywhere, but stays next to its country code.
             textAlign: direction === "rtl" ? "right" : "left",
             color: fieldTokens.foreground,
+            ...FieldReachStyleResolver.resolve({
+              own: 2,
+              [direction === "rtl" ? "start" : "end"]: paddingInline,
+            }),
           }}
           testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
           value={activeValue}
@@ -410,7 +419,9 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
             tier="floating"
           >
             <Box
+              ref={FieldPressController.observe}
               style={{
+                cursor: "text",
                 display: "flex",
                 flexDirection: "row",
                 alignItems: "center",

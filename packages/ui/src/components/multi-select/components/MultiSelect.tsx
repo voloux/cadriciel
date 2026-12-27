@@ -39,6 +39,7 @@ import {
   BorderStyleResolver,
   ComponentTokenOverrideResolver,
   DomInteractionController,
+  FieldPressController,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   MinimumWidth,
@@ -660,7 +661,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
           >
             {searchable ? (
               <Box
+                ref={FieldPressController.observe}
                 style={{
+                  cursor: "text",
                   display: "flex",
                   flexDirection: "row",
                   alignItems: "center",
@@ -700,6 +703,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   ref={searchRef}
                   style={{
                     flex: 1,
+                    width: "100%",
+                    minWidth: 0,
                     borderWidth: 0,
                     backgroundColor: "transparent",
                     outline: "none",

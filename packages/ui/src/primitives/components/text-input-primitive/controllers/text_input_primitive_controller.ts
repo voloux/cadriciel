@@ -20,18 +20,31 @@ export class TextInputPrimitiveController extends BaseController<
   /** A size that CSS can compare with another one, unlike `inherit` or `larger`. */
   static readonly #COMPARABLE_SIZE = /^(?:\.?\d|(?:calc|clamp|max|min|var)\()/u;
 
+  /** The place before the font of the system in a list of fonts. */
+  static readonly #BEFORE_SYSTEM_FONT = /,\s*(?=system-ui|-apple-system|ui-)/u;
+
   static readonly #KEY_EVENTS = ["keydown", "keypress", "keyup"] as const;
 
   constructor(initialValue = "") {
     super(new TextInputPrimitiveModel(initialValue));
   }
 
+  /**
+   * Browsers paint a field that they have filled in, for example with an address, in their own
+   * colors. The stylesheet of the provider keeps its text in `--vx-field-ink` instead.
+   */
   static resolveWebStyle(style: PrimitiveStyle | undefined): CSSProperties {
     // Safari does not let people type where the text of a container cannot be selected.
     const selectable: CSSProperties = { userSelect: "text", WebkitUserSelect: "text" };
-    return style === undefined
-      ? selectable
-      : { ...selectable, ...WebStyleNormalizer.normalize(style) };
+    if (style === undefined) {
+      return selectable;
+    }
+    const resolved = WebStyleNormalizer.normalize(style);
+    return {
+      ...selectable,
+      ...resolved,
+      ...(resolved.color === undefined ? undefined : { "--vx-field-ink": resolved.color }),
+    };
   }
 
   /** The style of an element that people type into. */
@@ -42,6 +55,23 @@ export class TextInputPrimitiveController extends BaseController<
       : {
           ...resolved,
           fontSize: TextInputPrimitiveController.resolveWebTextSize(resolved.fontSize),
+        };
+  }
+
+  /**
+   * The style of a field that shows dots. Safari draws them as missing glyphs where the font of the
+   * system follows one like Inter that is installed on the computer. The stylesheet of the provider
+   * puts `--vx-dots-font` between the two there.
+   */
+  static resolveWebSecretStyle(style: CSSProperties): CSSProperties {
+    return style.fontFamily === undefined
+      ? style
+      : {
+          ...style,
+          fontFamily: style.fontFamily.replace(
+            TextInputPrimitiveController.#BEFORE_SYSTEM_FONT,
+            ", var(--vx-dots-font,) ",
+          ),
         };
   }
 

@@ -42,6 +42,7 @@ import {
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   DomInteractionController,
+  FieldPressController,
   IconSlot,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -349,6 +350,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                 "modalRadius",
                 tokens.radii.lg,
               )}
+              ref={FieldPressController.observe}
               style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}
               tier="floating"
               tone="neutral"
@@ -430,6 +432,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                   role="combobox"
                   style={{
                     flex: 1,
+                    width: "100%",
                     minWidth: 0,
                     borderWidth: 0,
                     outline: "none",

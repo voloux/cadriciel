@@ -26,6 +26,8 @@ import { useOptionWindow } from "../../../hooks/use-option-window/index.js";
 import {
   AnchoredPanel,
   ComponentTokenOverrideResolver,
+  FieldPressController,
+  FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   RowHeightStyleResolver,
@@ -301,6 +303,8 @@ export function Combobox(props: ComboboxProps): ReactElement {
       : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
   }
 
+  const paddingInline = tokens.spacing["2.5"] ?? 10;
+
   return (
     <Box
       id={rootId}
@@ -320,16 +324,18 @@ export function Combobox(props: ComboboxProps): ReactElement {
         fill={fieldFill}
         focused={state.focused}
         radius={inputRadius}
+        ref={FieldPressController.observe}
         state={inputSurfaceState}
         style={{
           display: "flex",
           flexDirection: "row",
           alignItems: "center",
           minHeight: tokens.controlHeights.md,
-          paddingInline: tokens.spacing["2.5"] ?? 10,
+          paddingInline,
           gap: tokens.spacing["2"] ?? 8,
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
             emphasis,
             state: inputSurfaceState,
@@ -366,6 +372,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
           role="combobox"
           style={{
             flex: 1,
+            width: "100%",
             minWidth: 0,
             borderWidth: 0,
             outline: "none",
@@ -375,6 +382,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
             fontSize: tokens.typography.sm.fontSize,
             lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
             paddingBlock: tokens.spacing["1.5"] ?? 6,
+            ...FieldReachStyleResolver.resolve({ start: paddingInline, own: 2 }),
           }}
           testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
           value={state.query}

@@ -157,6 +157,7 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         flexDirection: "column",
         gap: tokens.spacing["2"] ?? 8,
         padding: tokens.spacing["3"] ?? 12,
+        cursor: state.disabled ? undefined : "text",
         borderColor: state.dragOverFiles ? schemeTokens.ramps.brand.step9 : undefined,
       },
       attachmentsRowStyle: {
@@ -164,6 +165,7 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         flexDirection: "row",
         flexWrap: "wrap",
         gap: tokens.spacing["2"] ?? 8,
+        cursor: "default",
       },
       attachmentTextStyle: {
         fontFamily: sansFont,
@@ -187,6 +189,7 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
       },
       inputStyle: {
         flex: 1,
+        width: "100%",
         minWidth: 0,
         boxSizing: "border-box",
         minHeight: lineHeight + 2 * inputPadding,

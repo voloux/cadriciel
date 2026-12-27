@@ -28,6 +28,7 @@ import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js
 import {
   AnchoredPanel,
   ComponentTokenOverrideResolver,
+  FieldPressController,
   InputSurfaceStyleResolver,
 } from "../../../shared/index.js";
 import { chatComposerDefaults } from "../constants/chat_composer_defaults.js";
@@ -248,6 +249,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
         emphasis="outline"
         focused={state.inputFocused || state.dragOverFiles}
         radius={InputSurfaceStyleResolver.resolveBoxRadius(tokens, "lg", tokens.spacing["3"] ?? 12)}
+        ref={FieldPressController.observe}
         state={state.disabled ? "disabled" : "rest"}
         style={styles.composerFrameStyle}
         tier="raised"

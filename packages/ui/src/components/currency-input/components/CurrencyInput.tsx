@@ -18,6 +18,8 @@ import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js"
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
   ButtonRadiusResolver,
+  FieldPressController,
+  FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
 } from "../../../shared/index.js";
@@ -246,6 +248,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const isNegative = currentMinorUnits < 0;
   const displayValue = state.draftText ?? formattedDisplay;
+  const paddingInline = tokens.spacing["3"] ?? 12;
 
   const uniqueCurrencies = useMemo(
     () => CurrencyInputController.getUniqueCurrencies(props.currencies),
@@ -273,6 +276,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
         focused={focused}
         invalid={isInvalid}
         radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape)}
+        ref={FieldPressController.observe}
         state={surfaceState}
         style={{
           display: "flex",
@@ -281,12 +285,13 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
           flexWrap: "wrap",
           alignItems: "center",
           minHeight: tokens.controlHeights.md,
-          paddingInline: tokens.spacing["3"] ?? 12,
+          paddingInline,
           paddingBlock: tokens.spacing["1"] ?? 4,
           columnGap: tokens.spacing["2"] ?? 8,
           width: "100%",
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           fontVariantNumeric: "tabular-nums",
           animation: shakeAnimation,
           transition: reducedMotion
@@ -324,7 +329,8 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
             flexGrow: 1,
             flexShrink: 1,
             // Room for about ten digits.
-            flexBasis: Math.round(inputFontSize * 6),
+            flexBasis: Math.round(inputFontSize * 6) + paddingInline,
+            width: "100%",
             minWidth: 0,
             borderWidth: 0,
             outline: "none",
@@ -334,8 +340,9 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
             fontSize: inputFontSize,
             lineHeight: `${String(inputLineHeight)}px`,
             fontVariantNumeric: "tabular-nums",
-            padding: 0,
+            paddingBlock: 0,
             boxSizing: "border-box",
+            ...FieldReachStyleResolver.resolve({ start: paddingInline }),
             transition: reducedMotion
               ? undefined
               : "color var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",

@@ -109,6 +109,28 @@ await describe("WebCssView and RuntimeCssView", async () => {
     assert.equal(css.split("--vx-field-text-min").length, 2, "only there");
   });
 
+  await it("keeps the colors of a field that the browser fills in", () => {
+    const rule = ruleBody(
+      RuntimeCssView.render(),
+      ":where([data-vx-preset] [style*='--vx-field-ink']):autofill",
+    );
+    assert.match(rule, / {2}background-clip: text;/u);
+    assert.match(rule, /-webkit-text-fill-color: var\(--vx-field-ink\);/u);
+  });
+
+  await it("does not paint the room beside a scroll bar in forced colors", () => {
+    const forced = cssFrom(RuntimeCssView.render(), "@media (forced-colors: active)");
+    assert.match(ruleBody(forced, "[data-vx-scroll-inset]"), /border-image: linear-gradient\(/u);
+  });
+
+  await it("does not let Safari take the dots of a password from the font of the system", () => {
+    const safari = cssFrom(RuntimeCssView.render(), "@supports (font: -apple-system-body)");
+    assert.match(
+      ruleBody(safari, "[data-vx-preset] input:not(:placeholder-shown)"),
+      /--vx-dots-font: sans-serif,;/u,
+    );
+  });
+
   await it("makes Safari measure the spaces of a text as it draws them", () => {
     const css = RuntimeCssView.render();
     const safari = cssFrom(css, "@supports (font: -apple-system-body)");

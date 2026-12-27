@@ -55,6 +55,10 @@ export class PaginationStyleResolver {
     return "rest";
   }
 
+  static resolveJumpPadding(tokens: CompiledTokenSet): number {
+    return tokens.spacing["2"] ?? 8;
+  }
+
   static resolveJumpFrameStyle(options: {
     readonly tokens: CompiledTokenSet;
     readonly config: ResolvedVolouxConfig;
@@ -67,7 +71,7 @@ export class PaginationStyleResolver {
       alignItems: "center",
       width: TextScaleResolver.resolveRoom(options.tokens, 56),
       height: options.buttonSize,
-      paddingInline: options.tokens.spacing["2"] ?? 8,
+      paddingInline: PaginationStyleResolver.resolveJumpPadding(options.tokens),
       boxSizing: "border-box",
       ...InputSurfaceStyleResolver.resolveSurfaceStyle(options.config, options.schemeTokens, {
         emphasis: options.config.defaults.input.emphasis,

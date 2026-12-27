@@ -22,6 +22,8 @@ import {
 
 import {
   ButtonRadiusResolver,
+  FieldPressController,
+  FieldReachStyleResolver,
   InputSurfaceStyleResolver,
   MinimumWidth,
   UiLabelStyleResolver,
@@ -483,6 +485,7 @@ export function Pagination(props: PaginationProps): ReactElement {
             fill={jumpFill}
             focused={state.jumpFocused}
             radius={InputSurfaceStyleResolver.resolvePartRadius(tokens, "sm")}
+            ref={FieldPressController.observe}
             state={jumpState}
             style={PaginationStyleResolver.resolveJumpFrameStyle({
               tokens,
@@ -525,6 +528,10 @@ export function Pagination(props: PaginationProps): ReactElement {
                 fontSize: tokens.typography.sm.fontSize,
                 fontVariantNumeric: "tabular-nums",
                 textAlign: "center",
+                ...FieldReachStyleResolver.resolve({
+                  start: PaginationStyleResolver.resolveJumpPadding(tokens),
+                  end: PaginationStyleResolver.resolveJumpPadding(tokens),
+                }),
               }}
               testId={props.testId !== undefined ? `${props.testId}-jump-input` : undefined}
               value={state.jumpDraft}

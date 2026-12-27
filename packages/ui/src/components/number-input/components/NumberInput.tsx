@@ -19,6 +19,8 @@ import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js"
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
   ButtonRadiusResolver,
+  FieldPressController,
+  FieldReachStyleResolver,
   InputSurfaceStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
@@ -428,6 +430,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
         focused={focused}
         invalid={isInvalid}
         radius={inputRadius}
+        ref={FieldPressController.observe}
         state={surfaceState}
         style={{
           display: "flex",
@@ -439,6 +442,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
           width: "100%",
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           fontVariantNumeric: "tabular-nums",
           animation: activeShake,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
@@ -580,7 +584,16 @@ export function NumberInput(props: NumberInputProps): ReactElement {
           </Box>
         ) : null}
 
-        <Box style={{ flexGrow: 1, minWidth: 0, overflow: "hidden" }}>
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            flexGrow: 1,
+            minWidth: 0,
+            overflow: "hidden",
+            ...FieldReachStyleResolver.resolveBox(),
+          }}
+        >
           <TextInputPrimitive
             ariaDescribedBy={describedBy}
             ariaErrorMessage={isInvalid ? formField?.errorId : undefined}
@@ -601,6 +614,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
             ref={assignInputRef}
             role="spinbutton"
             style={{
+              flexGrow: 1,
               width: "100%",
               minWidth: 0,
               borderWidth: 0,

@@ -27,6 +27,8 @@ import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js"
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
   DomInteractionController,
+  FieldPressController,
+  FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
 } from "../../../shared/index.js";
@@ -279,6 +281,7 @@ export function TagInput(props: TagInputProps): ReactElement {
         focused={focused}
         invalid={isInvalid}
         radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape, true)}
+        ref={FieldPressController.observe}
         state={frameState}
         style={{
           display: "flex",
@@ -291,6 +294,7 @@ export function TagInput(props: TagInputProps): ReactElement {
           paddingInline: tokens.spacing["2"] ?? 8,
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           animation: activeShake,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
             emphasis,
@@ -602,6 +606,7 @@ export function TagInput(props: TagInputProps): ReactElement {
           readOnly={atLimit}
           style={{
             flex: 1,
+            width: "100%",
             minWidth: 100,
             borderWidth: 0,
             outline: "none",
@@ -609,6 +614,7 @@ export function TagInput(props: TagInputProps): ReactElement {
             fontFamily,
             fontSize: inputFontSize,
             color: fieldTokens.foreground,
+            ...FieldReachStyleResolver.resolve({ end: tokens.spacing["2"] ?? 8, own: 2 }),
           }}
           testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
           value={draft}

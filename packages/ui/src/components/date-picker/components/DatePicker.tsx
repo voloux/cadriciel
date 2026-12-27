@@ -29,6 +29,8 @@ import {
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   DomInteractionController,
+  FieldPressController,
+  FieldReachStyleResolver,
   InputSurfaceStyleResolver,
   MinimumWidth,
   PillRadiusResolver,
@@ -169,6 +171,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
         emphasis={config.defaults.input.emphasis}
         fill={fieldFill}
         radius={inputRadius}
+        ref={FieldPressController.observe}
         state={frameState}
         style={DatePickerStyleResolver.resolveInputSurfaceStyle({
           config,
@@ -258,6 +261,10 @@ export function DatePicker(props: DatePickerProps): ReactElement {
               fontVariantNumeric: "tabular-nums",
               outline: "none",
               minWidth: 0,
+              ...FieldReachStyleResolver.resolve({
+                start: DatePickerStyleResolver.resolveInputPadding(tokens),
+                own: 2,
+              }),
             }}
             testId={prefix !== undefined ? `${prefix}input` : undefined}
             value={displayValue}

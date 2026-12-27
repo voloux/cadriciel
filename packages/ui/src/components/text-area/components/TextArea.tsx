@@ -17,6 +17,8 @@ import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  FieldPressController,
+  FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   UiLabelStyleResolver,
@@ -112,6 +114,10 @@ export function TextArea(props: TextAreaProps): ReactElement {
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
   const inputLineHeight = Math.round(inputFontSize * 1.45);
+  const paddingBlock = tokens.spacing["2.5"] ?? 10;
+  const paddingInline = tokens.spacing["3"] ?? 12;
+  // Inside of the corner, however round it is.
+  const gripInset = Math.max(4, Math.round(inputRadius * 0.3) + 2);
 
   const prevInvalidRef = useRef(isInvalid);
 
@@ -276,17 +282,19 @@ export function TextArea(props: TextAreaProps): ReactElement {
         focused={focused}
         invalid={isInvalid}
         radius={inputRadius}
+        ref={FieldPressController.observe}
         state={surfaceState}
         style={{
           position: "relative",
           display: "flex",
-          flexDirection: "column",
-          paddingBlock: tokens.spacing["2.5"] ?? 10,
-          paddingInline: tokens.spacing["3"] ?? 12,
+          flexDirection: "row",
+          paddingBlock,
+          paddingInline,
           width: customWidth !== null && resizable === "both" ? customWidth : "100%",
           maxWidth: "100%",
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           animation: shakeAnimation,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
             emphasis,
@@ -302,6 +310,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
           ariaDescribedBy={describedBy}
           ariaErrorMessage={isInvalid ? formField?.errorId : undefined}
           autoGrow={props.autoGrow}
+          dataAttributes={{ "data-vx-scroll-inset": "true" }}
           ariaInvalid={isInvalid ? true : undefined}
           ariaLabel={props.ariaLabel}
           ariaRequired={isRequired ? true : undefined}
@@ -325,7 +334,9 @@ export function TextArea(props: TextAreaProps): ReactElement {
           ref={props.ref}
           rows={computedRows}
           style={{
+            flexGrow: 1,
             width: "100%",
+            minWidth: 0,
             borderWidth: 0,
             outline: "none",
             backgroundColor: "transparent",
@@ -333,15 +344,25 @@ export function TextArea(props: TextAreaProps): ReactElement {
             fontFamily,
             fontSize: inputFontSize,
             lineHeight: `${String(inputLineHeight)}px`,
-            minHeight: props.autoGrow === true ? baseRows * inputLineHeight : undefined,
-            maxHeight: props.autoGrow === true ? maxRows * inputLineHeight : undefined,
-            height: props.autoGrow === true ? undefined : (customHeight ?? undefined),
+            minHeight:
+              props.autoGrow === true ? baseRows * inputLineHeight + 2 * paddingBlock : undefined,
+            maxHeight:
+              props.autoGrow === true ? maxRows * inputLineHeight + 2 * paddingBlock : undefined,
+            height:
+              props.autoGrow === true || customHeight === null
+                ? undefined
+                : customHeight + 2 * paddingBlock,
             resize: "none",
             transition: animateAutoGrow
               ? "height var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
               : undefined,
-            padding: 0,
             boxSizing: "border-box",
+            ...FieldReachStyleResolver.resolve({ start: paddingInline, block: paddingBlock }),
+            // Scroll bars stand before the border, and keep their distance from the corners so.
+            borderInlineEndColor: "transparent",
+            borderInlineEndStyle: "solid",
+            borderInlineEndWidth: paddingInline,
+            marginInlineEnd: 0 - paddingInline,
           }}
           testId={props.testId}
           value={currentValue}
@@ -353,7 +374,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
             role="status"
             style={{
               position: "absolute",
-              right: 8,
+              insetInlineEnd: 8,
               bottom: 24,
               paddingBlock: tokens.spacing["0.5"] ?? 2,
               paddingInline: tokens.spacing["1.5"] ?? 6,
@@ -465,8 +486,8 @@ export function TextArea(props: TextAreaProps): ReactElement {
             role="separator"
             style={{
               position: "absolute",
-              right: 4,
-              bottom: 4,
+              insetInlineEnd: gripInset,
+              bottom: gripInset,
               width: Math.max(16, verticalResize.hitWidthPx),
               height: Math.max(16, verticalResize.hitWidthPx),
               display: "inline-flex",

@@ -31,6 +31,7 @@ import {
   BorderStyleResolver,
   ComponentTokenOverrideResolver,
   DomInteractionController,
+  FieldPressController,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   MinimumWidth,
@@ -549,7 +550,9 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
           >
             {searchable ? (
               <Box
+                ref={FieldPressController.observe}
                 style={{
+                  cursor: "text",
                   display: "flex",
                   flexDirection: "row",
                   alignItems: "center",
@@ -578,6 +581,8 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                   ref={searchRef}
                   style={{
                     flex: 1,
+                    width: "100%",
+                    minWidth: 0,
                     borderWidth: 0,
                     backgroundColor: "transparent",
                     outline: "none",

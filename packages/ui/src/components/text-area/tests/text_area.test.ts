@@ -59,6 +59,29 @@ await describe("TextArea", async () => {
     }
   });
 
+  await it("shows its handle at the end of the lines, inside of a round corner", () => {
+    for (const { shape, inset } of [
+      { shape: "sharp", inset: "4px" },
+      { shape: "pill", inset: "8px" },
+    ] as const) {
+      const tree = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          null,
+          createElement(TextArea, { resizable: "both", shape, testId: "notes" }),
+        ),
+      );
+      try {
+        const { style } = tree.getByTestId("notes-resize-handle");
+        assert.equal(style.getPropertyValue("inset-inline-end"), inset, shape);
+        assert.equal(style.bottom, inset, shape);
+        assert.equal(style.right, "", shape);
+      } finally {
+        tree.unmount();
+      }
+    }
+  });
+
   await it("keeps its width on the first pull at the handle, and never gets wider than its place", () => {
     const tree = DomTestController.renderWeb(createElement("div"));
     try {

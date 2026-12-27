@@ -320,7 +320,11 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
       required={required}
       role={role}
       step={step}
-      style={cssStyle}
+      style={
+        resolvedType === "password"
+          ? TextInputPrimitiveController.resolveWebSecretStyle(cssStyle)
+          : cssStyle
+      }
       translate={translate}
       type={resolvedType}
       value={shownValue}
