@@ -32,6 +32,7 @@ import {
   ReactionPicker,
   RuntimeCssView,
   Select,
+  TagInput,
   Toast,
   ToggleButton,
   VolouxProvider,
@@ -93,6 +94,7 @@ const PANELS: Readonly<Record<string, (open: boolean) => ReactElement | null>> =
       reactions: [{ id: "up", emoji: "+1", label: "Good", count: 1 }],
     }),
   Select: () => createElement(Select, { ariaLabel: "Fruit", options: FRUITS }),
+  TagInput: (open) => createElement(TagInput, { tags: open ? ["New"] : [] }),
   Toast: (open) => createElement(Toast, { items: open ? [{ id: "one", title: "Saved" }] : [] }),
 };
 
@@ -102,10 +104,11 @@ const GOES_AT_ONCE: ReadonlySet<string> = new Set([
   "BackToTop",
   "Breadcrumbs",
   "CommentThread",
+  "TagInput",
   "Toast",
 ]);
 
-const GLASS = '[data-vx-surface][style*="backdrop-filter"]';
+const GLASS = "[data-vx-glass]";
 
 /** Clicks everything that opens or closes something, except for what is already going away. */
 function clickAll(selector: string): void {
@@ -127,10 +130,7 @@ function isFade(animation: string): boolean {
 
 /** Glass only shows what is behind it, blurred, while nothing around it fades. */
 function assertBlurred(when: string): void {
-  const surfaces = [...document.querySelectorAll<HTMLElement>(GLASS)].filter(
-    // What lies inside of another glass surface only sees the color of that one.
-    (surface) => surface.parentElement?.closest(GLASS) === null,
-  );
+  const surfaces = document.querySelectorAll<HTMLElement>(GLASS);
   let hasMotion = false;
   for (const surface of surfaces) {
     hasMotion ||= surface.style.animation.startsWith("vx-") || surface.style.opacity === "0";

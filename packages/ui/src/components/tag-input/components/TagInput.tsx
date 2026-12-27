@@ -470,9 +470,6 @@ export function TagInput(props: TagInputProps): ReactElement {
                 backgroundColor: showDropGhost
                   ? TonalFillResolver.resolve(fieldTokens, "subtle", "brand")
                   : undefined,
-                animation: reducedMotion
-                  ? undefined
-                  : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
               }}
               swipeDirections={canReorder && !isEditing ? TAG_DRAG_DIRECTIONS : undefined}
               tabIndex={isDisabled ? undefined : 0}
@@ -488,6 +485,10 @@ export function TagInput(props: TagInputProps): ReactElement {
                   gap: tokens.spacing["1"] ?? 4,
                   paddingBlock: tokens.spacing["0.5"] ?? 2,
                   paddingInline: tokens.spacing["2"] ?? 8,
+                  // In a box that fades in, glass would get its blur only at the end.
+                  animation: reducedMotion
+                    ? undefined
+                    : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                   transition: reducedMotion
                     ? undefined
                     : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
