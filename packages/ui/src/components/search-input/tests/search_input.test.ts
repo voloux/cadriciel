@@ -12,6 +12,33 @@ import {
   SearchInputModel,
 } from "../../../../dist/components/search-input/index.js";
 
+/** React does not listen to `input` events in the test DOM, so this calls the handler itself. */
+function typeText(field: HTMLElement, value: string): void {
+  const propsKey = Object.keys(field).find((name) => name.startsWith("__reactProps$"));
+  const reactProps: unknown = propsKey === undefined ? undefined : Reflect.get(field, propsKey);
+  assert.ok(typeof reactProps === "object" && reactProps !== null);
+  const onChange: unknown = Reflect.get(reactProps, "onChange");
+  assert.ok(typeof onChange === "function");
+  act(() => {
+    Reflect.apply(onChange, undefined, [{ target: { value }, currentTarget: { value } }]);
+  });
+}
+
+/** What Escape leaves in a field, and whether it is left to a dialog around the field. */
+function pressEscape(
+  field: HTMLElement,
+): readonly [text: string, isListOpen: boolean, isUsed: boolean] {
+  const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  act(() => {
+    field.dispatchEvent(event);
+  });
+  return [
+    field instanceof HTMLInputElement ? field.value : "",
+    field.getAttribute("aria-expanded") === "true",
+    event.defaultPrevented,
+  ];
+}
+
 await describe("SearchInput", async () => {
   await it("shows shortcut badge when empty, supports keyboard selection of recentQueries, and clears", () => {
     let searched = "";
@@ -106,6 +133,43 @@ await describe("SearchInput", async () => {
         clearBtn.click();
       });
       assert.equal(tree.container.ownerDocument.activeElement, input);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("closes its list with Escape, then clears the text, and then leaves the key to a dialog", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(SearchInput, { recentQueries: ["tokens", "button"], testId: "recent" }),
+        createElement(SearchInput, { testId: "plain" }),
+      ),
+    );
+    try {
+      const recent = tree.getByTestId("recent");
+      act(() => {
+        recent.focus();
+      });
+      typeText(recent, "tok");
+      assert.equal(recent.getAttribute("aria-expanded"), "true");
+      assert.deepEqual(pressEscape(recent), ["tok", false, true]);
+      assert.deepEqual(pressEscape(recent), ["", false, true]);
+      assert.deepEqual(pressEscape(recent), ["", false, false]);
+
+      typeText(recent, "zzz");
+      assert.equal(recent.getAttribute("aria-expanded"), "false", "nothing matches");
+      assert.deepEqual(pressEscape(recent), ["", false, true]);
+      assert.deepEqual(pressEscape(recent), ["", false, false]);
+
+      const plain = tree.getByTestId("plain");
+      act(() => {
+        plain.focus();
+      });
+      typeText(plain, "tok");
+      assert.deepEqual(pressEscape(plain), ["", false, true]);
+      assert.deepEqual(pressEscape(plain), ["", false, false]);
     } finally {
       tree.unmount();
     }

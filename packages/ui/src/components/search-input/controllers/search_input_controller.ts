@@ -90,6 +90,8 @@ export class SearchInputController extends BaseController<SearchInputState, Sear
     if (state.disabled || event.isComposing === true || isBrowserShortcut(event)) {
       return;
     }
+    // The list opens with the first letter, but shows only when a recent search matches.
+    const isListShown = state.listOpen && suggestions.length > 0;
     if (event.key === "ArrowDown") {
       if (suggestions.length > 0) {
         event.preventDefault();
@@ -108,9 +110,8 @@ export class SearchInputController extends BaseController<SearchInputState, Sear
     }
     if (event.key === "Enter") {
       event.preventDefault();
-      const showSuggestions = state.listOpen && suggestions.length > 0 && !state.disabled;
       const chosen =
-        showSuggestions && state.activeIndex >= 0 ? suggestions[state.activeIndex] : undefined;
+        isListShown && state.activeIndex >= 0 ? suggestions[state.activeIndex] : undefined;
       if (chosen !== undefined) {
         this.selectQuery(chosen);
         return;
@@ -120,11 +121,13 @@ export class SearchInputController extends BaseController<SearchInputState, Sear
       return;
     }
     if (event.key === "Escape") {
-      if (state.listOpen) {
+      if (isListShown) {
         event.preventDefault();
         this.model.setListState(false, -1);
       } else if (state.value.length > 0) {
         event.preventDefault();
+        // Every recent search matches an empty field, so an open list would show again.
+        this.model.setListState(false, -1);
         this.handleClear(inputNode);
       }
     }
