@@ -34,6 +34,7 @@ export function Example() {
 | `style`            | `PrimitiveStyle`                  | `undefined` | Inline style overrides merged onto the root element                                                      |
 | `onTimeUpdate`     | `((currentTime: number) => void)` | `undefined` | Callback invoked on time update                                                                          |
 | `onEnded`          | `(() => void)`                    | `undefined` | Callback invoked on ended                                                                                |
+| `onPlayChange`     | `((playing: boolean) => void)`    | `undefined` | Reports starts and stops other than by `playing`                                                         |
 | `onCaptionChange`  | `((text: string) => void)`        | `undefined` | Receives the captions that are due, or `""` between two of them, and keeps the browser from drawing them |
 | `onDurationChange` | `((duration: number) => void)`    | `undefined` | Callback invoked on duration change                                                                      |
 

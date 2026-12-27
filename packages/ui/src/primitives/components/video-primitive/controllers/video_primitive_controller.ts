@@ -26,11 +26,18 @@ export class VideoPrimitiveController extends BaseController<
     return VideoPrimitiveModel.hasPoster(poster);
   }
 
-  static async playSafely(el: { readonly play: () => Promise<void> }): Promise<void> {
+  /** Starts the playback, and calls `onRefusal` if the browser does not allow it without a press. */
+  static async playSafely(
+    el: { readonly play: () => Promise<void> },
+    onRefusal?: () => void,
+  ): Promise<void> {
     try {
       await el.play();
-    } catch {
-      // Ignore autoplay policy or interrupted playback rejections.
+    } catch (error: unknown) {
+      // A start also fails when a pause or another file comes before it, which is no refusal.
+      if (error instanceof Error && error.name === "NotAllowedError") {
+        onRefusal?.();
+      }
     }
   }
 

@@ -22,26 +22,40 @@ export function AudioPrimitive(props: AudioPrimitiveProps): ReactElement {
     onTimeUpdate,
     onEnded,
     onDurationChange,
+    onPlayChange,
   } = props;
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const onDurationChangeRef = useRef(onDurationChange);
+  const onPlayChangeRef = useRef(onPlayChange);
+  // What the app counts on: what it asked for, or what it was told last.
+  const isThoughtToPlayRef = useRef(false);
 
   useLayoutEffect(() => {
     onDurationChangeRef.current = onDurationChange;
-  }, [onDurationChange]);
+    onPlayChangeRef.current = onPlayChange;
+  }, [onDurationChange, onPlayChange]);
+
+  const reportPlaying = useCallback((): void => {
+    const el = audioRef.current;
+    if (el !== null && el.paused === isThoughtToPlayRef.current) {
+      isThoughtToPlayRef.current = !el.paused;
+      onPlayChangeRef.current?.(!el.paused);
+    }
+  }, []);
 
   useEffect(() => {
     const el = audioRef.current;
     if (el === null || playing === undefined) {
       return;
     }
+    isThoughtToPlayRef.current = playing;
     if (playing) {
-      void AudioPrimitiveController.playSafely(el);
+      void AudioPrimitiveController.playSafely(el, reportPlaying);
     } else {
       el.pause();
     }
-  }, [playing, src]);
+  }, [playing, reportPlaying, src]);
 
   useEffect(() => {
     const el = audioRef.current;
@@ -107,6 +121,8 @@ export function AudioPrimitive(props: AudioPrimitiveProps): ReactElement {
       muted={muted}
       onDurationChange={onDurationChange !== undefined ? reportDuration : undefined}
       onEnded={onEnded}
+      onPause={reportPlaying}
+      onPlay={reportPlaying}
       onTimeUpdate={onTimeUpdate !== undefined ? handleTimeUpdate : undefined}
       preload={preload}
       ref={audioRef}

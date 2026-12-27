@@ -28,30 +28,44 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
     onEnded,
     onDurationChange,
     onCaptionChange,
+    onPlayChange,
   } = props;
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const onCaptionChangeRef = useRef(onCaptionChange);
   const onDurationChangeRef = useRef(onDurationChange);
+  const onPlayChangeRef = useRef(onPlayChange);
   const captionRef = useRef("");
   const isCaptionReported = onCaptionChange !== undefined;
+  // What the app counts on: what it asked for, or what it was told last.
+  const isThoughtToPlayRef = useRef(false);
 
   useLayoutEffect(() => {
     onCaptionChangeRef.current = onCaptionChange;
     onDurationChangeRef.current = onDurationChange;
-  }, [onCaptionChange, onDurationChange]);
+    onPlayChangeRef.current = onPlayChange;
+  }, [onCaptionChange, onDurationChange, onPlayChange]);
+
+  const reportPlaying = useCallback((): void => {
+    const el = videoRef.current;
+    if (el !== null && el.paused === isThoughtToPlayRef.current) {
+      isThoughtToPlayRef.current = !el.paused;
+      onPlayChangeRef.current?.(!el.paused);
+    }
+  }, []);
 
   useEffect(() => {
     const el = videoRef.current;
     if (el === null || playing === undefined) {
       return;
     }
+    isThoughtToPlayRef.current = playing;
     if (playing) {
-      void VideoPrimitiveController.playSafely(el);
+      void VideoPrimitiveController.playSafely(el, reportPlaying);
     } else {
       el.pause();
     }
-  }, [playing, src]);
+  }, [playing, reportPlaying, src]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -145,6 +159,8 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
       muted={muted}
       onDurationChange={onDurationChange !== undefined ? reportDuration : undefined}
       onEnded={onEnded}
+      onPause={reportPlaying}
+      onPlay={reportPlaying}
       onTimeUpdate={onTimeUpdate !== undefined ? handleTimeUpdate : undefined}
       playsInline={playsInline ?? true}
       poster={poster}

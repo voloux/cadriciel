@@ -216,7 +216,10 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
         currentTime={state.currentTime}
         muted={state.isMuted}
         onEnded={() => {
-          controller.handleEnded(onPlayChange);
+          controller.handleMediaPlayChange(false, onPlayChange);
+        }}
+        onPlayChange={(playing) => {
+          controller.handleMediaPlayChange(playing, onPlayChange);
         }}
         onTimeUpdate={(nextTime) => {
           controller.handleMediaTimeUpdate(nextTime);

@@ -436,6 +436,57 @@ await describe("VideoPlayer", async () => {
     }
   });
 
+  await it("follows a playback that stops or starts without its button, and reports it once", async () => {
+    const playChanges: boolean[] = [];
+    const view = DomTestController.renderWeb(
+      createElement(usePlaylist, {
+        isSafari: false,
+        film: "first",
+        player: {
+          onPlayChange: (next: boolean) => {
+            playChanges.push(next);
+          },
+        },
+      }),
+    );
+    try {
+      const video = document.querySelector("video");
+      const button = view.getByTestId("list-play-toggle");
+      assert.ok(video !== null);
+      act(() => {
+        video.dispatchEvent(new Event("ended"));
+      });
+      assert.deepEqual(playChanges, [], "someone moved the paused file to its end");
+
+      act(() => {
+        button.click();
+      });
+      // A phone call.
+      act(() => {
+        video.pause();
+      });
+      assert.equal(button.getAttribute("aria-label"), "Play video");
+      act(() => {
+        button.click();
+      });
+      assert.equal(video.paused, false, "one press is enough to go on");
+
+      // At its end, a file stops first.
+      act(() => {
+        video.pause();
+        video.dispatchEvent(new Event("ended"));
+      });
+      assert.equal(button.getAttribute("aria-label"), "Play video");
+      await act(async () => {
+        await video.play();
+      });
+      assert.equal(button.getAttribute("aria-label"), "Pause video");
+      assert.deepEqual(playChanges, [true, false, true, false, true]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("mirrors scrubbing in RTL, reports one seek per click, and draws the configured focus ring", () => {
     const times: number[] = [];
 

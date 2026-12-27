@@ -335,6 +335,57 @@ await describe("AudioPlayer", async () => {
     }
   });
 
+  await it("follows a playback that stops or starts without its button, and reports it once", async () => {
+    const playChanges: boolean[] = [];
+    const view = DomTestController.renderWeb(
+      createElement(usePlaylist, {
+        isSafari: false,
+        track: "first",
+        player: {
+          onPlayChange: (next: boolean) => {
+            playChanges.push(next);
+          },
+        },
+      }),
+    );
+    try {
+      const audio = document.querySelector("audio");
+      const button = view.getByTestId("list-play-toggle");
+      assert.ok(audio !== null);
+      act(() => {
+        audio.dispatchEvent(new Event("ended"));
+      });
+      assert.deepEqual(playChanges, [], "someone moved the paused file to its end");
+
+      act(() => {
+        button.click();
+      });
+      // A phone call.
+      act(() => {
+        audio.pause();
+      });
+      assert.equal(button.getAttribute("aria-label"), "Play first");
+      act(() => {
+        button.click();
+      });
+      assert.equal(audio.paused, false, "one press is enough to go on");
+
+      // At its end, a file stops first.
+      act(() => {
+        audio.pause();
+        audio.dispatchEvent(new Event("ended"));
+      });
+      assert.equal(button.getAttribute("aria-label"), "Play first");
+      await act(async () => {
+        await audio.play();
+      });
+      assert.equal(button.getAttribute("aria-label"), "Pause first");
+      assert.deepEqual(playChanges, [true, false, true, false, true]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("mirrors scrubbing, volume and the waveform in RTL and draws the configured focus ring", () => {
     const seeks: number[] = [];
 

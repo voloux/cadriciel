@@ -33,7 +33,7 @@ export function Example() {
 | `captionsLang`         | `string`                             | `undefined` | Language code of the captions                                            |
 | `playbackRate`         | `number`                             | `undefined` | Configures playback rate behavior                                        |
 | `muted`                | `boolean`                            | `undefined` | Configures muted behavior                                                |
-| `onPlayChange`         | `((playing: boolean) => void)`       | `undefined` | Callback invoked on play change                                          |
+| `onPlayChange`         | `((playing: boolean) => void)`       | `undefined` | Reports each start and stop, also by a headset, a call, or the end       |
 | `onTimeChange`         | `((currentTimeSec: number) => void)` | `undefined` | Callback invoked on time change                                          |
 | `onMuteChange`         | `((muted: boolean) => void)`         | `undefined` | Callback invoked on mute change                                          |
 | `onCaptionsChange`     | `((enabled: boolean) => void)`       | `undefined` | Callback invoked on captions change                                      |
@@ -53,4 +53,5 @@ _Source: `packages/ui/src/components/video-player/types/video_player_props.ts`._
 - **Accessibility and keyboard support:** Automatically exposes `role="region"`, `role="slider"`, `role="status"`.
 - **Captions:** Draws the captions of `captionsSrc` itself, above the controls and in the fonts of the configuration, and enlarges them on a wide picture. `captionText` takes their place if both are given. The fullscreen of an iPhone shows nothing but the video, so there the browser draws them.
 - **Small pictures:** Keeps the controls in one row. On a narrow player the skip buttons and the volume slider go first (a double tap, the arrow keys, and the timeline skip as well), then the total duration, and last the playback speed. While captions are on, the title gives way to them.
+- **Playback from outside:** The button follows a file that a headset, the media keys, a phone call, or the browser starts or stops, and `onPlayChange` reports it once. A browser that refuses to play before the first press counts as a stop.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

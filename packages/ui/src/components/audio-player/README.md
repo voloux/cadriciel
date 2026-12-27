@@ -29,7 +29,7 @@ export function Example() {
 | `waveform`             | `readonly number[]`            | `undefined` | Configures waveform behavior                                             |
 | `variant`              | `AudioPlayerVariant`           | `undefined` | Visual layout variant for the component                                  |
 | `playbackRate`         | `number`                       | `undefined` | Configures playback rate behavior                                        |
-| `onPlayChange`         | `((playing: boolean) => void)` | `undefined` | Callback invoked on play change                                          |
+| `onPlayChange`         | `((playing: boolean) => void)` | `undefined` | Reports each start and stop, also by a headset, a call, or the end       |
 | `onSeek`               | `((seconds: number) => void)`  | `undefined` | Callback invoked on seek                                                 |
 | `onPlaybackRateChange` | `((rate: number) => void)`     | `undefined` | Callback invoked on playback rate change                                 |
 | `ariaLabel`            | `string`                       | `undefined` | Accessible label exposed to assistive technologies                       |
@@ -45,4 +45,5 @@ _Source: `packages/ui/src/components/audio-player/types/audio_player_props.ts`._
 - **Architecture and state:** Separates state in `AudioPlayerModel`, behavior in `AudioPlayerController`, and style resolution in `AudioPlayerStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.interaction.focusRing`, `config.interaction.hover`, `config.interaction.press`, `config.layout.direction`, `config.motion.reducedMotion`, `config.typography.fontFamily` from the active `VolouxProvider` context.
 - **Accessibility and keyboard support:** Automatically exposes `role="region"`, `role="slider"`.
+- **Playback from outside:** The button follows a file that a headset, the media keys, a phone call, or the browser starts or stops, and `onPlayChange` reports it once. A browser that refuses to play before the first press counts as a stop.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

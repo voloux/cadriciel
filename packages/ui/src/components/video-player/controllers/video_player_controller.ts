@@ -118,9 +118,12 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     onPlayChange?.(next);
   }
 
-  handleEnded(onPlayChange?: (playing: boolean) => void): void {
-    this.model.setPlaying(false);
-    onPlayChange?.(false);
+  /** Follows a playback that starts or stops without the controls, as in a phone call. */
+  handleMediaPlayChange(playing: boolean, onPlayChange?: (playing: boolean) => void): void {
+    if (this.getState().playing !== playing) {
+      this.model.setPlaying(playing);
+      onPlayChange?.(playing);
+    }
   }
 
   seekTo(nextSeconds: number, onTimeChange?: (seconds: number) => void): void {

@@ -115,9 +115,12 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
     });
   }, [controller, onPlayChange, tactile]);
 
-  const handleEnded = useCallback((): void => {
-    controller.handleEnded(onPlayChange);
-  }, [controller, onPlayChange]);
+  const handlePlayChange = useCallback(
+    (playing: boolean): void => {
+      controller.handleMediaPlayChange(playing, onPlayChange);
+    },
+    [controller, onPlayChange],
+  );
 
   useEffect(() => {
     controller.reportStart(onTimeChange);
@@ -261,7 +264,10 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                   }
                 : undefined
             }
-            onEnded={handleEnded}
+            onEnded={() => {
+              handlePlayChange(false);
+            }}
+            onPlayChange={handlePlayChange}
             onTimeUpdate={(nextTime) => {
               controller.handleMediaTimeUpdate(nextTime, onTimeChange);
             }}
