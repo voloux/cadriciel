@@ -1,4 +1,4 @@
-import { DisclosureController, isComposingKeyEvent } from "@voloux/ui/core";
+import { DisclosureController } from "@voloux/ui/core";
 import { FocusScopePrimitiveController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -118,32 +118,6 @@ export class PopoverController extends DisclosureController {
       event.preventDefault();
     }
     this.#focusTrigger();
-  }
-
-  /**
-   * Lets Escape close the panel while the focus is elsewhere, as after the app has opened it. What
-   * was opened above it, such as a dialog, gets the key first. Returns a function that ends it.
-   */
-  watchEscape(depth: number, onEscape: (event: KeyboardEvent) => void): () => void {
-    const hostDocument = DomInteractionController.getHostDocument();
-    const id = FocusScopePrimitiveController.registerEscape(depth);
-    const handleDocumentKeyDown = (event: KeyboardEvent): void => {
-      if (
-        event.key === "Escape" &&
-        !event.defaultPrevented &&
-        !isComposingKeyEvent(event) &&
-        FocusScopePrimitiveController.isTopEscape(id) &&
-        FocusScopePrimitiveController.markEscapeHandled(event)
-      ) {
-        event.preventDefault();
-        onEscape(event);
-      }
-    };
-    hostDocument?.addEventListener("keydown", handleDocumentKeyDown);
-    return (): void => {
-      FocusScopePrimitiveController.unregisterEscape(id);
-      hostDocument?.removeEventListener("keydown", handleDocumentKeyDown);
-    };
   }
 
   handleKeyDown(event: PopoverKeyEvent, onTactile?: () => void): void {

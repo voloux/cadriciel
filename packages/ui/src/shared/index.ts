@@ -24,6 +24,7 @@ export { HintController } from "./controllers/hint_controller.js";
 export { LongPressController } from "./controllers/long_press_controller.js";
 export { MagneticHoverController } from "./controllers/magnetic_hover_controller.js";
 export { OptionTypeaheadController } from "./controllers/option_typeahead_controller.js";
+export { PanelEscapeController } from "./controllers/panel_escape_controller.js";
 export { PinchPanZoomController } from "./controllers/pinch_pan_zoom_controller.js";
 export { PressRippleController } from "./controllers/press_ripple_controller.js";
 export { PullToRefreshController } from "./controllers/pull_to_refresh_controller.js";

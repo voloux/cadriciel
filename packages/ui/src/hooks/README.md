@@ -1,6 +1,6 @@
 # `@voloux/ui` Hooks Subsystem
 
-Provides twenty-six interaction, gesture, positioning, overflow, focus, and disclosure hooks, exporting ten public interaction hooks at the package root. Entrypoint: `@voloux/ui`.
+Provides twenty-seven interaction, gesture, positioning, overflow, focus, and disclosure hooks, exporting ten public interaction hooks at the package root. Entrypoint: `@voloux/ui`.
 
 ## Usage
 
@@ -29,6 +29,7 @@ import { useDoubleTap, useKeyboardShortcut, useLongPress } from "@voloux/ui";
 | `useOpeningPress`         | Internal hook                     |
 | `useOptionWindow`         | Internal hook                     |
 | `useOverflowMeasure`      | Internal hook                     |
+| `usePanelEscape`          | Internal hook                     |
 | `usePinchPanZoom`         | Public root export (`@voloux/ui`) |
 | `usePressRipple`          | Internal hook                     |
 | `usePullToRefresh`        | Public root export (`@voloux/ui`) |

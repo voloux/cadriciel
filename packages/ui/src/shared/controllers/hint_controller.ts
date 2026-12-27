@@ -27,15 +27,22 @@ export class HintController {
   /** The hints that are on the screen, the newest one last. */
   static readonly #shown = new Set<object>();
 
-  /** For `onPointerEnter` of the element around the control. */
-  static mayShowOnHover(event: object): boolean {
-    const element: unknown = Reflect.get(event, "currentTarget");
-    const hasOpenPanel =
+  /** Whether a control inside of the element has opened its panel, such as a menu. */
+  static hasOpenPanel(element: unknown): boolean {
+    return (
       BrowserNodeGuard.isElement(element) &&
       [...element.querySelectorAll('[aria-expanded="true"]')].some((control) =>
         control.matches(HintController.#OPENS_PANEL),
-      );
-    return !hasOpenPanel && !NestedEventGuard.isFromPanel(event);
+      )
+    );
+  }
+
+  /** For `onPointerEnter` of the element around the control. */
+  static mayShowOnHover(event: object): boolean {
+    return (
+      !HintController.hasOpenPanel(Reflect.get(event, "currentTarget")) &&
+      !NestedEventGuard.isFromPanel(event)
+    );
   }
 
   /** For `onFocus`: a press leaves the focus behind as well, but that is no reason for a hint. */
@@ -82,7 +89,8 @@ export class HintController {
 
   /**
    * Lets Escape close a hint that is shown before anything around it, such as a dialog. Keys that
-   * are pressed inside of the hint stay there. Returns a function that ends it.
+   * are pressed inside of the hint stay there, and a panel that is open in it closes before it.
+   * Returns a function that ends it.
    */
   static watchEscape(readPanel: () => unknown, onEscape: () => void): () => void {
     const hostDocument = DomInteractionController.getHostDocument();
@@ -94,7 +102,13 @@ export class HintController {
         BrowserNodeGuard.isNode(event.target) &&
         panel.contains(event.target);
       const isNewest = [...HintController.#shown].at(-1) === hint;
-      if (event.key !== "Escape" || event.isComposing || isInside || !isNewest) {
+      if (
+        event.key !== "Escape" ||
+        event.isComposing ||
+        isInside ||
+        !isNewest ||
+        HintController.hasOpenPanel(panel)
+      ) {
         return;
       }
       // An app may keep the hint open. The next Escape is for what is around it then.

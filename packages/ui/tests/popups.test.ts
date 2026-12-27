@@ -7,6 +7,7 @@ import { DomTestController } from "@voloux/test-utils";
 import { InputModalityController } from "@voloux/ui/core";
 
 import {
+  AvatarGroup,
   Button,
   Carousel,
   ChartSuite,
@@ -26,6 +27,7 @@ import {
   PinPad,
   Popover,
   RadioGroup,
+  ReactionPicker,
   Select,
   SplitButton,
   Surface,
@@ -177,6 +179,25 @@ const CONTAINERS: Readonly<Record<string, Container>> = {
       SwipeableRow,
       { trailingActions: [{ id: "x", label: "Delete", onAction: onUse }] },
       panel,
+    ),
+};
+
+/** What lies above the page and closes with Escape. */
+const LAYERS: Readonly<Record<string, Container>> = {
+  HoverCard: (content, onClose) =>
+    createElement(HoverCard, {
+      content,
+      defaultOpen: true,
+      onOpenChange: onClose,
+      trigger: createElement(Button, null, "Profile"),
+    }),
+  Modal: (content, onClose) =>
+    createElement(Modal, { defaultOpen: true, onOpenChange: onClose, title: "Settings" }, content),
+  Popover: (content, onClose) =>
+    createElement(
+      Popover,
+      { defaultOpen: true, onOpenChange: onClose, trigger: createElement(Button, null, "More") },
+      content,
     ),
 };
 
@@ -470,6 +491,56 @@ await describe("@voloux/ui popups", async () => {
           assert.equal(reasons.length, 1, "the next press closes the dialog");
         },
       );
+    }
+  });
+
+  await it("close on Escape after a press beside their controls, before what is around them", async () => {
+    const controls: Readonly<Record<string, ReactElement>> = {
+      AvatarGroup: createElement(AvatarGroup, {
+        items: ["Ada", "Grace", "Alan"].map((name) => ({ id: name, name })),
+        max: 1,
+      }),
+      ReactionPicker: createElement(ReactionPicker, {
+        expandable: true,
+        reactions: [{ id: "like", emoji: "+1", label: "Like", count: 1 }],
+      }),
+      SplitButton: createElement(SplitButton, {
+        label: "Save",
+        menuItems: [{ id: "copy", label: "Save a copy" }],
+      }),
+    };
+    for (const [layer, render] of Object.entries(LAYERS)) {
+      for (const [name, control] of Object.entries(controls)) {
+        let closed = 0;
+        const element = render(createElement("div", { "data-testid": "inner" }, control), () => {
+          closed += 1;
+        });
+        // oxlint-disable-next-line no-await-in-loop -- Every case has a page of its own.
+        await withPage(element, ({ body, find }) => {
+          const trigger = find("inner").querySelector<HTMLElement>("[aria-haspopup]");
+          assert.ok(trigger !== null);
+          act(() => {
+            trigger.focus();
+            trigger.click();
+          });
+          assert.equal(isOpen(trigger), true, `${name} is open`);
+
+          // The browser gives the focus to the nearest element around the place that can have it.
+          act(() => {
+            trigger.blur();
+            find("inner").closest<HTMLElement>("[tabindex]")?.focus();
+          });
+          const pressEscape = (): void => {
+            DomTestController.dispatchKey(body.ownerDocument.activeElement ?? body, "Escape");
+          };
+          pressEscape();
+          assert.equal(isOpen(trigger), false, `${name} in a ${layer} is closed`);
+          assert.equal(closed, 0, `the ${layer} around ${name} is still open`);
+          assert.ok(body.ownerDocument.activeElement === trigger, `${name} has the focus`);
+          pressEscape();
+          assert.equal(closed, 1, `the next press closes the ${layer}`);
+        });
+      }
     }
   });
 

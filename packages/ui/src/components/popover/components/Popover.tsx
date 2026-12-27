@@ -1,23 +1,8 @@
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
-import {
-  Box,
-  FocusScopeDepthContext,
-  MeasuredView,
-  PortalPrimitive,
-  useOutsidePress,
-} from "@voloux/ui/primitives";
+import { Box, MeasuredView, PortalPrimitive, useOutsidePress } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
   SurfaceRecipeController,
@@ -29,8 +14,14 @@ import {
 
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { usePanelEscape } from "../../../hooks/use-panel-escape/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ComponentTokenOverrideResolver, TriggerSlot, useTrigger } from "../../../shared/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  HintController,
+  TriggerSlot,
+  useTrigger,
+} from "../../../shared/index.js";
 import { defaultPopoverAnchorRect } from "../constants/default_popover_anchor_rect.js";
 import { defaultPopoverFloatingRect } from "../constants/default_popover_floating_rect.js";
 import { PopoverController } from "../controllers/popover_controller.js";
@@ -132,8 +123,15 @@ export function Popover(props: PopoverProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: PopoverKeyEvent): void => {
-      // Something inside of the panel, such as an open select, may have used the key.
-      if (event.key !== "Escape" || !closeOnEscape || !isOpen || event.defaultPrevented === true) {
+      // Something inside of the panel, such as an open select, may have used the key, or is about
+      // to close with it.
+      if (
+        event.key !== "Escape" ||
+        !closeOnEscape ||
+        !isOpen ||
+        event.defaultPrevented === true ||
+        HintController.hasOpenPanel(panelRef.current)
+      ) {
         return;
       }
       const closes = setOpen(false, "escape-key", event);
@@ -155,21 +153,7 @@ export function Popover(props: PopoverProps): ReactElement {
     },
     [controller, setOpen, triggerTactile],
   );
-  const escapeElsewhereRef = useRef(handleEscapeElsewhere);
-  useEffect(() => {
-    escapeElsewhereRef.current = handleEscapeElsewhere;
-  }, [handleEscapeElsewhere]);
-
-  const scopeDepth = useContext(FocusScopeDepthContext);
-  useEffect(
-    () =>
-      isOpen && closeOnEscape
-        ? controller.watchEscape(scopeDepth, (event) => {
-            escapeElsewhereRef.current(event);
-          })
-        : undefined,
-    [closeOnEscape, controller, isOpen, scopeDepth],
-  );
+  usePanelEscape(isOpen, closeOnEscape ? handleEscapeElsewhere : undefined);
 
   const isInline = props.portalDisabled ?? false;
   const handlePanelKeyDown = useCallback(

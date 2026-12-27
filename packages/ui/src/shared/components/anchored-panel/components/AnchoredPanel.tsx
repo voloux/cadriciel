@@ -3,7 +3,9 @@ import { useLayoutEffect, useRef } from "react";
 import { AnchorLayerPrimitive, Box, MeasuredView, SafeAreaPrimitive } from "@voloux/ui/primitives";
 import { useVolouxConfig } from "@voloux/ui/surface";
 
+import { usePanelEscape } from "../../../../hooks/use-panel-escape/index.js";
 import { DomInteractionController } from "../../../controllers/dom_interaction_controller.js";
+import { PanelEscapeController } from "../../../controllers/panel_escape_controller.js";
 
 import type { ReactElement } from "react";
 
@@ -15,9 +17,16 @@ import type { AnchoredPanelProps } from "../types/anchored_panel_props.js";
  */
 export function AnchoredPanel(props: AnchoredPanelProps): ReactElement {
   const { position, passive, keepsFocus = passive === true, onRequestClose, children } = props;
-  const { isSheet, onMeasure } = position;
+  const { isOpen, isSheet, onMeasure } = position;
   const { layout } = useVolouxConfig();
   const panelRef = useRef<unknown>(null);
+
+  const handleEscape = (): void => {
+    const control = PanelEscapeController.findControl(panelRef.current);
+    onRequestClose?.();
+    PanelEscapeController.returnFocus(panelRef.current, control);
+  };
+  usePanelEscape(isOpen, onRequestClose === undefined ? undefined : handleEscape);
 
   // Measured before the browser paints as well, so that the panel never shows on one side first
   // and then jumps to the other one.

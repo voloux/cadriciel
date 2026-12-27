@@ -117,6 +117,7 @@ export function useAnchoredPanel(options: AnchoredPanelOptions): AnchoredPanelPo
   const room = sheet && viewport.height > 0 ? viewport.height - sheetMargin : position.maxHeight;
 
   return {
+    isOpen: open,
     isSheet: sheet,
     opensUpward,
     maxHeight: Math.min(maxHeight, room),

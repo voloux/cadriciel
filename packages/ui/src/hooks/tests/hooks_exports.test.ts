@@ -18,6 +18,7 @@ import { useNarrowContainer } from "../../../dist/hooks/use-narrow-container/ind
 import { useOpeningPress } from "../../../dist/hooks/use-opening-press/index.js";
 import { useOptionWindow } from "../../../dist/hooks/use-option-window/index.js";
 import { useOverflowMeasure } from "../../../dist/hooks/use-overflow-measure/index.js";
+import { usePanelEscape } from "../../../dist/hooks/use-panel-escape/index.js";
 import { usePinchPanZoom } from "../../../dist/hooks/use-pinch-pan-zoom/index.js";
 import { usePressRipple } from "../../../dist/hooks/use-press-ripple/index.js";
 import { usePullToRefresh } from "../../../dist/hooks/use-pull-to-refresh/index.js";
@@ -65,6 +66,7 @@ await describe("root hooks exports", async () => {
       ["useOpeningPress", useOpeningPress],
       ["useOptionWindow", useOptionWindow],
       ["useOverflowMeasure", useOverflowMeasure],
+      ["usePanelEscape", usePanelEscape],
       ["usePressRipple", usePressRipple],
       ["useShakeOnInvalid", useShakeOnInvalid],
       ["useStaggerDelay", useStaggerDelay],

@@ -108,7 +108,12 @@ export function HoverCard(props: HoverCardProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: HoverCardKeyEvent): void => {
-      if (event.key === "Escape" && event.defaultPrevented !== true && disclosure.isOpen) {
+      if (
+        event.key === "Escape" &&
+        event.defaultPrevented !== true &&
+        disclosure.isOpen &&
+        !HintController.hasOpenPanel(panelRef.current)
+      ) {
         event.preventDefault();
         event.stopPropagation();
         disclosure.closeImmediately();

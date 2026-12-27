@@ -44,6 +44,6 @@ _Source: `packages/ui/src/components/hover-card/types/hover_card_props.ts`._
 - **Architecture and state:** Separates state in `HoverCardModel`, behavior in `HoverCardController`, and style resolution in `HoverCardOriginStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.tokens`, `config.layout.zIndex`, `config.motion.reducedMotion` from the active `VolouxProvider` context.
 - **Menus and other panels:** Closes when its trigger opens a menu or another panel, and stays away while the pointer is in it.
-- **Accessibility and keyboard support:** Automatically exposes `role="region"`. A trigger without a control of its own takes the focus, so that the card opens by keyboard as well. Escape closes the card before anything around it, such as a dialog.
+- **Accessibility and keyboard support:** Automatically exposes `role="region"`. A trigger without a control of its own takes the focus, so that the card opens by keyboard as well. Escape closes the card before anything around it, such as a dialog, and after a menu that is open in it.
 - **Touch screens:** Opens while a finger rests on the trigger, in browsers and on React Native. Content that has to be pressed belongs in a `Popover`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

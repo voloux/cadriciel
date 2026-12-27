@@ -15,15 +15,18 @@ type PanelProps = ComponentProps<typeof AnchoredPanel>;
 function panelWith(
   props: Partial<Omit<PanelProps, "children" | "position">>,
   position: Partial<PanelProps["position"]> = {},
+  control?: ReactElement,
 ): ReactElement {
   return createElement(
     VolouxProvider,
     { config: { preset: "elevated" } },
+    control,
     createElement(
       AnchoredPanel,
       {
         ...props,
         position: {
+          isOpen: true,
           isSheet: false,
           opensUpward: false,
           maxHeight: 280,
@@ -46,6 +49,14 @@ function keepsFocusAt(element: HTMLElement): boolean {
     element.dispatchEvent(event);
   });
   return event.defaultPrevented;
+}
+
+function readFocus(): string | null | undefined {
+  return document.activeElement?.getAttribute("data-testid");
+}
+
+function pressEscape(): void {
+  DomTestController.dispatchKey(document.activeElement ?? document.body, "Escape");
 }
 
 await describe("AnchoredPanel", async () => {
@@ -96,6 +107,51 @@ await describe("AnchoredPanel", async () => {
       assert.equal(keepsFocusAt(plain.getByTestId("option")), false);
     } finally {
       plain.unmount();
+    }
+  });
+
+  await it("closes on Escape when nothing in it has the focus, and gives it back to its control", () => {
+    let closed = 0;
+    const page = (isOpen: boolean): ReactElement =>
+      createElement(
+        "div",
+        { "data-testid": "around", tabIndex: -1 },
+        panelWith(
+          {
+            onRequestClose: () => {
+              closed += 1;
+            },
+          },
+          { isOpen },
+          createElement("button", {
+            "aria-expanded": isOpen,
+            "data-testid": "control",
+            type: "button",
+          }),
+        ),
+      );
+    const tree = DomTestController.renderWeb(page(true));
+    try {
+      // A press beside the controls gives the focus to what is around them, or to the page.
+      act(() => {
+        tree.getByTestId("around").focus();
+      });
+      pressEscape();
+      assert.equal(closed, 1);
+      assert.equal(readFocus(), "control");
+
+      act(() => {
+        tree.getByTestId("control").blur();
+      });
+      pressEscape();
+      assert.equal(closed, 2);
+      assert.equal(readFocus(), "control");
+
+      tree.rerender(page(false));
+      pressEscape();
+      assert.equal(closed, 2, "it already leaves");
+    } finally {
+      tree.unmount();
     }
   });
 

@@ -40,5 +40,5 @@ _Source: `packages/ui/src/shared/components/anchored-panel/index.ts`._
 ## Responsibilities
 
 - **Positioning:** Applies the result of `useAnchoredPanel` and reports the size of the panel to it before the browser paints, so the panel never jumps from one side to the other.
-- **Accessibility and keyboard support:** Stays where it is in the document, so focus order and focus traps keep working. With `keepsFocus`, a press on an option leaves the focus in the control. Without it, a press beside the controls of the panel leaves the focus on the one that has it.
+- **Accessibility and keyboard support:** Stays where it is in the document, so focus order and focus traps keep working. With `keepsFocus`, a press on an option leaves the focus in the control. Without it, a press beside the controls of the panel leaves the focus on the one that has it. Escape closes a panel with `onRequestClose` also while the focus is elsewhere, before the dialog around it, and gives the focus back to the control.
 - **Cross-platform delivery:** Uses the top layer of the browser on the web and a window of its own on React Native, except for `passive` panels, which accompany a text field that must keep the keyboard.

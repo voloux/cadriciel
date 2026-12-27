@@ -13,7 +13,8 @@ export interface AnchoredPanelProps {
    */
   readonly keepsFocus?: boolean | undefined;
   /**
-   * Closes the panel on React Native, when the user presses beside it or uses the back button. A
+   * Closes the panel with Escape while the focus is neither in it nor on its control, which handle
+   * the key themselves. On React Native, a press beside the panel and the back button call it. A
    * `passive` panel closes together with what it accompanies.
    */
   readonly onRequestClose?: (() => void) | undefined;
