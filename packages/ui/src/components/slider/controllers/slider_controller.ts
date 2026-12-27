@@ -140,6 +140,15 @@ export class SliderController extends BaseController<SliderState, SliderModel> {
     this.#updateFromPointerEvent(event, isRtl, onTactile);
   }
 
+  /** The thumb goes to the place of a press. The focus follows it, and with it the arrow keys. */
+  handleTrackMouseDown(event: { readonly preventDefault: () => void }, thumbNode: unknown): void {
+    if (this.model.getState().disabled || DragOwnershipController.isSecondaryPress(event)) {
+      return;
+    }
+    event.preventDefault();
+    DomInteractionController.focusDomElement(thumbNode, { preventScroll: true });
+  }
+
   handleTrackPointerMove(
     event: SliderPointerEvent,
     isRtl: boolean,

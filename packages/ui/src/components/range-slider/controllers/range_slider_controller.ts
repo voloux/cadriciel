@@ -18,6 +18,7 @@ import type { RangeSliderSyncOptions } from "../types/range_slider_sync_options.
 export class RangeSliderController extends BaseController<RangeSliderState, RangeSliderModel> {
   #onChange: ((value: readonly [number, number]) => void) | undefined;
   #panSession: RangePanSession | null = null;
+  #pressedThumb: 0 | 1 = 0;
 
   constructor(
     modelOrOptions?:
@@ -257,8 +258,23 @@ export class RangeSliderController extends BaseController<RangeSliderState, Rang
     if (distLow === distHigh && targetValue > state.high) {
       nearest = 1;
     }
+    this.#pressedThumb = nearest;
     this.model.setActiveThumb(nearest);
     this.commitThumb(nearest, targetValue, onTactile);
+  }
+
+  /** A thumb goes to the place of a press. The focus follows it, and with it the arrow keys. */
+  handleTrackMouseDown(
+    event: { readonly preventDefault: () => void },
+    thumbNodes: readonly [unknown, unknown],
+  ): void {
+    if (this.model.getState().disabled || DragOwnershipController.isSecondaryPress(event)) {
+      return;
+    }
+    event.preventDefault();
+    DomInteractionController.focusDomElement(thumbNodes[this.#pressedThumb], {
+      preventScroll: true,
+    });
   }
 
   handleTrackPointerMove(

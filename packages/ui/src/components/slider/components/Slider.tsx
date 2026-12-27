@@ -1,4 +1,4 @@
-import { useCallback, useContext, useMemo } from "react";
+import { useCallback, useContext, useMemo, useRef } from "react";
 
 import { NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
@@ -40,6 +40,7 @@ export function Slider(props: SliderProps): ReactElement {
   const tactile = useTactileFeedback();
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const isRtl = direction === "rtl";
+  const thumbRef = useRef<unknown>(null);
 
   const min = props.min ?? 0;
   const max = props.max ?? 100;
@@ -100,6 +101,13 @@ export function Slider(props: SliderProps): ReactElement {
       controller.handleTrackPointerDown(event, isRtl, tactile.trigger);
     },
     [controller, isRtl, tactile.trigger],
+  );
+
+  const handleTrackMouseDown = useCallback(
+    (event: { readonly preventDefault: () => void }): void => {
+      controller.handleTrackMouseDown(event, thumbRef.current);
+    },
+    [controller],
   );
 
   const handleTrackPointerMove = useCallback(
@@ -192,6 +200,7 @@ export function Slider(props: SliderProps): ReactElement {
         <Box
           dataAttributes={NestedEventGuard.PRESS_AREA}
           onLostPointerCapture={handleTrackPointerUp}
+          onMouseDown={handleTrackMouseDown}
           onPointerCancel={handleTrackPointerUp}
           onPointerDown={handleTrackPointerDown}
           onPointerMove={handleTrackPointerMove}
@@ -266,6 +275,7 @@ export function Slider(props: SliderProps): ReactElement {
             onPointerLeave={() => {
               controller.handleThumbHoverOut();
             }}
+            ref={thumbRef}
             role="slider"
             style={{
               position: "absolute",

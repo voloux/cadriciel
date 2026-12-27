@@ -13,6 +13,17 @@ import {
   buildSliderTicks,
 } from "../../../../dist/components/slider/index.js";
 
+/** Returns whether the browser is kept from moving the focus by itself. */
+function pressTrack(track: HTMLElement, button = 0): boolean {
+  const press = new MouseEvent("mousedown", { bubbles: true, button, cancelable: true });
+  act(() => {
+    track.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button }));
+    track.dispatchEvent(press);
+    track.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button }));
+  });
+  return press.defaultPrevented;
+}
+
 await describe("Slider", async () => {
   await it("steps value via Arrow, PageUp, PageDown, Home, and End keys", () => {
     const observed: number[] = [];
@@ -66,6 +77,35 @@ await describe("Slider", async () => {
       assert.ok(tooltip.textContent.includes("0"));
       // Whatever comes later is drawn on top, so no shadow of the thumb falls on the value.
       assert.ok(thumb.compareDocumentPosition(tooltip) === Node.DOCUMENT_POSITION_FOLLOWING);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("gives the focus to its thumb with a press on the track", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Slider, { ariaLabel: "Volume", testId: "volume" }),
+        createElement(Slider, { ariaLabel: "Locked", disabled: true, testId: "locked" }),
+      ),
+    );
+
+    try {
+      const thumb = view.getByTestId("volume-thumb");
+      // The menu of the browser opens with this one.
+      assert.equal(pressTrack(view.getByTestId("volume-track"), 2), false);
+      assert.ok(document.activeElement !== thumb);
+
+      assert.equal(pressTrack(view.getByTestId("volume-track")), true);
+      assert.ok(document.activeElement === thumb);
+
+      act(() => {
+        thumb.blur();
+      });
+      assert.equal(pressTrack(view.getByTestId("locked-track")), false);
+      assert.ok(document.activeElement !== view.getByTestId("locked-thumb"));
     } finally {
       view.unmount();
     }

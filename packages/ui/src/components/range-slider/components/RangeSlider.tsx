@@ -1,4 +1,4 @@
-import { useCallback, useContext, useMemo } from "react";
+import { useCallback, useContext, useMemo, useRef } from "react";
 
 import { NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
@@ -40,6 +40,8 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
   const tactile = useTactileFeedback();
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const isRtl = direction === "rtl";
+  const startThumbRef = useRef<unknown>(null);
+  const endThumbRef = useRef<unknown>(null);
 
   const min = props.min ?? 0;
   const max = props.max ?? 100;
@@ -132,6 +134,13 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
       controller.handleTrackPointerDown(event, isRtl, tactile.trigger);
     },
     [controller, isRtl, tactile.trigger],
+  );
+
+  const handleTrackMouseDown = useCallback(
+    (event: { readonly preventDefault: () => void }): void => {
+      controller.handleTrackMouseDown(event, [startThumbRef.current, endThumbRef.current]);
+    },
+    [controller],
   );
 
   const handleTrackPointerMove = useCallback(
@@ -241,6 +250,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
         <Box
           dataAttributes={NestedEventGuard.PRESS_AREA}
           onLostPointerCapture={handleTrackPointerUp}
+          onMouseDown={handleTrackMouseDown}
           onPointerCancel={handleTrackPointerUp}
           onPointerDown={handleTrackPointerDown}
           onPointerMove={handleTrackPointerMove}
@@ -325,6 +335,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
             onPointerLeave={() => {
               controller.handleThumbHoverOut(0);
             }}
+            ref={startThumbRef}
             role="slider"
             style={{
               position: "absolute",
@@ -396,6 +407,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
             onPointerLeave={() => {
               controller.handleThumbHoverOut(1);
             }}
+            ref={endThumbRef}
             role="slider"
             style={{
               position: "absolute",
