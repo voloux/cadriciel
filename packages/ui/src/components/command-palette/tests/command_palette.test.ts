@@ -253,6 +253,20 @@ await describe("CommandPalette", async () => {
     }
   });
 
+  await it("shows the shadow of its surface, which clips its own content", () => {
+    const view = DomTestController.renderWeb(renderPalette(true));
+    try {
+      const dialog = view.getByTestId("cmd-reset");
+      const surface = dialog.firstElementChild;
+      assert.ok(surface instanceof HTMLElement);
+      assert.notEqual(surface.style.boxShadow, "");
+      assert.equal(surface.style.overflow, "hidden");
+      assert.equal(dialog.style.overflow, "");
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("extends BaseModel and BaseController with FuzzyMatcher, DisclosureController, and RovingFocusController", () => {
     const model = new CommandPaletteModel({
       open: true,

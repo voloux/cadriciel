@@ -34,7 +34,6 @@ export class CommandPaletteStyleResolver {
       maxWidth: 560,
       display: "flex",
       flexDirection: "column",
-      overflow: "hidden",
       fontFamily: options.fontFamily,
       animation: dialogAnimation,
     };
