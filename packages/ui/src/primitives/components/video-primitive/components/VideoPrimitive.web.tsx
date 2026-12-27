@@ -132,6 +132,11 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
     });
   }, [captionsSrc, isCaptionReported, src]);
 
+  // After an error, Safari and Firefox take a file for one that still plays.
+  const handleError = useCallback((): void => {
+    videoRef.current?.pause();
+  }, []);
+
   const handleTimeUpdate = useCallback((): void => {
     const el = videoRef.current;
     if (el !== null) {
@@ -159,6 +164,7 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
       muted={muted}
       onDurationChange={onDurationChange !== undefined ? reportDuration : undefined}
       onEnded={onEnded}
+      onError={handleError}
       onPause={reportPlaying}
       onPlay={reportPlaying}
       onTimeUpdate={onTimeUpdate !== undefined ? handleTimeUpdate : undefined}

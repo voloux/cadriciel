@@ -241,13 +241,22 @@ await describe("VideoPrimitive", async () => {
       await failWith("AbortError");
       assert.equal(reports.length, 3, "another file or a pause came first");
       await failWith("NotAllowedError");
-      assert.deepEqual(reports.slice(3), [false], "the browser wants a press first");
+      await failWith("NotSupportedError");
+      assert.deepEqual(reports.splice(3), [false, false], "it needs a press first, or has no file");
       Reflect.deleteProperty(player, "play");
+
+      tree.rerender(draw(true));
+      act(() => {
+        player.dispatchEvent(new Event("error"));
+      });
+      assert.equal(player.paused, true, "nothing is left to play");
+      assert.deepEqual(reports.splice(3), [false], "the file breaks off");
+      tree.rerender(draw(false));
 
       tree.rerender(draw(undefined));
       await player.play();
       player.pause();
-      assert.deepEqual(reports.slice(4), [true, false], "the app leaves it to the file");
+      assert.deepEqual(reports.splice(3), [true, false], "the app leaves it to the file");
     } finally {
       tree.unmount();
     }

@@ -45,5 +45,5 @@ _Source: `packages/ui/src/components/audio-player/types/audio_player_props.ts`._
 - **Architecture and state:** Separates state in `AudioPlayerModel`, behavior in `AudioPlayerController`, and style resolution in `AudioPlayerStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.interaction.focusRing`, `config.interaction.hover`, `config.interaction.press`, `config.layout.direction`, `config.motion.reducedMotion`, `config.typography.fontFamily` from the active `VolouxProvider` context.
 - **Accessibility and keyboard support:** Automatically exposes `role="region"`, `role="slider"`.
-- **Playback from outside:** The button follows a file that a headset, the media keys, a phone call, or the browser starts or stops, and `onPlayChange` reports it once. A browser that refuses to play before the first press counts as a stop.
+- **Playback from outside:** The button follows a file that a headset, the media keys, a phone call, or the browser starts or stops, and `onPlayChange` reports it once. A browser that refuses to play before the first press counts as a stop, and so does a file that cannot be loaded.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

@@ -22,7 +22,10 @@ export class AudioPrimitiveController extends BaseController<
     return AudioPrimitiveModel.shouldSeek(actualTime, requestedTime);
   }
 
-  /** Starts the playback, and calls `onRefusal` if the browser does not allow it without a press. */
+  /**
+   * Starts the playback. Calls `onRefusal` if the browser does not allow it without a press, or
+   * cannot play the file.
+   */
   static async playSafely(
     el: { readonly play: () => Promise<void> },
     onRefusal?: () => void,
@@ -31,7 +34,10 @@ export class AudioPrimitiveController extends BaseController<
       await el.play();
     } catch (error: unknown) {
       // A start also fails when a pause or another file comes before it, which is no refusal.
-      if (error instanceof Error && error.name === "NotAllowedError") {
+      if (
+        error instanceof Error &&
+        (error.name === "NotAllowedError" || error.name === "NotSupportedError")
+      ) {
         onRefusal?.();
       }
     }

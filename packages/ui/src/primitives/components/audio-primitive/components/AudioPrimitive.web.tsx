@@ -94,6 +94,11 @@ export function AudioPrimitive(props: AudioPrimitiveProps): ReactElement {
     }
   }, [currentTime]);
 
+  // After an error, Safari and Firefox take a file for one that still plays.
+  const handleError = useCallback((): void => {
+    audioRef.current?.pause();
+  }, []);
+
   const handleTimeUpdate = useCallback((): void => {
     const el = audioRef.current;
     if (el !== null) {
@@ -121,6 +126,7 @@ export function AudioPrimitive(props: AudioPrimitiveProps): ReactElement {
       muted={muted}
       onDurationChange={onDurationChange !== undefined ? reportDuration : undefined}
       onEnded={onEnded}
+      onError={handleError}
       onPause={reportPlaying}
       onPlay={reportPlaying}
       onTimeUpdate={onTimeUpdate !== undefined ? handleTimeUpdate : undefined}
