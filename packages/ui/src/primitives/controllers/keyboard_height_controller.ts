@@ -26,6 +26,11 @@ export class KeyboardHeightController extends BaseController<
     );
   }
 
+  /** Whether the on-screen keyboard can belong to the element that has the focus. */
+  static isKeyboardTarget(focused: unknown): boolean {
+    return KeyboardHeightModel.isKeyboardTarget(focused);
+  }
+
   setHeight(height: number): void {
     this.model.setHeight(height);
   }

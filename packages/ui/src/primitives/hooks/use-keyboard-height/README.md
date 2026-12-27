@@ -30,4 +30,5 @@ _Source: `packages/ui/src/primitives/hooks/use-keyboard-height/use_keyboard_heig
 
 ## Responsibilities
 
+- **Closing in one step:** Reports `0` as soon as the keyboard starts to close because no text field has the focus any more, instead of the sizes that Safari reports while it closes.
 - **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.

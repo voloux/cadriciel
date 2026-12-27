@@ -1,10 +1,17 @@
-import { BaseModel } from "@voloux/ui/core";
+import { BaseModel, InputModalityModel } from "@voloux/ui/core";
 
 import type { KeyboardHeightState } from "../types/keyboard_height_state.js";
 
 export class KeyboardHeightModel extends BaseModel<KeyboardHeightState> {
   static readonly KEYBOARD_THRESHOLD_PX = 40;
   static readonly #ZOOMED_SCALE = 1.01;
+  /** Elements that show a picker, or whose content the page cannot look into. */
+  static readonly #OTHER_TARGETS: ReadonlySet<string> = new Set([
+    "EMBED",
+    "IFRAME",
+    "OBJECT",
+    "SELECT",
+  ]);
 
   constructor(initialHeight = 0) {
     super({ height: initialHeight });
@@ -25,6 +32,22 @@ export class KeyboardHeightModel extends BaseModel<KeyboardHeightState> {
       ? innerHeight - viewportHeight * scale
       : innerHeight - viewportHeight - offsetTop;
     return diff > KeyboardHeightModel.KEYBOARD_THRESHOLD_PX ? Math.round(diff) : 0;
+  }
+
+  /**
+   * Whether the on-screen keyboard can belong to the element that has the focus. Custom elements
+   * count too, because a text field may hide in them.
+   */
+  static isKeyboardTarget(focused: unknown): boolean {
+    if (typeof focused !== "object" || focused === null) {
+      return false;
+    }
+    const tagName: unknown = Reflect.get(focused, "tagName");
+    return (
+      InputModalityModel.isTextInputLike(focused) ||
+      (typeof tagName === "string" &&
+        (tagName.includes("-") || KeyboardHeightModel.#OTHER_TARGETS.has(tagName.toUpperCase())))
+    );
   }
 
   setHeight(height: number): void {
