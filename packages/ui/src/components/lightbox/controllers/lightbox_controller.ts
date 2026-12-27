@@ -46,6 +46,23 @@ export class LightboxController extends BaseController<LightboxState, LightboxMo
     return LightboxModel.resolvePanRoom(state, state.zoom);
   }
 
+  /** Whether an element is on the page without taking any width. */
+  static isCollapsed(node: unknown): boolean {
+    return (
+      DomInteractionController.isHtmlElement(node) &&
+      node.getClientRects().length > 0 &&
+      node.offsetWidth === 0
+    );
+  }
+
+  /**
+   * The width that a picture without a size of its own gets, as many SVG files have only
+   * proportions: all of the room, without losing them.
+   */
+  static resolveFilledWidth(roomWidth: string, roomHeight: string, ratio: number): string {
+    return `min(${roomWidth}, ${roomHeight} * ${String(ratio)})`;
+  }
+
   /** Keeps the current thumbnail in sight, and focused if another thumbnail had focus. */
   static revealActiveThumbnail(options: {
     readonly filmstrip: unknown;

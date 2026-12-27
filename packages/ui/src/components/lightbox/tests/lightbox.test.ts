@@ -71,6 +71,30 @@ const readPlace = (testId: string): string =>
   getPortalElement(`${testId}-stage`).querySelector<HTMLElement>('[style*="translate3d"]')?.style
     .transform ?? "";
 
+/** The width that a picture of 240 × 150 gets when it is loaded and `shownWidth` px wide. */
+function readWidthOnceLoaded(shownWidth: number): string | undefined {
+  const page = DomTestController.renderWeb(renderLightbox(true));
+  try {
+    const image = getPortalElement("reopen-image");
+    const box = image.parentElement;
+    assert.ok(box !== null);
+    Object.defineProperty(box, "offsetWidth", { value: shownWidth });
+    // The test DOM does not know min() and would drop the value.
+    const style: Record<string, string> = {};
+    Object.defineProperties(image, {
+      naturalHeight: { value: 150 },
+      naturalWidth: { value: 240 },
+      style: { value: style },
+    });
+    act(() => {
+      image.dispatchEvent(new Event("load"));
+    });
+    return style.width;
+  } finally {
+    page.unmount();
+  }
+}
+
 function createMeasuredController(minZoom = 1): LightboxController {
   const controller = new LightboxController(true);
   controller.syncOptions({
@@ -319,6 +343,11 @@ await describe("Lightbox", async () => {
     assert.deepEqual(readView(), [2, -200, -100]);
     controller.handleStageClick(1010, { clientX: 700, clientY: 460 });
     assert.deepEqual(readView(), [2, -200, -100], "the click that ends the same tap");
+  });
+
+  await it("shows also a picture that has proportions but no size", () => {
+    assert.equal(readWidthOnceLoaded(0), "min(calc(84vw - 27px), 70vh * 1.6)");
+    assert.equal(readWidthOnceLoaded(80), undefined, "a picture with a size keeps it");
   });
 
   await it("returns to 100% where the picture can be smaller, too", () => {

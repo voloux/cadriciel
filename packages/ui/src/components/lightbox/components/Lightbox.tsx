@@ -38,6 +38,7 @@ import { defaultLightboxMaxZoom } from "../constants/default_lightbox_max_zoom.j
 import { defaultLightboxMinZoom } from "../constants/default_lightbox_min_zoom.js";
 import { defaultLightboxZoomStep } from "../constants/default_lightbox_zoom_step.js";
 import { LightboxController } from "../controllers/lightbox_controller.js";
+import { LightboxPicture } from "./LightboxPicture.js";
 
 import type { ReactElement } from "react";
 
@@ -725,28 +726,14 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                             : undefined,
                       }}
                     >
-                      <Box
+                      <LightboxPicture
+                        alt={currentItem.alt}
+                        animation={slideAnimation}
                         key={activeIndex}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          animation: slideAnimation,
-                        }}
-                      >
-                        <MediaPrimitive
-                          alt={currentItem.alt}
-                          objectFit="contain"
-                          src={currentItem.src}
-                          style={{
-                            // The stage's width as well, for React Native, which needs a number.
-                            maxWidth: `min(100%, calc(84vw - ${String(Math.ceil((tokens.spacing["4"] ?? 16) * 1.68))}px))`,
-                            maxHeight: pictureMaxHeight,
-                            borderRadius: tokens.radii.md,
-                          }}
-                          testId={testId !== undefined ? `${testId}-image` : undefined}
-                        />
-                      </Box>
+                        roomHeight={pictureMaxHeight}
+                        src={currentItem.src}
+                        testId={testId !== undefined ? `${testId}-image` : undefined}
+                      />
                     </Box>
                   </Box>
 
