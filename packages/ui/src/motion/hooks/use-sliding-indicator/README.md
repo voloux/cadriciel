@@ -5,11 +5,33 @@ Measures active tab or segment geometry to animate a sliding indicator smoothly 
 ## Usage
 
 ```tsx
+import { useRef, useState } from "react";
+
 import { useSlidingIndicator } from "@voloux/ui/motion";
 
+const VIEWS = ["Day", "Week", "Month"];
+
 export function Example() {
-  const result = useSlidingIndicator({ activeIndex: 0 });
-  return <pre>{String(result !== undefined)}</pre>;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState<HTMLButtonElement | null>(null);
+  const { indicatorStyle, ready } = useSlidingIndicator({ activeElement: active, containerRef });
+  return (
+    <div ref={containerRef} style={{ display: "flex", position: "relative" }}>
+      {ready ? <span aria-hidden style={{ ...indicatorStyle, background: "#DBEAFE" }} /> : null}
+      {VIEWS.map((view) => (
+        <button
+          key={view}
+          onClick={(event) => {
+            setActive(event.currentTarget);
+          }}
+          style={{ background: "none", position: "relative" }}
+          type="button"
+        >
+          {view}
+        </button>
+      ))}
+    </div>
+  );
 }
 ```
 

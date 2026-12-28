@@ -1,19 +1,19 @@
-import { isValidElement, useCallback, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
-import { useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
-import {
-  Box,
-  MeasuredView,
-  PortalPrimitive,
-  PressablePrimitive,
-  SlotPrimitive,
-  useOutsidePress,
-} from "@voloux/ui/primitives";
+import { useMvcController, isBrowserShortcut } from "@voloux/ui/core";
+import { useHaptics, usePresence } from "@voloux/ui/motion";
+import { Box, MeasuredView, PortalPrimitive, useOutsidePress } from "@voloux/ui/primitives";
 import { useVolouxConfig, useVolouxContext, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useOpeningPress } from "../../../hooks/use-opening-press/index.js";
+import {
+  ControlAttributesController,
+  DomInteractionController,
+  TriggerSlot,
+  useTrigger,
+} from "../../../shared/index.js";
 import { defaultDropdownMenuAnchorRect } from "../constants/default_dropdown_menu_anchor_rect.js";
 import { defaultDropdownMenuFloatingRect } from "../constants/default_dropdown_menu_floating_rect.js";
 import { DropdownMenuController } from "../controllers/dropdown_menu_controller.js";
@@ -51,15 +51,14 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
   const tokens = useVolouxTokens();
   const { direction } = useVolouxContext();
   const haptics = useHaptics(config.interaction.haptics);
-  const reducedMotion = useReducedMotion();
-  const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const isRtl = direction === "rtl";
   const openOnPointerDown = config.interaction.menuOpenOnPointerDown;
 
   const menuId = useId();
   const containerRef = useRef<unknown>(null);
   const panelRef = useRef<unknown>(null);
-  const openedByPointerDownRef = useRef(false);
+  const openingPress = useOpeningPress();
+  const hasPressedRef = useRef(false);
   const [dragSelectActive, setDragSelectActive] = useState(false);
   const outsidePressRefs = useMemo(() => [containerRef, panelRef], []);
 
@@ -94,7 +93,6 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
   }, [haptics]);
 
   const closeMenuOutside = useCallback((): void => {
-    openedByPointerDownRef.current = false;
     setDragSelectActive(false);
     if (setOpen(false, "outside-press")) {
       controller.closeMenu();
@@ -102,7 +100,6 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
   }, [controller, setOpen]);
 
   const closeMenuAndRestoreFocus = useCallback((): void => {
-    openedByPointerDownRef.current = false;
     setDragSelectActive(false);
     if (setOpen(false, "escape-key")) {
       controller.closeMenuAndRestoreFocus();
@@ -110,6 +107,13 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
   }, [controller, setOpen]);
 
   useOutsidePress(outsidePressRefs, closeMenuOutside, isOpen, { mode: props.outsidePressMode });
+
+  // Runs before the panel's own effect moves focus to an item, however the menu was opened.
+  useLayoutEffect(() => {
+    if (isOpen) {
+      controller.rememberFocus(containerRef.current);
+    }
+  }, [controller, isOpen]);
 
   const handleAnchorMeasure = useCallback((rect: BoundingRect): void => {
     if (rect.width > 0 || rect.height > 0) {
@@ -124,8 +128,19 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
   }, []);
 
   const handleTriggerPointerDown = useCallback(
-    (event: { readonly button?: number; readonly pointerType?: string }): void => {
-      if (!openOnPointerDown || isDisabled || isOpen) {
+    (event: {
+      readonly button?: number | undefined;
+      readonly pointerId?: number | undefined;
+      readonly pointerType?: string | undefined;
+      readonly clientX?: number | undefined;
+      readonly clientY?: number | undefined;
+    }): void => {
+      if (
+        !openOnPointerDown ||
+        isDisabled ||
+        isOpen ||
+        ControlAttributesController.hasDisabledControl(containerRef.current)
+      ) {
         return;
       }
       if (event.button !== undefined && event.button !== 0) {
@@ -135,30 +150,65 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
         return;
       }
       if (setOpen(true, "trigger-press", event)) {
-        openedByPointerDownRef.current = true;
-        setDragSelectActive(true);
+        openingPress.begin({
+          pointer: event,
+          triggerNode: containerRef.current,
+          // A menu may open under the pointer. Only a drag to one of its items selects that item.
+          onDrag: () => {
+            setDragSelectActive(true);
+          },
+          onEnd: () => {
+            setDragSelectActive(false);
+          },
+        });
         controller.toggleMenu(triggerSelectionHaptic);
       }
     },
-    [controller, isDisabled, isOpen, openOnPointerDown, setOpen, triggerSelectionHaptic],
+    [
+      controller,
+      isDisabled,
+      isOpen,
+      openOnPointerDown,
+      openingPress,
+      setOpen,
+      triggerSelectionHaptic,
+    ],
+  );
+
+  // The press would take the focus back to the trigger, out of the menu that it just opened.
+  const handleTriggerMouseDown = useCallback(
+    (event: { readonly preventDefault: () => void }): void => {
+      if (openingPress.isActive()) {
+        event.preventDefault();
+      }
+    },
+    [openingPress],
   );
 
   const handleToggle = useCallback((): void => {
-    if (openedByPointerDownRef.current) {
-      openedByPointerDownRef.current = false;
-      setDragSelectActive(false);
-      return;
-    }
-    if (isDisabled) {
+    // Holds until the event that has led here is over. The key that presses the trigger comes to the
+    // element around it as well.
+    hasPressedRef.current = true;
+    queueMicrotask(() => {
+      hasPressedRef.current = false;
+    });
+    if (openingPress.consumeClick() || isDisabled) {
       return;
     }
     if (setOpen(!isOpen, "trigger-press")) {
       controller.toggleMenu(triggerSelectionHaptic);
     }
-  }, [controller, isDisabled, isOpen, setOpen, triggerSelectionHaptic]);
+  }, [controller, isDisabled, isOpen, openingPress, setOpen, triggerSelectionHaptic]);
 
   const handleTriggerKeyDown = useCallback(
     (event: DropdownMenuTriggerKeyEvent): void => {
+      if (
+        hasPressedRef.current ||
+        isBrowserShortcut(event) ||
+        ControlAttributesController.hasDisabledControl(containerRef.current)
+      ) {
+        return;
+      }
       if (
         !isDisabled &&
         !isOpen &&
@@ -167,6 +217,8 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
           event.key === "Enter" ||
           event.key === " ")
       ) {
+        // The click that a browser makes of the key would close the menu again.
+        event.preventDefault();
         if (setOpen(true, "trigger-press", event)) {
           controller.handleTriggerKeyDown(event);
         }
@@ -179,7 +231,6 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
 
   const handleSelectItem = useCallback(
     (item: DropdownMenuItem): void => {
-      openedByPointerDownRef.current = false;
       setDragSelectActive(false);
       setOpen(false, "item-press");
       controller.selectItem(item, triggerSelectionHaptic);
@@ -210,121 +261,51 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
 
   const isInline = portalDisabled ?? false;
 
-  const panelWrapperStyle: PrimitiveStyle = useMemo(() => {
-    let animation: string | undefined;
-    if (!isMotionReduced) {
-      animation = isExiting
-        ? "vx-scale-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
-        : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
-    }
-    return {
-      ...floatingPosition.floatingCssVars,
-      position: isInline ? "absolute" : "fixed",
-      left: isInline ? floatingPosition.x - anchorRect.x : floatingPosition.x,
-      top: isInline ? floatingPosition.y - anchorRect.y : floatingPosition.y,
-      zIndex: config.layout.zIndex.dropdown,
-      pointerEvents: presence.exitingProps.style?.pointerEvents,
-      transformOrigin:
-        floatingPosition.transformOrigin.length > 0
-          ? floatingPosition.transformOrigin
-          : DropdownMenuOriginStyleResolver.resolve({
-              placement: floatingPosition.placement,
-              isRtl,
-            }),
-      animation,
-    };
-  }, [
-    isInline,
-    floatingPosition.floatingCssVars,
-    floatingPosition.x,
-    floatingPosition.y,
-    floatingPosition.placement,
-    floatingPosition.transformOrigin,
-    anchorRect.x,
-    anchorRect.y,
-    config.layout.zIndex.dropdown,
-    presence.exitingProps.style?.pointerEvents,
-    isMotionReduced,
-    isExiting,
-    isRtl,
-  ]);
+  const panelWrapperStyle: PrimitiveStyle = {
+    ...floatingPosition.floatingCssVars,
+    position: isInline ? "absolute" : "fixed",
+    left: isInline ? floatingPosition.x - anchorRect.x : floatingPosition.x,
+    top: isInline ? floatingPosition.y - anchorRect.y : floatingPosition.y,
+    width: "max-content",
+    maxWidth: floatingPosition.availableWidth,
+    zIndex: config.layout.zIndex.dropdown,
+    pointerEvents: presence.exitingProps.style?.pointerEvents,
+  };
 
-  const triggerIsDomElement = isValidElement(trigger) && typeof trigger.type === "string";
-  const triggerIsInteractive =
-    isValidElement(trigger) &&
-    (!triggerIsDomElement || trigger.type === "button" || trigger.type === "a");
-  const triggerTestId = testId !== undefined ? `${testId}-trigger` : undefined;
-  const triggerSlotProps = triggerIsDomElement
-    ? {
-        "aria-controls": menuId,
-        "aria-expanded": isOpen,
-        "aria-haspopup": "menu",
-        "data-testid": triggerTestId,
-        onClick: handleToggle,
-      }
-    : {
-        ariaControls: menuId,
-        ariaExpanded: isOpen,
-        ariaHasPopup: "menu",
-        testId: triggerTestId,
-        onPress: handleToggle,
-        "aria-controls": menuId,
-        "aria-expanded": isOpen,
-        "aria-haspopup": "menu",
-        "data-testid": triggerTestId,
-        onClick: handleToggle,
-      };
+  // The panel only exists while it is open or closing.
+  const controlledId = presence.isMounted ? menuId : undefined;
+  const resolvedTrigger = useTrigger(trigger);
 
   return (
     <Box id={id} ref={containerRef} style={containerStyle} testId={testId}>
       <MeasuredView measureKey={isOpen} onMeasure={handleAnchorMeasure}>
-        {triggerIsInteractive ? (
-          <Box
-            as="span"
-            onKeyDown={handleTriggerKeyDown}
-            onPointerDown={handleTriggerPointerDown}
-            style={{ display: "inline-flex" }}
-          >
-            <SlotPrimitive ref={ref} slotProps={triggerSlotProps}>
-              {trigger}
-            </SlotPrimitive>
-          </Box>
-        ) : (
-          <PressablePrimitive
-            ariaControls={menuId}
+        <Box
+          as="span"
+          onKeyDown={handleTriggerKeyDown}
+          onMouseDown={handleTriggerMouseDown}
+          onPointerDown={handleTriggerPointerDown}
+          style={{ display: "inline-flex" }}
+        >
+          <TriggerSlot
+            ariaControls={controlledId}
             ariaExpanded={isOpen}
             ariaHasPopup="menu"
-            ariaLabel={ariaLabel}
+            // A control has a name of its own. The label is for the menu then.
+            ariaLabel={resolvedTrigger.kind === "content" ? ariaLabel : undefined}
             disabled={isDisabled}
-            onKeyDown={handleTriggerKeyDown}
             onPress={handleToggle}
-            onPressIn={
-              openOnPointerDown
-                ? (): void => {
-                    handleTriggerPointerDown({ button: 0, pointerType: "mouse" });
-                  }
-                : undefined
-            }
             ref={ref}
-            style={{
-              display: "inline-flex",
-              padding: 0,
-              margin: 0,
-              borderWidth: 0,
-              backgroundColor: "transparent",
-            }}
             testId={testId !== undefined ? `${testId}-trigger` : undefined}
-            type="button"
-          >
-            {trigger}
-          </PressablePrimitive>
-        )}
+            trigger={resolvedTrigger}
+          />
+        </Box>
       </MeasuredView>
 
       {presence.isMounted ? (
         <PortalPrimitive
           disabled={isInline}
           layer={config.layout.zIndex.dropdown}
+          onRequestClose={closeMenuOutside}
           visible={presence.isMounted}
         >
           <Box
@@ -333,21 +314,33 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
               ...floatingPosition.floatingDataAttributes,
             }}
             inert={presence.exitingProps.inert}
-            ref={panelRef}
             style={panelWrapperStyle}
           >
             <MeasuredView onMeasure={handleFloatingMeasure}>
-              <DropdownMenuPanel
-                ariaLabel={ariaLabel}
-                items={items}
-                level={0}
-                menuId={menuId}
-                onCloseAll={closeMenuAndRestoreFocus}
-                onCloseLevel={closeMenuAndRestoreFocus}
-                onSelectItem={handleSelectItem}
-                selectOnPointerUp={dragSelectActive}
-                testId={testId !== undefined ? `${testId}-menu` : undefined}
-              />
+              <Box onMouseDown={DomInteractionController.keepFocusInside} ref={panelRef}>
+                <DropdownMenuPanel
+                  ariaLabel={ariaLabel}
+                  isExiting={isExiting}
+                  items={items}
+                  level={0}
+                  maxHeight={floatingPosition.maxHeight}
+                  menuId={menuId}
+                  needsScroll={floatingPosition.needsScroll}
+                  onCloseAll={closeMenuAndRestoreFocus}
+                  onCloseLevel={closeMenuAndRestoreFocus}
+                  onSelectItem={handleSelectItem}
+                  selectOnPointerUp={dragSelectActive}
+                  testId={testId !== undefined ? `${testId}-menu` : undefined}
+                  transformOrigin={
+                    floatingPosition.transformOrigin.length > 0
+                      ? floatingPosition.transformOrigin
+                      : DropdownMenuOriginStyleResolver.resolve({
+                          placement: floatingPosition.placement,
+                          isRtl,
+                        })
+                  }
+                />
+              </Box>
             </MeasuredView>
           </Box>
         </PortalPrimitive>

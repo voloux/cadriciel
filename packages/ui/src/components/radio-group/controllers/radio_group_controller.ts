@@ -1,4 +1,4 @@
-import { BaseController, RovingFocusController } from "@voloux/ui/core";
+import { BaseController, RovingFocusController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { RadioGroupModel } from "../models/radio_group_model.js";
@@ -35,8 +35,10 @@ export class RadioGroupController extends BaseController<RadioGroupState, RadioG
     this.model.syncExternal(options);
   }
 
+  /** Choosing the chosen option again changes nothing, so nothing is reported. */
   selectOption(optionValue: string, onSelectionFeedback?: () => void): boolean {
-    if (!this.model.selectOption(optionValue)) {
+    const isChosen = this.getState().selectedValue === optionValue;
+    if (isChosen || !this.model.selectOption(optionValue)) {
       return false;
     }
     onSelectionFeedback?.();
@@ -54,7 +56,7 @@ export class RadioGroupController extends BaseController<RadioGroupState, RadioG
     },
   ): void {
     const state = this.model.getState();
-    if (state.disabled || !isRadioRovingKey(event.key)) {
+    if (state.disabled || !isRadioRovingKey(event.key) || isBrowserShortcut(event)) {
       return;
     }
     const options = this.model.getOptions();

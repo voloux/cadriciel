@@ -1,7 +1,13 @@
 import { useContext, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
-import { ScopedCssVarsView, VolouxContext } from "@voloux/ui/surface";
+import {
+  ConcentricRadiusContext,
+  ScopedCssVarsView,
+  SurfaceBackdropContext,
+  SurfaceContentController,
+  VolouxContext,
+} from "@voloux/ui/surface";
 
 import { PortalLayerContext } from "../context/portal_layer_context.js";
 import { PortalPrimitiveController } from "../controllers/portal_primitive_controller.js";
@@ -17,7 +23,9 @@ export function PortalPrimitive(props: PortalPrimitiveProps): ReactNode {
     PortalPrimitiveController.getClientSnapshot,
     PortalPrimitiveController.getServerSnapshot,
   );
-  const volouxCtx = useContext(VolouxContext);
+  // A portal leaves the surface it is declared in, so it goes back to the page theme: a menu opened
+  // from a solid toolbar must not inherit that toolbar's on-solid colors or its corner radius.
+  const volouxCtx = SurfaceContentController.resolvePageContext(useContext(VolouxContext));
   const parentLayer = useContext(PortalLayerContext);
   const childLayer = PortalPrimitiveController.computeChildLayer(parentLayer, props.layer);
   const portalRootRef = useRef<HTMLDivElement | null>(null);
@@ -113,7 +121,11 @@ export function PortalPrimitive(props: PortalPrimitiveProps): ReactNode {
       ref={portalRootRef}
       style={wrapperStyle}
     >
-      {layeredChildren}
+      <VolouxContext value={volouxCtx}>
+        <ConcentricRadiusContext value={null}>
+          <SurfaceBackdropContext value={null}>{layeredChildren}</SurfaceBackdropContext>
+        </ConcentricRadiusContext>
+      </VolouxContext>
     </div>,
     target,
   );

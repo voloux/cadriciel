@@ -1,9 +1,15 @@
 import { BaseModel } from "@voloux/ui/core";
+import { TextScaleResolver } from "@voloux/ui/tokens";
+
+import { StructuralIconModel } from "../../structural-icon/models/structural_icon_model.js";
+
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
 import type { PrimitiveStyle } from "../../../types/primitive_style.js";
 import type { VectorPathCommand } from "../../vector-canvas/types/vector_path_command.js";
 import type { BootstrapIconName } from "../types/bootstrap_icon_name.js";
 import type { BootstrapIconPathEntry } from "../types/bootstrap_icon_path_entry.js";
+import type { IconDefaults } from "../types/icon_defaults.js";
 import type { IconSize } from "../types/icon_size.js";
 import type { IconState } from "../types/icon_state.js";
 
@@ -12,9 +18,11 @@ export class IconModel extends BaseModel<IconState> {
   static readonly DEFAULT_COLOR = "currentColor";
   static readonly FALLBACK_NATIVE_COLOR = "#000000";
   static readonly #DIRECTIONAL_ICON_REGEX =
-    /(?:^|-)(?:left|right|reply|forward|backspace|indent|unindent|redo|undo|arrow-return|box-arrow)(?:$|-)/;
+    /(?:^|-)(?:left|right|reply|forward|backspace|indent|unindent|redo|undo|arrow-return|box-arrow|send|sidebar|list-(?:ul|task|nested))(?:$|-)/;
+  /** Media controls follow the direction of the tape, and clocks turn the same way everywhere. */
   static readonly #NON_DIRECTIONAL_EXCLUSION_REGEX =
-    /(?:^|-)(?:play|pause|clock|watch|stopwatch|check)(?:$|-)/;
+    /(?:^|-)(?:play|pause|skip|fast|clock|watch|stopwatch|check)(?:$|-)/;
+  /** Named sizes in pixels, next to body text of 16px. */
   static readonly ICON_SIZE_SCALE: Readonly<Record<"xs" | "sm" | "md" | "lg" | "xl", number>> = {
     xs: 12,
     sm: 14,
@@ -38,14 +46,42 @@ export class IconModel extends BaseModel<IconState> {
     return IconModel.#DIRECTIONAL_ICON_REGEX.test(name);
   }
 
-  static resolveSize(size: IconSize | undefined, fallbackSize: number): number {
+  /** The line that icon sets drawn with strokes get, as configured for the structural icons. */
+  static resolveStroke(params: {
+    readonly defaults: IconDefaults | null;
+    readonly icons:
+      | Pick<IconDefaults, "strokeWidth" | "lineCap" | "opticalWeightMatch">
+      | undefined;
+    readonly size: number;
+    readonly anchorSize: number;
+  }): { readonly strokeWidth: number; readonly lineCap: "round" | "square" } {
+    const { defaults, icons, size, anchorSize } = params;
+    return {
+      strokeWidth: StructuralIconModel.resolveStrokeWidth(
+        undefined,
+        defaults?.strokeWidth ?? icons?.strokeWidth,
+        defaults?.opticalWeightMatch ?? icons?.opticalWeightMatch,
+        size,
+        anchorSize,
+      ),
+      lineCap: defaults?.lineCap ?? icons?.lineCap ?? "round",
+    };
+  }
+
+  /** Named sizes follow the size of the text in the theme, numbers are exact pixels. */
+  static resolveSize(
+    size: IconSize | undefined,
+    fallbackSize: number,
+    tokens?: Pick<CompiledTokenSet, "typography">,
+  ): number {
     if (size === undefined) {
       return fallbackSize;
     }
     if (typeof size === "number") {
       return size;
     }
-    return IconModel.ICON_SIZE_SCALE[size];
+    const referenceSize = IconModel.ICON_SIZE_SCALE[size];
+    return tokens === undefined ? referenceSize : TextScaleResolver.resolve(tokens, referenceSize);
   }
 
   static resolveWebColor(

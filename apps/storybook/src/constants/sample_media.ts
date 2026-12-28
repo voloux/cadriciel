@@ -83,6 +83,16 @@ export const sampleMedia = {
   ),
   sampleAudio:
     "data:audio/wav;base64,UklGRkwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSgAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA",
+  sampleCaptions: `data:text/vtt;charset=utf-8,${encodeURIComponent(
+    [
+      "WEBVTT",
+      "",
+      "00:00.000 --> 00:59.000",
+      "<v Ada>Captions from a file stand above the controls,",
+      "in the fonts and colors of the brand.",
+      "",
+    ].join("\n"),
+  )}`,
   sampleVideo:
     "data:video/webm;base64,GkXfo0AgQoaBAUL3gQFC8oEEQvOBCEKCQAR3ZWJtQoeBAkKFgQIYU4BnQI0VSalmQCgq17FAAw9CQE2AQAZ3aGFtbXlXQUAGd2hhbW15RIlACECPQAAAAAAAFlSua0AxrkAu14EBY8WBAZyBACK1nEADdW5khkAFVl9WUDglhohAA1ZQOIOBAeBABrCBCLqBCB9DtnVAIueBAKNAHIEAAIAwAQCdASoIAAgAAUAmJaQAA3AA/vz0AAA=",
 } as const;

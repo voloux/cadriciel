@@ -1,14 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { useMvcController, isBrowserShortcut } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
-import {
-  MotionView,
-  useHaptics,
-  usePresence,
-  usePressMotion,
-  useReducedMotion,
-} from "@voloux/ui/motion";
+import { useHaptics, usePresence, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   Icon,
@@ -21,13 +15,24 @@ import {
   useColorScheme,
   useLiveAnnouncer,
   useVolouxConfig,
-  useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { ColorSpaceController } from "@voloux/ui/tokens";
+import { ColorSpaceController, TonalFillResolver } from "@voloux/ui/tokens";
 
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { DomInteractionController, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { useOpeningPress } from "../../../hooks/use-opening-press/index.js";
+import {
+  AnchoredPanel,
+  ButtonFillResolver,
+  ComponentTokenOverrideResolver,
+  ControlLabelStyleResolver,
+  DomInteractionController,
+  IconSlot,
+  PaintStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
+import { ButtonGroupItemStyleResolver } from "../../button-group/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
 import { SplitButtonController } from "../controllers/split_button_controller.js";
 
@@ -44,7 +49,6 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
-  const { direction } = useVolouxContext();
   const { messages } = useVolouxMessages();
   const { announce } = useLiveAnnouncer();
   const schemeTokens = tokens[scheme];
@@ -62,7 +66,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
   const itemNodesRef = useRef<Map<string, unknown>>(new Map());
   const pendingItemFocusRef = useRef<"first" | "last" | null>(null);
   const keyboardToggleRef = useRef(false);
-  const openedByPointerDownRef = useRef(false);
+  const openingPress = useOpeningPress();
 
   const tone = props.tone ?? "brand";
   const emphasis = props.emphasis ?? config.defaults.button.emphasis;
@@ -97,18 +101,12 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
     triggerPressed,
     triggerFocused,
     pressedItemId,
-    focusedItemId,
   } = state;
 
   const metrics = useMemo(
     () =>
-      ButtonMetricsStyleResolver.resolve({
-        tokens,
-        size,
-        baseSize: config.typography.baseSize,
-        shape: config.defaults.button.shape,
-      }),
-    [tokens, size, config.typography.baseSize, config.defaults.button.shape],
+      ButtonMetricsStyleResolver.resolve({ tokens, size, baseSize: config.typography.baseSize }),
+    [tokens, size, config.typography.baseSize],
   );
   const textStyle = useMemo(
     () => ButtonTextStyleResolver.resolve({ config, baseLetterSpacingEm: metrics.letterSpacing }),
@@ -144,6 +142,15 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
 
   useOutsidePress(containerRef, closeMenu, menuOpen);
 
+  const menuPosition = useAnchoredPanel({
+    anchorRef: containerRef,
+    open: menuOpen,
+    inert: menuPresence.phase === "exiting",
+    align: "end",
+    offset: tokens.spacing["1.5"] ?? 6,
+    zIndex: config.layout.zIndex.dropdown,
+  });
+
   const { onPress, onSelectMenuItem, menuItems } = props;
 
   const handlePrimaryPress = useCallback((): void => {
@@ -157,11 +164,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
   }, [controller, haptics, onPress]);
 
   const handleToggleMenu = useCallback((): void => {
-    if (openedByPointerDownRef.current) {
-      openedByPointerDownRef.current = false;
-      return;
-    }
-    if (controller.isBlocked()) {
+    if (openingPress.consumeClick() || controller.isBlocked()) {
       return;
     }
     haptics.trigger("selection");
@@ -171,7 +174,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
     }
     keyboardToggleRef.current = false;
     controller.toggleMenu();
-  }, [controller, haptics, menuOpen]);
+  }, [controller, haptics, menuOpen, openingPress]);
 
   const handleSelectItem = useCallback(
     (itemId: string, itemDisabled: boolean | undefined): void => {
@@ -210,7 +213,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
 
   const handleTriggerKeyDown = useCallback(
     (event: SplitButtonKeyEvent): void => {
-      if (controller.isBlocked()) {
+      if (controller.isBlocked() || isBrowserShortcut(event)) {
         return;
       }
       // Enter/Space are left to the pressable's own activation: handling them here as
@@ -244,6 +247,9 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
 
   const handleItemKeyDown = useCallback(
     (event: SplitButtonKeyEvent, index: number): void => {
+      if (isBrowserShortcut(event)) {
+        return;
+      }
       if (event.key === "ArrowDown") {
         event.preventDefault();
         focusMenuItem("next", index);
@@ -266,37 +272,49 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
     [focusMenuItem, controller],
   );
 
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
   const wrapperStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       position: "relative",
       display: "inline-flex",
       alignItems: "center",
+      ...ControlLabelStyleResolver.CONTROL,
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [props.style]);
-
-  const dividerColor =
-    emphasis === "solid" ? schemeTokens.ramps[tone].onSolid : schemeTokens.borderSubtle;
+    return { ...base, ...given.outer };
+  }, [given.outer]);
 
   const surfaceState = controller.resolveSurfaceState();
+  const configuredFill = ButtonFillResolver.resolve({
+    tokens,
+    schemeTokens,
+    emphasis,
+    tone,
+    hasExplicitTone: props.tone !== undefined,
+    state: "rest",
+  });
+  const solidInk = given.paint.color ?? configuredFill.color ?? schemeTokens.ramps[tone].onSolid;
+  const separatorStyle = ButtonGroupItemStyleResolver.resolveSeparator({
+    tokens,
+    schemeTokens,
+    emphasis,
+    tone,
+    fill: configuredFill,
+  });
+
+  // Each half rounds its own outer corners instead of being clipped by the frame, which would cut
+  // off the focus ring as well.
+  const outerRadius =
+    typeof given.paint.borderRadius === "number" ? given.paint.borderRadius : metrics.radius;
+  const innerRadius = Math.max(0, outerRadius - config.surface.border.width);
 
   const hoverOverlay =
     emphasis === "solid"
-      ? ColorSpaceController.formatWithAlpha(
-          ColorSpaceController.parseToOklch(schemeTokens.ramps[tone].onSolid),
-          0.1,
-        )
-      : schemeTokens.ramps.neutral.step3;
+      ? ColorSpaceController.formatWithAlpha(ColorSpaceController.parseToOklch(solidInk), 0.1)
+      : TonalFillResolver.resolve(schemeTokens);
   const pressOverlay =
     emphasis === "solid"
-      ? ColorSpaceController.formatWithAlpha(
-          ColorSpaceController.parseToOklch(schemeTokens.foreground),
-          0.12,
-        )
-      : schemeTokens.ramps.neutral.step4;
+      ? ColorSpaceController.formatWithAlpha(ColorSpaceController.parseToOklch(solidInk), 0.18)
+      : TonalFillResolver.resolve(schemeTokens, "medium");
 
   let primaryBackground = "transparent";
   if (primaryPressed) {
@@ -323,6 +341,8 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
   return (
     <Box id={props.id} ref={containerRef} style={wrapperStyle} testId={props.testId}>
       <SurfaceFrame
+        distinct
+        emitContentVars={false}
         emphasis={emphasis}
         radius={metrics.radius}
         state={surfaceState}
@@ -330,9 +350,11 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
           display: "inline-flex",
           flexDirection: "row",
           alignItems: "stretch",
+          ...ControlLabelStyleResolver.WRAPPER,
           height: metrics.height,
           boxSizing: "border-box",
-          overflow: "hidden",
+          ...configuredFill,
+          ...given.paint,
         }}
         suppressTransform
         tier="raised"
@@ -367,11 +389,17 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
+            ...ControlLabelStyleResolver.WRAPPER,
             gap: metrics.gap,
+            position: "relative",
+            zIndex: primaryFocused ? 1 : 0,
             minHeight: "100%",
             paddingInline: metrics.paddingInline,
             borderWidth: 0,
+            borderStartStartRadius: innerRadius,
+            borderEndStartRadius: innerRadius,
             backgroundColor: primaryBackground,
+            boxShadow: primaryFocused ? focusRingShadow : undefined,
             color: "inherit",
             outline: "none",
             fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
@@ -395,6 +423,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
+              ...ControlLabelStyleResolver.WRAPPER,
               gap: metrics.gap,
               opacity: primaryMotion.opacity,
               transform: `scale(${String(primaryMotion.scale)})`,
@@ -405,6 +434,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
           >
             <TextPrimitive
               as="span"
+              numberOfLines={1}
               style={{
                 fontSize: metrics.fontSize,
                 lineHeight: `${String(metrics.lineHeight)}px`,
@@ -439,10 +469,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             ) : null}
           </TextPrimitive>
         </PressablePrimitive>
-        <Box
-          ariaHidden
-          style={{ width: 1, alignSelf: "stretch", backgroundColor: dividerColor, opacity: 0.25 }}
-        />
+        <Box ariaHidden style={{ flexShrink: 0, alignSelf: "stretch", ...separatorStyle }} />
         <PressablePrimitive
           accessibleDisabled={isDisabled && isAccessibleDisabled}
           ariaControls={menuPresence.isMounted ? menuId : undefined}
@@ -469,7 +496,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             keyboardToggleRef.current = false;
             controller.handleTriggerPressIn();
             if (config.interaction.menuOpenOnPointerDown && !controller.isBlocked() && !menuOpen) {
-              openedByPointerDownRef.current = true;
+              openingPress.begin({ pointer: {}, triggerNode: triggerRef.current });
               haptics.trigger("selection");
               controller.openMenu();
             }
@@ -482,10 +509,16 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
+            flexShrink: 0,
+            position: "relative",
+            zIndex: triggerFocused ? 1 : 0,
             minHeight: "100%",
             paddingInline: Math.max(8, Math.round(metrics.paddingInline * 0.65)),
             borderWidth: 0,
+            borderStartEndRadius: innerRadius,
+            borderEndEndRadius: innerRadius,
             backgroundColor: triggerBackground,
+            boxShadow: triggerFocused ? focusRingShadow : undefined,
             color: "inherit",
             outline: "none",
             transition: reducedMotion
@@ -515,27 +548,27 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
       </SurfaceFrame>
 
       {menuPresence.isMounted ? (
-        <MotionView
-          style={{
-            position: "absolute",
-            top: "100%",
-            insetInlineEnd: 0,
-            marginTop: tokens.spacing["1.5"] ?? 6,
-            zIndex: config.layout.zIndex.dropdown,
-            minWidth: 180,
-            transformOrigin: direction === "rtl" ? "top left" : "top right",
-            pointerEvents: menuPresence.phase === "exiting" ? "none" : undefined,
-            animation: menuAnimation,
-          }}
-          tier="micro"
-        >
+        <AnchoredPanel onRequestClose={closeMenu} position={menuPosition}>
           <SurfaceFrame
             emphasis="soft"
             id={menuId}
             padding={tokens.spacing["1"] ?? 4}
-            radius={tokens.radii.md}
+            radius={ComponentTokenOverrideResolver.resolveRadius(
+              tokens,
+              "popoverRadius",
+              tokens.radii.md,
+            )}
             role="menu"
-            style={{ display: "flex", flexDirection: "column", gap: 0 }}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              minWidth: 180,
+              maxHeight: menuPosition.maxHeight,
+              overflowY: "auto",
+              transformOrigin: menuPosition.transformOrigin,
+              animation: menuAnimation,
+            }}
+            tabIndex={-1}
             testID={props.testId !== undefined ? `${props.testId}-menu` : undefined}
             tier="floating"
             tone="neutral"
@@ -543,7 +576,6 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             {menuItems.map((item, idx) => {
               const isItemActive = idx === activeIndex;
               const isItemPressed = pressedItemId === item.id;
-              const isItemFocused = focusedItemId === item.id;
               const itemTone = item.tone ?? "neutral";
               const itemColor =
                 itemTone === "neutral"
@@ -552,20 +584,21 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
 
               let itemBackground = "transparent";
               if (isItemPressed) {
-                itemBackground = schemeTokens.ramps.neutral.step5;
+                itemBackground = TonalFillResolver.resolve(schemeTokens, "strong");
               } else if (isItemActive) {
-                itemBackground = schemeTokens.ramps.neutral.step4;
+                itemBackground = TonalFillResolver.resolve(schemeTokens, "medium");
               }
 
               return (
                 <PressablePrimitive
                   disabled={item.disabled === true}
+                  focusRing="inside"
                   key={item.id}
                   onBlur={() => {
                     controller.handleItemBlur(item.id);
                   }}
                   onFocus={() => {
-                    controller.handleItemFocus(idx, item.id, shouldShowFocusRing());
+                    controller.handleItemFocus(idx);
                   }}
                   onHoverIn={() => {
                     controller.handleItemHoverIn(idx, item.disabled);
@@ -600,20 +633,22 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
                     gap: tokens.spacing["2"] ?? 8,
                     paddingInline: tokens.spacing["2.5"] ?? 10,
                     paddingBlock: tokens.spacing["1.5"] ?? 6,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+                      tokens,
+                      "popoverRadius",
+                      tokens.radii.md,
+                      tokens.spacing["1"] ?? 4,
+                    ),
                     borderWidth: 0,
                     backgroundColor: itemBackground,
-                    boxShadow: isItemFocused ? focusRingShadow : undefined,
-                    outline: "none",
                     color: itemColor,
-                    opacity: item.disabled === true ? 0.5 : 1,
+                    opacity: item.disabled === true ? config.interaction.disabledOpacity : 1,
                     textAlign: "start",
                     width: "100%",
                     transition: reducedMotion
                       ? undefined
                       : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                   }}
-                  suppressDefaultFocusRing
                   tabIndex={-1}
                   testId={
                     props.testId !== undefined ? `${props.testId}-item-${item.id}` : undefined
@@ -625,7 +660,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
                       as="span"
                       style={{ display: "inline-flex", alignItems: "center" }}
                     >
-                      {item.icon}
+                      <IconSlot icon={item.icon} size="md" />
                     </TextPrimitive>
                   ) : null}
                   <TextPrimitive
@@ -641,7 +676,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
               );
             })}
           </SurfaceFrame>
-        </MotionView>
+        </AnchoredPanel>
       ) : null}
     </Box>
   );

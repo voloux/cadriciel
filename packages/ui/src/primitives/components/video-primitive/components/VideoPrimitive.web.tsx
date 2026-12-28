@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import { VideoPrimitiveController } from "../controllers/video_primitive_controller.js";
 
@@ -27,21 +27,45 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
     onTimeUpdate,
     onEnded,
     onDurationChange,
+    onCaptionChange,
+    onPlayChange,
   } = props;
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const onCaptionChangeRef = useRef(onCaptionChange);
+  const onDurationChangeRef = useRef(onDurationChange);
+  const onPlayChangeRef = useRef(onPlayChange);
+  const captionRef = useRef("");
+  const isCaptionReported = onCaptionChange !== undefined;
+  // What the app counts on: what it asked for, or what it was told last.
+  const isThoughtToPlayRef = useRef(false);
+
+  useLayoutEffect(() => {
+    onCaptionChangeRef.current = onCaptionChange;
+    onDurationChangeRef.current = onDurationChange;
+    onPlayChangeRef.current = onPlayChange;
+  }, [onCaptionChange, onDurationChange, onPlayChange]);
+
+  const reportPlaying = useCallback((): void => {
+    const el = videoRef.current;
+    if (el !== null && el.paused === isThoughtToPlayRef.current) {
+      isThoughtToPlayRef.current = !el.paused;
+      onPlayChangeRef.current?.(!el.paused);
+    }
+  }, []);
 
   useEffect(() => {
     const el = videoRef.current;
     if (el === null || playing === undefined) {
       return;
     }
+    isThoughtToPlayRef.current = playing;
     if (playing) {
-      void VideoPrimitiveController.playSafely(el);
+      void VideoPrimitiveController.playSafely(el, reportPlaying);
     } else {
       el.pause();
     }
-  }, [playing, src]);
+  }, [playing, reportPlaying, src]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -64,10 +88,13 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
     if (el === null || playbackRate === undefined) {
       return;
     }
+    // Another file would start with the default rate.
+    el.defaultPlaybackRate = playbackRate;
     el.playbackRate = playbackRate;
   }, [playbackRate]);
 
-  useEffect(() => {
+  // At once, before the browser reports that another file starts at its beginning.
+  useLayoutEffect(() => {
     const el = videoRef.current;
     if (el === null || currentTime === undefined) {
       return;
@@ -79,11 +106,36 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
 
   useEffect(() => {
     const el = videoRef.current;
-    if (el === null || captionsEnabled === undefined) {
-      return;
+    if (el === null) {
+      return undefined;
     }
-    VideoPrimitiveController.syncCaptionTracks(el, captionsEnabled);
-  }, [captionsEnabled]);
+    if (isCaptionReported) {
+      return VideoPrimitiveController.takeOverCaptions(el, captionsEnabled === true);
+    }
+    if (captionsEnabled !== undefined) {
+      VideoPrimitiveController.syncCaptionTracks(el, captionsEnabled);
+    }
+    return undefined;
+  }, [captionsEnabled, isCaptionReported]);
+
+  // Another video or file has other captions, also while nothing plays.
+  useEffect(() => {
+    const el = videoRef.current;
+    if (el === null || !isCaptionReported) {
+      return undefined;
+    }
+    return VideoPrimitiveController.watchCaptions(el, (text) => {
+      if (captionRef.current !== text) {
+        captionRef.current = text;
+        onCaptionChangeRef.current?.(text);
+      }
+    });
+  }, [captionsSrc, isCaptionReported, src]);
+
+  // After an error, Safari and Firefox take a file for one that still plays.
+  const handleError = useCallback((): void => {
+    videoRef.current?.pause();
+  }, []);
 
   const handleTimeUpdate = useCallback((): void => {
     const el = videoRef.current;
@@ -92,12 +144,15 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
     }
   }, [onTimeUpdate]);
 
-  const handleDurationChange = useCallback((): void => {
+  const reportDuration = useCallback((): void => {
     const el = videoRef.current;
     if (el !== null && Number.isFinite(el.duration)) {
-      onDurationChange?.(el.duration);
+      onDurationChangeRef.current?.(el.duration);
     }
-  }, [onDurationChange]);
+  }, []);
+
+  // The length of a file in a page from the server can be known before React listens for it.
+  useEffect(reportDuration, [reportDuration]);
 
   const cssStyle: CSSProperties | undefined = style;
 
@@ -107,17 +162,22 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
       data-testid={testId}
       loop={loop}
       muted={muted}
-      onDurationChange={onDurationChange !== undefined ? handleDurationChange : undefined}
+      onDurationChange={onDurationChange !== undefined ? reportDuration : undefined}
       onEnded={onEnded}
+      onError={handleError}
+      onPause={reportPlaying}
+      onPlay={reportPlaying}
       onTimeUpdate={onTimeUpdate !== undefined ? handleTimeUpdate : undefined}
       playsInline={playsInline ?? true}
       poster={poster}
       ref={videoRef}
       src={src}
       style={cssStyle}
+      // Firefox makes every video a tab stop, also without controls of its own.
+      tabIndex={-1}
     >
       <track
-        default={captionsEnabled === true}
+        default={captionsEnabled === true && !isCaptionReported}
         kind="captions"
         label={captionsLabel ?? "Captions"}
         src={captionsSrc}

@@ -98,7 +98,6 @@ const meta = {
     closeOnBackdrop: true,
     closeOnEscape: true,
     showCloseButton: true,
-    dir: "ltr",
     portalDisabled: false,
   },
 } satisfies Meta<typeof Drawer>;

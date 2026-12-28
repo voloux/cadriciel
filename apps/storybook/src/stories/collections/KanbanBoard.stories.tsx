@@ -161,7 +161,7 @@ export const Playground: Story = {
 
     return (
       <Stack gap="3">
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           {lastMove}
         </Text>
         <KanbanBoard

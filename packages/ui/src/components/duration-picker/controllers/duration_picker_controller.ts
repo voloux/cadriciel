@@ -1,4 +1,4 @@
-import { TemporalController } from "@voloux/ui/core";
+import { LocaleNumberParser, TemporalController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { DurationPickerModel } from "../models/duration_picker_model.js";
@@ -44,9 +44,12 @@ export class DurationPickerController extends TemporalController<DurationPickerM
     if (context.disabled) {
       return null;
     }
-    context.onHaptic?.("selection");
+    const { totalSeconds } = this.getState();
     const clamped = this.model.setTotalSeconds(rawNext);
-    context.onChange?.(clamped);
+    if (clamped !== totalSeconds) {
+      context.onHaptic?.("selection");
+      context.onChange?.(clamped);
+    }
     return clamped;
   }
 
@@ -89,7 +92,7 @@ export class DurationPickerController extends TemporalController<DurationPickerM
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (context.disabled) {
+    if (context.disabled || isBrowserShortcut(event)) {
       return;
     }
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
@@ -110,14 +113,15 @@ export class DurationPickerController extends TemporalController<DurationPickerM
 
     const state = this.model.getState();
 
-    if (/^[0-9]$/.test(event.key)) {
+    const digit = LocaleNumberParser.normalizeUnicodeDigits(event.key);
+    if (/^[0-9]$/.test(digit)) {
       event.preventDefault();
       const now = Date.now();
       const prev = this.#digitBuffer;
       const nextDigits =
         prev.segment === segment && now - prev.timestamp < 800 && prev.digits.length < 2
-          ? `${prev.digits}${event.key}`
-          : event.key;
+          ? `${prev.digits}${digit}`
+          : digit;
       this.#digitBuffer = { segment, digits: nextDigits, timestamp: now };
       const parsed = Number.parseInt(nextDigits, 10);
       if (segment === "hours") {

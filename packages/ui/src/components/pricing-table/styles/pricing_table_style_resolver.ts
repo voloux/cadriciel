@@ -1,6 +1,12 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SegmentedStyleResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -23,6 +29,19 @@ export class PricingTableStyleResolver extends BaseStyleResolver<
     const space4 = tokens.spacing["4"] ?? 16;
     const space5 = tokens.spacing["5"] ?? 20;
 
+    const cycleTrackRadius = ButtonRadiusResolver.resolve(tokens, "lg");
+    const cycleSegmentRadius = TokenCompilerController.computeConcentricRadius(
+      cycleTrackRadius,
+      space1,
+      config.geometry.concentricRadius,
+      config.geometry.concentricRadiusFloor,
+    );
+
+    const inactiveCycleColor = SegmentedStyleResolver.resolveInactiveColor(
+      config.color.contrast,
+      schemeTokens,
+    );
+
     const resolveCycleButtonStyle = (
       selected: boolean,
       indicatorReady: boolean,
@@ -34,7 +53,7 @@ export class PricingTableStyleResolver extends BaseStyleResolver<
       gap: space1,
       paddingInline: space3,
       paddingBlock: space1,
-      borderRadius: tokens.radii.full,
+      borderRadius: cycleSegmentRadius,
       borderWidth: 0,
       backgroundColor: selected && !indicatorReady ? schemeTokens.ramps.brand.step9 : "transparent",
       cursor: "pointer",
@@ -47,7 +66,8 @@ export class PricingTableStyleResolver extends BaseStyleResolver<
       fontFamily: sansFont,
       fontSize: tokens.typography.xs.fontSize,
       fontWeight: semibold,
-      color: selected ? schemeTokens.ramps.brand.onSolid : schemeTokens.foregroundMuted,
+      color: selected ? schemeTokens.ramps.brand.onSolid : inactiveCycleColor,
+      ...UiLabelStyleResolver.resolve(tokens.config),
     });
 
     const resolveSavingsTextStyle = (selected: boolean): PrimitiveStyle => ({
@@ -55,6 +75,7 @@ export class PricingTableStyleResolver extends BaseStyleResolver<
       fontSize: tokens.typography.xs.fontSize,
       fontWeight: semibold,
       color: selected ? schemeTokens.ramps.brand.onSolid : schemeTokens.ramps.success.step11,
+      ...UiLabelStyleResolver.resolveBadge(tokens.config),
     });
 
     return {
@@ -78,16 +99,16 @@ export class PricingTableStyleResolver extends BaseStyleResolver<
         display: "inline-flex",
         flexDirection: "row",
         alignItems: "center",
-        padding: 4,
-        borderRadius: tokens.radii.full,
-        backgroundColor: schemeTokens.ramps.neutral.step3,
-        gap: 4,
+        padding: space1,
+        borderRadius: cycleTrackRadius,
+        backgroundColor: SegmentedStyleResolver.resolveTrackColor(schemeTokens),
+        gap: tokens.spacing["1"] ?? 4,
       },
       cycleIndicatorBaseStyle: {
         position: "absolute",
         top: 0,
         left: 0,
-        borderRadius: tokens.radii.full,
+        borderRadius: cycleSegmentRadius,
         backgroundColor: schemeTokens.ramps.brand.step9,
         pointerEvents: "none",
         zIndex: 0,
@@ -101,7 +122,7 @@ export class PricingTableStyleResolver extends BaseStyleResolver<
       },
       gridStyle: {
         display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
         gap: space4,
         width: "100%",
       },

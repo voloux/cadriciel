@@ -1,9 +1,8 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { BreadcrumbsModel } from "../models/breadcrumbs_model.js";
 
-import type { BoundingRect } from "@voloux/ui/core";
 import type { HapticEvent } from "@voloux/ui/motion";
 
 import type { BreadcrumbItem } from "../types/breadcrumb_item.js";
@@ -68,7 +67,7 @@ export class BreadcrumbsController extends BaseController<BreadcrumbsState, Brea
     },
   ): void {
     const state = this.model.getState();
-    if (!state.menuOpen) {
+    if (!state.menuOpen || isBrowserShortcut(event)) {
       return;
     }
     if (event.key === "Escape") {
@@ -129,13 +128,5 @@ export class BreadcrumbsController extends BaseController<BreadcrumbsState, Brea
 
   setFocusedHiddenIndex(idx: number): void {
     this.model.setFocusedHiddenIndex(idx);
-  }
-
-  setAnchorRect(rect: BoundingRect): void {
-    this.model.setAnchorRect(rect);
-  }
-
-  setFloatingRect(rect: BoundingRect): void {
-    this.model.setFloatingRect(rect);
   }
 }

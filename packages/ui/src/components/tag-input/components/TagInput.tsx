@@ -1,10 +1,11 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
-import { useVolouxMessages } from "@voloux/ui/i18n";
+import { NestedEventGuard, isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
+import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  DragOwnershipController,
   Icon,
   PressablePrimitive,
   TextInputPrimitive,
@@ -13,20 +14,28 @@ import {
 import {
   SurfaceFrame,
   useColorScheme,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
   DomInteractionController,
+  FieldPressController,
+  FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  PaintStyleResolver,
+  literalTextInput,
 } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
+import { TAG_DRAG_DIRECTIONS } from "../constants/tag_drag_directions.js";
 import { TagInputController } from "../controllers/tag_input_controller.js";
 
 import type { ReactElement } from "react";
@@ -54,6 +63,14 @@ export function TagInput(props: TagInputProps): ReactElement {
   const isInvalid = props.invalid === true || formField?.invalid === true;
   const isControlled = props.tags !== undefined;
   const emphasis = config.defaults.input.emphasis;
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const inputId = props.id ?? formField?.fieldId ?? `vx-tag-input-${generatedId}`;
   const describedBy = formField?.describedBy;
   const allowDuplicates = props.allowDuplicates === true;
@@ -70,8 +87,11 @@ export function TagInput(props: TagInputProps): ReactElement {
   const editSettledRef = useRef(false);
   const composingRef = useRef(false);
   const editComposingRef = useRef(false);
+  const rootRef = useRef<unknown>(null);
+  useFocusRecovery(rootRef);
   const isRtl = direction === "rtl";
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<TagInputState, TagInputController>(
     () => new TagInputController(props.tags ?? props.defaultTags ?? [], isControlled),
     (instance) => {
@@ -83,7 +103,7 @@ export function TagInput(props: TagInputProps): ReactElement {
         maxTags: props.maxTags,
         allowDuplicates,
         delimiters,
-        onChange: props.onChange,
+        onChange,
       });
     },
   );
@@ -99,6 +119,7 @@ export function TagInput(props: TagInputProps): ReactElement {
     editingIndex,
     editingText,
   } = state;
+  useFormFieldValue(activeTags, focused);
 
   // The inline editor mounts unfocused (focus is still on the chip that received F2 or
   // the double tap), so typing went nowhere and blur-to-commit never fired.
@@ -212,9 +233,8 @@ export function TagInput(props: TagInputProps): ReactElement {
         return;
       }
       applyActionFeedback(controller.handleTextChange(nextText));
-      formField?.notifyChange();
     },
-    [applyActionFeedback, controller, formField],
+    [applyActionFeedback, controller],
   );
 
   const handleKeyDown = useCallback(
@@ -223,9 +243,8 @@ export function TagInput(props: TagInputProps): ReactElement {
         return;
       }
       applyActionFeedback(controller.handleKeyDown(event));
-      formField?.notifyChange();
     },
-    [applyActionFeedback, controller, formField],
+    [applyActionFeedback, controller],
   );
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
@@ -235,15 +254,12 @@ export function TagInput(props: TagInputProps): ReactElement {
     const base: PrimitiveStyle = {
       display: "flex",
       flexDirection: "column",
-      gap: 6,
+      gap: tokens.spacing["1.5"] ?? 6,
       width: "100%",
       fontFamily,
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [fontFamily, props.style]);
+    return { ...base, ...given.outer };
+  }, [fontFamily, given.outer, tokens.spacing]);
 
   const frameState = controller.deriveSurfaceState();
   const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;
@@ -258,12 +274,14 @@ export function TagInput(props: TagInputProps): ReactElement {
   const seenTags = new Map<string, number>();
 
   return (
-    <Box style={rootStyle} testId={props.testId}>
+    <Box ref={rootRef} style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape, true)}
+        ref={FieldPressController.observe}
         state={frameState}
         style={{
           display: "flex",
@@ -276,6 +294,7 @@ export function TagInput(props: TagInputProps): ReactElement {
           paddingInline: tokens.spacing["2"] ?? 8,
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           animation: activeShake,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
             emphasis,
@@ -283,6 +302,7 @@ export function TagInput(props: TagInputProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}
@@ -297,15 +317,20 @@ export function TagInput(props: TagInputProps): ReactElement {
           const isDropTarget =
             dropTargetIndex === tagIndex && draggedIndex !== null && draggedIndex !== tagIndex;
           const showDropLine = isDropTarget && dropPreviewStyle === "line";
+          // A tag that moves on lands behind the tag it is dropped on, one that moves back before it.
+          const isDropLineOnRight = (draggedIndex !== null && draggedIndex < tagIndex) !== isRtl;
           const showDropGhost =
             isDropTarget && (dropPreviewStyle === "ghost" || dropPreviewStyle === "slot");
 
           return (
             <Box
-              ariaSelected={isHighlighted}
+              ariaCurrent={isHighlighted ? true : undefined}
+              ariaLabel={tag}
+              dataAttributes={NestedEventGuard.PRESS_AREA}
               key={chipKey}
               onClick={(event) => {
-                if (isEditing) {
+                // Its remove button is no part of a double tap on the tag.
+                if (isEditing || NestedEventGuard.isFromControl(event)) {
                   return;
                 }
                 pendingTapIndexRef.current = tagIndex;
@@ -354,7 +379,11 @@ export function TagInput(props: TagInputProps): ReactElement {
                 controller.setDragState(null, null);
               }}
               onPointerDown={(event) => {
-                if (!canReorder || isEditing) {
+                if (
+                  !canReorder ||
+                  isEditing ||
+                  !DragOwnershipController.take(event, "horizontal")
+                ) {
                   return;
                 }
                 const pointerId = event.pointerId ?? 1;
@@ -373,6 +402,10 @@ export function TagInput(props: TagInputProps): ReactElement {
                   return;
                 }
                 if (!session.activated) {
+                  if (DragOwnershipController.isReleased(event)) {
+                    dragSessionRef.current = null;
+                    return;
+                  }
                   const dist = Math.hypot(
                     event.clientX - session.startX,
                     event.clientY - session.startY,
@@ -388,12 +421,12 @@ export function TagInput(props: TagInputProps): ReactElement {
                   controller.setDragState(session.fromIndex, dropTargetIndex);
                   tactile.trigger("dragStart");
                 }
-                const nextDrop = TagInputController.resolveDropIndexFromX(
-                  event.clientX,
-                  session.fromIndex,
-                  activeTags.length,
-                  chipNodesRef.current,
-                );
+                const nextDrop = TagInputController.resolveDropIndex(event, {
+                  fromIndex: session.fromIndex,
+                  tagCount: activeTags.length,
+                  chipNodes: chipNodesRef.current,
+                  isRtl,
+                });
                 if (nextDrop !== session.lastDropIndex) {
                   session.lastDropIndex = nextDrop;
                   controller.setDragState(session.fromIndex, nextDrop);
@@ -424,21 +457,24 @@ export function TagInput(props: TagInputProps): ReactElement {
                   chipNodesRef.current.delete(tagIndex);
                 }
               }}
+              role="group"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 4,
+                gap: tokens.spacing["1"] ?? 4,
                 opacity: isBeingDragged ? 0.45 : 1,
                 cursor: canReorder && !isEditing ? "grab" : undefined,
+                touchAction: canReorder && !isEditing ? "pan-y pinch-zoom" : undefined,
+                userSelect: canReorder && !isEditing ? "none" : undefined,
                 boxShadow: showDropLine
-                  ? `${isRtl ? "2px" : "-2px"} 0 0 0 ${schemeTokens.ramps.brand.step9}`
+                  ? `${isDropLineOnRight ? "2px" : "-2px"} 0 0 0 ${fieldTokens.ramps.brand.step9}`
                   : undefined,
-                borderRadius: showDropGhost ? tokens.radii.sm : undefined,
-                backgroundColor: showDropGhost ? schemeTokens.ramps.brand.step3 : undefined,
-                animation: reducedMotion
-                  ? undefined
-                  : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+                borderRadius: showDropLine ? undefined : tokens.radii.sm,
+                backgroundColor: showDropGhost
+                  ? TonalFillResolver.resolve(fieldTokens, "subtle", "brand")
+                  : undefined,
               }}
+              swipeDirections={canReorder && !isEditing ? TAG_DRAG_DIRECTIONS : undefined}
               tabIndex={isDisabled ? undefined : 0}
               testId={props.testId !== undefined ? `${props.testId}-chip-${tag}` : undefined}
             >
@@ -449,9 +485,13 @@ export function TagInput(props: TagInputProps): ReactElement {
                   display: "inline-flex",
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 4,
-                  paddingBlock: 2,
-                  paddingInline: 8,
+                  gap: tokens.spacing["1"] ?? 4,
+                  paddingBlock: tokens.spacing["0.5"] ?? 2,
+                  paddingInline: tokens.spacing["2"] ?? 8,
+                  // In a box that fades in, glass would get its blur only at the end.
+                  animation: reducedMotion
+                    ? undefined
+                    : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                   transition: reducedMotion
                     ? undefined
                     : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -461,9 +501,13 @@ export function TagInput(props: TagInputProps): ReactElement {
               >
                 {isEditing ? (
                   <TextInputPrimitive
+                    {...literalTextInput}
                     ariaLabel={`Edit tag ${tag}`}
+                    enterKeyHint="done"
                     onBlur={() => {
-                      settleInlineEdit(true);
+                      if (DomInteractionController.hasLostFocus(editInputRef.current)) {
+                        settleInlineEdit(true);
+                      }
                     }}
                     onChangeText={(nextValue) => {
                       controller.setEditingText(nextValue);
@@ -495,7 +539,7 @@ export function TagInput(props: TagInputProps): ReactElement {
                       fontFamily,
                       fontSize: tokens.typography.sm.fontSize,
                       fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                      color: schemeTokens.ramps.neutral.step12,
+                      color: fieldTokens.foreground,
                       padding: 0,
                     }}
                     testId={props.testId !== undefined ? `${props.testId}-edit-${tag}` : undefined}
@@ -513,7 +557,7 @@ export function TagInput(props: TagInputProps): ReactElement {
                   </TextPrimitive>
                 )}
                 <PressablePrimitive
-                  ariaLabel={messages.removeItem.replace("{label}", tag)}
+                  ariaLabel={formatMessage(messages.removeItem, { label: tag })}
                   disabled={isDisabled}
                   onPress={() => {
                     handleRemoveTagAtIndex(tagIndex);
@@ -521,8 +565,14 @@ export function TagInput(props: TagInputProps): ReactElement {
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
+                    justifyContent: "center",
+                    // A comfortable press area that takes no room in the chip.
+                    width: TextScaleResolver.resolveRoom(tokens, 24),
+                    height: TextScaleResolver.resolveRoom(tokens, 24),
+                    marginBlock: -6,
+                    marginInline: -6,
                     padding: 0,
-                    margin: 0,
+                    borderRadius: tokens.radii.full,
                     borderWidth: 0,
                     backgroundColor: "transparent",
                     cursor: isDisabled ? "not-allowed" : "pointer",
@@ -530,7 +580,7 @@ export function TagInput(props: TagInputProps): ReactElement {
                   testId={props.testId !== undefined ? `${props.testId}-remove-${tag}` : undefined}
                   type="button"
                 >
-                  <Icon name="x-lg" size={12} />
+                  <Icon name="x-lg" size="xs" />
                 </PressablePrimitive>
               </SurfaceFrame>
             </Box>
@@ -538,20 +588,23 @@ export function TagInput(props: TagInputProps): ReactElement {
         })}
 
         <TextInputPrimitive
+          {...literalTextInput}
           ariaDescribedBy={describedBy}
           ariaErrorMessage={isInvalid ? formField?.errorId : undefined}
           ariaInvalid={isInvalid}
           ariaLabel={props.ariaLabel ?? "Add tags"}
           ariaRequired={formField?.required === true ? true : undefined}
           disabled={isDisabled}
+          enterKeyHint="enter"
           id={inputId}
           onBlur={() => {
             controller.setFocused(false);
             formField?.notifyBlur();
           }}
           onChangeText={handleTextChange}
-          onCompositionEnd={() => {
+          onCompositionEnd={(data) => {
             composingRef.current = false;
+            applyActionFeedback(controller.handleCompositionEnd(data));
           }}
           onCompositionStart={() => {
             composingRef.current = true;
@@ -566,13 +619,15 @@ export function TagInput(props: TagInputProps): ReactElement {
           readOnly={atLimit}
           style={{
             flex: 1,
+            width: "100%",
             minWidth: 100,
             borderWidth: 0,
             outline: "none",
             backgroundColor: "transparent",
             fontFamily,
             fontSize: inputFontSize,
-            color: schemeTokens.ramps.neutral.step12,
+            color: fieldTokens.foreground,
+            ...FieldReachStyleResolver.resolve({ end: tokens.spacing["2"] ?? 8, own: 2 }),
           }}
           testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
           value={draft}

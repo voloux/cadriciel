@@ -183,12 +183,13 @@ const meta = {
     },
     rowHeight: {
       control: { type: "number", min: 32, max: 72, step: 4 },
-      description: "Fixed height in pixels for each virtualized data row.",
+      description:
+        "Least height of a row in pixels, from the theme by default. Tables with more than 50 rows use exactly this height.",
       table: { category: "Appearance" },
     },
     viewportHeight: {
       control: { type: "number", min: 180, max: 520, step: 20 },
-      description: "Scrollable body viewport height in pixels.",
+      description: "Most height of the scrolling part in pixels. Shorter tables hug their rows.",
       table: { category: "Appearance" },
     },
     ariaLabel: {
@@ -221,7 +222,6 @@ const meta = {
     selectable: true,
     filterable: true,
     filterPlaceholder: "Filter services...",
-    rowHeight: 44,
     viewportHeight: 300,
     ariaLabel: "Production services table",
   },
@@ -267,7 +267,7 @@ export const InteractiveSelectionAndExport: Story = {
 
     return (
       <Stack gap="3">
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           Selected rows: {selectedIds.length > 0 ? selectedIds.join(", ") : "None"}
         </Text>
         <DataTable<ServiceRow>
@@ -308,7 +308,7 @@ export const ExpandableRows: Story = {
           <Text size="xs" weight="semibold">
             {row.name} — Diagnostic Summary
           </Text>
-          <Text size="xs" tone="secondary">
+          <Text muted size="xs">
             Maintained by {row.owner} in {row.region}. Current P95 latency is {row.latencyMs} ms.
           </Text>
         </Stack>

@@ -16,8 +16,28 @@ export class KeyboardHeightController extends BaseController<
     innerHeight: number,
     viewportHeight: number,
     offsetTop: number,
+    scale = 1,
   ): number {
-    return KeyboardHeightModel.computeVisualViewportDelta(innerHeight, viewportHeight, offsetTop);
+    return KeyboardHeightModel.computeVisualViewportDelta(
+      innerHeight,
+      viewportHeight,
+      offsetTop,
+      scale,
+    );
+  }
+
+  /**
+   * The height that fixed elements stand in. Safari on an iPhone tells a smaller `innerHeight`
+   * while it moves the page up for the keyboard, and only the page itself still knows its real
+   * size. The page in turn does not count the room of a hidden address bar.
+   */
+  static readWindowHeight(view: Window): number {
+    return Math.max(view.innerHeight, view.document.scrollingElement?.clientHeight ?? 0);
+  }
+
+  /** Whether the on-screen keyboard can belong to the element that has the focus. */
+  static isKeyboardTarget(focused: unknown): boolean {
+    return KeyboardHeightModel.isKeyboardTarget(focused);
   }
 
   setHeight(height: number): void {

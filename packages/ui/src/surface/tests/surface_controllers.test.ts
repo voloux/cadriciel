@@ -2,18 +2,43 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { ConfigController, defaultBreakpoints, validPresets } from "@voloux/ui/config";
-import { ColorSpaceController, TokenCompilerController } from "@voloux/ui/tokens";
+import {
+  ColorSpaceController,
+  ContrastGuardModel,
+  TokenCompilerController,
+  TonalFillResolver,
+} from "@voloux/ui/tokens";
 
 import {
+  BackdropColorResolver,
   BreakpointController,
+  FocusRingShadowResolver,
   NativeSurfaceStyleNormalizer,
   ScopedCssVarsView,
+  SurfaceFrameController,
   SurfaceRecipeController,
   ThemeController,
   ThemeInitScriptView,
 } from "../../../dist/surface/index.web.js";
 
-import type { VolouxPreset } from "@voloux/ui/config";
+import type { PartialVolouxConfig, VolouxPreset } from "@voloux/ui/config";
+import type { OklchColor } from "@voloux/ui/tokens";
+
+function resolveHighContrastTheme(config: object): ReturnType<typeof ThemeController.resolveTheme> {
+  return ThemeController.resolveTheme(JSON.stringify(config), null, null, null, true);
+}
+
+function resolveGlass(config: PartialVolouxConfig, scheme: "light" | "dark"): OklchColor {
+  const tokens = TokenCompilerController.compile(ConfigController.resolve(config));
+  const recipe = SurfaceRecipeController.resolve(tokens, {
+    scheme,
+    tier: "raised",
+    emphasis: "glass",
+    tone: "neutral",
+    state: "rest",
+  });
+  return ColorSpaceController.parseToOklch(recipe.backgroundColor);
+}
 
 function buildTokensForPreset(
   preset: VolouxPreset,
@@ -29,13 +54,107 @@ function buildTokensForPreset(
   );
 }
 
+const LIGHT_FRAME = {
+  fill: "#2563eb",
+  backdrop: "#2563eb",
+  activeTokens: buildTokensForPreset("elevated").light,
+  contrast: "standard",
+} as const;
+
 function extractFirstColorLuminance(boxShadow: string): number {
   const match = /rgba?\([^)]+\)|oklch\([^)]+\)|#[0-9a-fA-F]{3,8}/.exec(boxShadow);
   assert.ok(match !== null, `expected color in boxShadow: ${boxShadow}`);
   return ColorSpaceController.parseToOklch(match[0]).l;
 }
 
+function resolveNeutralFill(
+  preset: VolouxPreset,
+  state: "rest" | "hover" | "press",
+  backdrop?: string,
+): string {
+  return SurfaceRecipeController.resolve(buildTokensForPreset(preset), {
+    tier: "raised",
+    emphasis: "soft",
+    tone: "neutral",
+    state,
+    scheme: "light",
+    backdrop,
+    distinct: true,
+  }).backgroundColor;
+}
+
+function lightnessOf(color: string): number {
+  return ColorSpaceController.parseToOklch(color).l;
+}
+
+function resolveDarkFill(
+  preset: VolouxPreset,
+  coordinates: Partial<Parameters<typeof SurfaceRecipeController.resolve>[1]>,
+): string {
+  return SurfaceRecipeController.resolve(buildTokensForPreset(preset), {
+    tier: "raised",
+    emphasis: "soft",
+    tone: "neutral",
+    state: "rest",
+    scheme: "dark",
+    ...coordinates,
+  }).backgroundColor;
+}
+
 await describe("SurfaceRecipeController", async () => {
+  await it("hides what lies below floating and opaque surfaces in dark mode", () => {
+    const glass = new Set<VolouxPreset>(["liquid-glass", "frosted-acrylic"]);
+    for (const preset of validPresets.filter((name) => !glass.has(name))) {
+      for (const tier of ["floating", "overlay"] as const) {
+        for (const tone of ["neutral", "brand", "success", "danger"] as const) {
+          for (const state of ["rest", "hover", "press"] as const) {
+            const fill = resolveDarkFill(preset, { tier, tone, state });
+            assert.equal(ColorSpaceController.parseToOklch(fill).alpha, 1, `${preset} ${fill}`);
+          }
+        }
+      }
+      const raised = resolveDarkFill(preset, { opaque: true, tone: "brand" });
+      assert.equal(ColorSpaceController.parseToOklch(raised).alpha, 1, `${preset} ${raised}`);
+    }
+    assert.ok(ColorSpaceController.parseToOklch(resolveDarkFill("soft", {})).alpha < 1);
+    // The blur behind glass hides the text there.
+    const pane = resolveDarkFill("liquid-glass", { emphasis: "glass", opaque: true });
+    assert.ok(ColorSpaceController.parseToOklch(pane).alpha < 1);
+  });
+
+  await it("derives surfaces from what a translucent surface color looks like on the page", () => {
+    const canvas = { light: "#1f3d2b", dark: "#101418" };
+    const surface = { light: "rgba(0, 0, 0, 0.12)", dark: "rgba(255, 255, 255, 0.06)" };
+    const seen = {
+      light: BackdropColorResolver.flatten(surface.light, canvas.light),
+      dark: BackdropColorResolver.flatten(surface.dark, canvas.dark),
+    };
+    for (const preset of ["elevated", "liquid-glass"] as const) {
+      const [translucent, opaque] = [surface, seen].map((color) =>
+        TokenCompilerController.compile(
+          ConfigController.resolve({ preset, color: { canvas, surface: color } }),
+        ),
+      );
+      assert.ok(translucent !== undefined && opaque !== undefined);
+      for (const scheme of ["light", "dark"] as const) {
+        for (const coordinates of [
+          { tier: "floating", emphasis: "soft", state: "rest" },
+          { tier: "overlay", emphasis: "soft", state: "rest" },
+          { tier: "raised", emphasis: "soft", state: "hover" },
+          { tier: "raised", emphasis: "outline", state: "press" },
+          { tier: "raised", emphasis: "glass", state: "rest" },
+        ] as const) {
+          const input = { tone: "neutral", scheme, ...coordinates } as const;
+          assert.equal(
+            SurfaceRecipeController.resolve(translucent, input).backgroundColor,
+            SurfaceRecipeController.resolve(opaque, input).backgroundColor,
+            `${preset} ${scheme} ${JSON.stringify(coordinates)}`,
+          );
+        }
+      }
+    }
+  });
+
   await it("resolves deterministic 4-layer surface recipes across all 8 presets, schemes, and reduced transparency", () => {
     for (const preset of validPresets) {
       const tokens = buildTokensForPreset(preset);
@@ -160,7 +279,11 @@ await describe("SurfaceRecipeController", async () => {
       scheme: "light",
     });
     assert.ok(focused.focusRingShadow !== null);
-    assert.ok(focused.focusRingShadow.includes(`0 0 0 2px ${elevatedTokens.light.canvas}`));
+    assert.ok(
+      focused.focusRingShadow.includes(
+        `0 0 0 2px var(--vx-backdrop, ${elevatedTokens.light.canvas})`,
+      ),
+    );
     assert.ok(focused.focusRingShadow.includes(`0 0 0 4px ${elevatedTokens.light.focusRing}`));
 
     const recessedHover = SurfaceRecipeController.resolve(elevatedTokens, {
@@ -443,6 +566,151 @@ await describe("SurfaceRecipeController", async () => {
     assert.notEqual(lightNeutralRest.backgroundColor, "#ffffff");
   });
 
+  await it("moves a neutral soft control away from a card of the same color", () => {
+    const card = resolveNeutralFill("flat", "rest");
+    const [rest, hover, press] = (["rest", "hover", "press"] as const).map((state) =>
+      lightnessOf(resolveNeutralFill("flat", state, card)),
+    );
+    assert.ok(rest !== undefined && hover !== undefined && press !== undefined);
+    assert.ok(lightnessOf(card) - rest > 0.04);
+    assert.ok(rest > hover && hover > press);
+
+    // Next to a color it already differs from, and where a border or shadow draws its shape, the
+    // control keeps the fill it has everywhere else.
+    assert.equal(resolveNeutralFill("flat", "rest", "#ffffff"), card);
+    for (const preset of ["elevated", "outlined", "brutalist"] as const) {
+      const fill = resolveNeutralFill(preset, "rest");
+      assert.equal(resolveNeutralFill(preset, "rest", fill), fill, preset);
+    }
+  });
+
+  await it("shows where a field is on the page and on a card under every preset", () => {
+    const guard = new ContrastGuardModel("standard");
+    for (const preset of validPresets) {
+      const tokens = buildTokensForPreset(preset);
+      const { input, card } = tokens.config.defaults;
+      for (const scheme of ["light", "dark"] as const) {
+        const { canvas } = tokens[scheme];
+        const cardFill = SurfaceRecipeController.resolve(tokens, {
+          tier: "raised",
+          emphasis: card.emphasis,
+          tone: "neutral",
+          state: "rest",
+          scheme,
+        }).backgroundColor;
+        for (const backdrop of [canvas, BackdropColorResolver.flatten(cardFill, canvas)]) {
+          const field = SurfaceRecipeController.resolve(tokens, {
+            tier: "recessed",
+            emphasis: input.emphasis,
+            tone: "neutral",
+            state: "rest",
+            scheme,
+            backdrop,
+          });
+          const fill = BackdropColorResolver.flatten(field.backgroundColor, backdrop);
+          const edge =
+            field.borderWidth > 0
+              ? guard.computeWcagRatio(
+                  BackdropColorResolver.flatten(field.borderColor, fill),
+                  backdrop,
+                )
+              : 1;
+          assert.ok(
+            TonalFillResolver.isVisibleOn(fill, backdrop) || edge >= 1.15,
+            `${preset} ${scheme}: ${fill} on ${backdrop}, edge ${edge.toFixed(2)}`,
+          );
+        }
+      }
+    }
+  });
+
+  await it("keeps the border color a brand sets for its fields", () => {
+    const tokens = TokenCompilerController.compile(
+      ConfigController.resolve({ preset: "elevated", color: { border: { light: "#f1f1f4" } } }),
+    );
+    const field = SurfaceRecipeController.resolve(tokens, {
+      tier: "recessed",
+      emphasis: "soft",
+      tone: "neutral",
+      state: "rest",
+      scheme: "light",
+    });
+    assert.equal(field.borderColor, "#f1f1f4");
+  });
+
+  await it("highlights a plain button on the card it is placed on", () => {
+    for (const preset of validPresets) {
+      const tokens = buildTokensForPreset(preset);
+      for (const scheme of ["light", "dark"] as const) {
+        const backdrop = tokens[scheme].ramps.neutral.step3;
+        for (const tone of ["neutral", "brand"] as const) {
+          const [rest, hover, press] = (["rest", "hover", "press"] as const).map(
+            (state) =>
+              SurfaceRecipeController.resolve(tokens, {
+                tier: "base",
+                emphasis: "ghost",
+                tone,
+                state,
+                scheme,
+                backdrop,
+              }).backgroundColor,
+          );
+          const label = `${preset} ${scheme} ${tone}`;
+          assert.ok(rest !== undefined && hover !== undefined && press !== undefined);
+          assert.equal(rest, "transparent", label);
+          assert.ok(TonalFillResolver.isVisibleOn(hover, backdrop), `${label}: ${hover}`);
+          assert.notEqual(press, hover, label);
+        }
+      }
+    }
+  });
+
+  await it("keeps a toned badge readable on a selected card of the same tone", () => {
+    const guard = new ContrastGuardModel("standard");
+    for (const preset of validPresets) {
+      const tokens = buildTokensForPreset(preset);
+      for (const scheme of ["light", "dark"] as const) {
+        for (const tone of ["brand", "success", "warning", "danger", "info"] as const) {
+          let backdrop = tokens[scheme].canvas;
+          for (const state of ["selected", "rest"] as const) {
+            const recipe = SurfaceRecipeController.resolve(tokens, {
+              tier: "raised",
+              emphasis: "soft",
+              tone,
+              state,
+              scheme,
+              backdrop,
+            });
+            backdrop = BackdropColorResolver.flatten(recipe.backgroundColor, backdrop);
+            assert.ok(
+              guard.passes(recipe.foregroundColor, backdrop, "text"),
+              `${preset} ${scheme} ${tone} ${state}: ${recipe.foregroundColor} on ${backdrop}`,
+            );
+          }
+        }
+      }
+    }
+  });
+
+  await it("tints paper surfaces like the page instead of with a fixed beige", () => {
+    for (const preset of ["elevated", "soft", "editorial"] as const) {
+      const tokens = buildTokensForPreset(preset);
+      const page = ColorSpaceController.parseToOklch(tokens.light.canvas);
+      const panel = ColorSpaceController.parseToOklch(
+        SurfaceRecipeController.resolve(tokens, {
+          tier: "floating",
+          emphasis: "soft",
+          tone: "neutral",
+          state: "rest",
+          scheme: "light",
+        }).backgroundColor,
+      );
+      const turn = Math.abs(panel.h - page.h);
+      assert.ok(Math.min(turn, 360 - turn) < 12, `${preset}: ${panel.h} next to ${page.h}`);
+      assert.ok(panel.l > page.l && panel.l < 1, preset);
+    }
+  });
+
   await it("enforces concentric innerRadius floor on rounded presets while keeping brutalist at 0", () => {
     const elevatedTokens = buildTokensForPreset("elevated");
     const rounded = SurfaceRecipeController.resolve(elevatedTokens, {
@@ -713,6 +981,27 @@ await describe("SurfaceRecipeController", async () => {
     }
   });
 
+  await it("honors a configured border width under every preset in both schemes", () => {
+    for (const preset of validPresets) {
+      const tokens = TokenCompilerController.compile(
+        ConfigController.resolve({ preset, surface: { border: { width: 3 } } }),
+      );
+      for (const scheme of ["light", "dark"] as const) {
+        for (const emphasis of ["soft", "outline"] as const) {
+          const recipe = SurfaceRecipeController.resolve(tokens, {
+            tier: "raised",
+            emphasis,
+            tone: "neutral",
+            state: "rest",
+            scheme,
+          });
+          assert.equal(recipe.borderWidth, 3, `${preset} ${scheme} ${emphasis}`);
+          assert.notEqual(recipe.borderStyle, "hairline");
+        }
+      }
+    }
+  });
+
   await it("emits borderStyle none for border.width 0 and preserves folded Fresnel rim alphas", () => {
     const borderlessTokens = TokenCompilerController.compile(
       ConfigController.resolve({
@@ -882,6 +1171,29 @@ await describe("SurfaceRecipeController", async () => {
   });
 });
 
+await describe("FocusRingShadowResolver", async () => {
+  await it("draws offsets on either side of the edge without zero-width or missing layers", () => {
+    const { light } = buildTokensForPreset("elevated");
+    const resolve = (
+      width: number,
+      offset: number,
+      style: "solid" | "glow" | "double" = "solid",
+    ): string =>
+      FocusRingShadowResolver.resolve({ width, offset, style, visibility: "keyboard-only" }, light);
+    const ring = light.focusRing;
+    const gap = `var(--vx-backdrop, ${light.canvas})`;
+
+    assert.equal(resolve(2, 0), `0 0 0 2px ${ring}`);
+    assert.equal(resolve(2, 3), `0 0 0 3px ${gap}, 0 0 0 5px ${ring}`);
+    assert.equal(resolve(3, -1), `inset 0 0 0 1px ${ring}, 0 0 0 2px ${ring}`);
+    assert.equal(resolve(2, -2), `inset 0 0 0 2px ${ring}`);
+    assert.equal(resolve(2, -8), `inset 0 0 0 2px ${ring}`);
+
+    assert.ok(resolve(2, 1, "glow").includes("0 0 8px 3px rgba("));
+    assert.ok(resolve(1, 0, "double").endsWith(`0 0 0 4px ${light.foreground}`));
+  });
+});
+
 await describe("ThemeController", async () => {
   await it("elevates contrast to high when respectSystemContrast is true and prefersContrastMore matches", () => {
     const standardElevated = ThemeController.resolveTheme(
@@ -922,6 +1234,39 @@ await describe("ThemeController", async () => {
       true,
     );
     assert.equal(explicitStrict.config.color.contrast, "apca-strict");
+  });
+
+  await it("strengthens rings and borders for system contrast and leaves an already upgraded parent alone", () => {
+    const thin = resolveHighContrastTheme({
+      preset: "elevated",
+      interaction: { focusRing: { width: 1 } },
+    });
+    assert.equal(thin.config.interaction.focusRing.width, 3);
+    assert.equal(thin.tokens.light.borderSubtle, thin.tokens.light.borderStrong);
+    assert.equal(thin.tokens.dark.borderSubtle, thin.tokens.dark.borderStrong);
+
+    const wide = resolveHighContrastTheme({
+      preset: "elevated",
+      interaction: { focusRing: { width: 6 } },
+    });
+    assert.equal(wide.config.interaction.focusRing.width, 6);
+
+    const optedOut = resolveHighContrastTheme({
+      preset: "elevated",
+      color: { respectSystemContrast: false },
+      interaction: { focusRing: { width: 1 } },
+    });
+    assert.equal(optedOut.config.interaction.focusRing.width, 1);
+    assert.notEqual(optedOut.tokens.light.borderSubtle, optedOut.tokens.light.borderStrong);
+
+    const nested = ThemeController.resolveTheme(
+      null,
+      thin.sourceConfig,
+      thin.config,
+      thin.tokens,
+      true,
+    );
+    assert.equal(nested.tokens, thin.tokens);
   });
 
   await it("elevates inherited parent config when inputKey is null and prefersContrastMore matches", () => {
@@ -1018,7 +1363,7 @@ await describe("ScopedCssVarsView", async () => {
         typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
         geometry: { spacingUnit: 4, radiusBase: 12 },
         geometryScale: { density: "compact" },
-        defaults: { tokens: { buttonBg: "#111111", cardRadius: "18px" } },
+        defaults: { tokens: { buttonBg: "#111111", cardRadius: "18px", inputRadius: "0.5rem" } },
       }),
     );
 
@@ -1031,6 +1376,7 @@ await describe("ScopedCssVarsView", async () => {
     assert.equal(Reflect.get(darkVars, "--vx-density-factor"), "0.85");
     assert.equal(Reflect.get(darkVars, "--vx-comp-button-bg"), "#111111");
     assert.equal(Reflect.get(darkVars, "--vx-comp-card-radius"), "18px");
+    assert.equal(Reflect.get(darkVars, "--vx-comp-input-radius"), "8px");
     assert.notEqual(Reflect.get(darkVars, "--vx-glass-blur"), "0px");
     assert.equal(darkVars.colorScheme, "dark");
     assert.equal(darkVars.WebkitFontSmoothing, "antialiased");
@@ -1069,7 +1415,7 @@ await describe("NativeSurfaceStyleNormalizer", async () => {
       display: "inline-block",
       position: "sticky",
       cursor: "pointer",
-      boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
+      boxShadow: "0 2px 8px var(--shadow)",
       backdropFilter: "blur(12px)",
       animationDuration: "200ms",
       gridTemplateColumns: "1fr 1fr",
@@ -1084,6 +1430,7 @@ await describe("NativeSurfaceStyleNormalizer", async () => {
       paddingInline: 12,
       marginBlockStart: 8,
       insetInlineStart: 4,
+      top: 0,
       borderStartStartRadius: 6,
       opacity: 0.9,
       undefinedKey: undefined,
@@ -1093,13 +1440,15 @@ await describe("NativeSurfaceStyleNormalizer", async () => {
     assert.equal(normalized.borderStyle, "solid");
     assert.equal(normalized.paddingHorizontal, 12);
     assert.equal(normalized.marginTop, 8);
-    assert.equal(normalized.start, 4);
     assert.equal(normalized.borderTopStartRadius, 6);
     assert.equal(normalized.opacity, 0.9);
+    assert.equal(normalized.position, "relative", "a sticky surface scrolls with its content");
+    assert.deepEqual(normalized.transform, [{ translateY: 4 }]);
 
     for (const stripped of [
       "display",
-      "position",
+      "start",
+      "top",
       "cursor",
       "boxShadow",
       "backdropFilter",
@@ -1108,7 +1457,6 @@ await describe("NativeSurfaceStyleNormalizer", async () => {
       "borderTopStyle",
       "color",
       "fontSize",
-      "transform",
       "width",
       "height",
       "backgroundColor",
@@ -1119,6 +1467,34 @@ await describe("NativeSurfaceStyleNormalizer", async () => {
         false,
         `expected ${stripped} to be stripped`,
       );
+    }
+  });
+
+  await it("lets the style of a native frame read the fills that the frame publishes itself", () => {
+    const around = { "--vx-fill-subtle": "#111111", "--app-line": "1px" };
+    const own = SurfaceFrameController.resolveNativeVariables(around, LIGHT_FRAME);
+    assert.equal(own["--app-line"], "1px");
+    assert.equal(own[BackdropColorResolver.CSS_VAR], "#2563eb");
+    assert.notEqual(own["--vx-fill-subtle"], "#111111");
+    for (const fill of [undefined, "transparent"]) {
+      const unfilled = { ...LIGHT_FRAME, fill };
+      assert.equal(SurfaceFrameController.resolveNativeVariables(around, unfilled), around);
+    }
+  });
+
+  await it("makes glass from the brand's own surface color in both schemes", () => {
+    for (const preset of ["elevated", "liquid-glass", "frosted-acrylic"] as const) {
+      const gray = resolveGlass({ preset, palette: { neutral: "#737373" } }, "dark");
+      assert.ok(gray.c < 0.003, `${preset}: a gray brand gets gray glass`);
+
+      const surface = { light: "#fdf6e3", dark: "#2b1d14" };
+      for (const scheme of ["light", "dark"] as const) {
+        const glass = resolveGlass({ preset, color: { surface } }, scheme);
+        const expected = ColorSpaceController.parseToOklch(surface[scheme]);
+        assert.ok(Math.abs(glass.h - expected.h) < 8, `${preset}: ${scheme} glass keeps the hue`);
+        assert.ok(Math.abs(glass.l - expected.l) < 0.05, `${preset}: ${scheme} glass lightness`);
+        assert.ok(glass.alpha < 1, `${preset}: ${scheme} glass stays translucent`);
+      }
     }
   });
 });

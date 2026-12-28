@@ -24,6 +24,6 @@ export class NativeTokenModuleView extends BaseView<CompiledTokenSet, string> {
       null,
       2,
     );
-    return `export const volouxNativeTokens = Object.freeze(${payload}) as const;\n`;
+    return `export const volouxNativeTokens = Object.freeze(${payload} as const);\n`;
   }
 }

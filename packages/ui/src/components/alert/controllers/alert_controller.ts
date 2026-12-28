@@ -37,8 +37,9 @@ export class AlertController extends BaseController<AlertState, AlertModel> {
     this.model.toggleDetails();
   }
 
-  dismiss(): void {
-    this.model.dismiss();
+  /** Returns `false` if it is dismissed already, but can still be pressed while it folds away. */
+  dismiss(): boolean {
+    return this.model.dismiss();
   }
 
   handleDismissHoverIn(): void {

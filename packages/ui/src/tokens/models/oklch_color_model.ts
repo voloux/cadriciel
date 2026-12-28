@@ -1,3 +1,5 @@
+import { ColorInputParser } from "@voloux/ui/config";
+
 import type { OklchColor } from "../types/oklch_color.js";
 import type { RgbColor } from "../types/rgb_color.js";
 
@@ -19,58 +21,20 @@ export class OklchColorModel {
   }
 
   static parseToOklch(input: string): OklchColor {
-    const trimmed = input.trim();
-    if (trimmed.startsWith("#")) {
-      return OklchColorModel.#rgbToOklch(OklchColorModel.#parseHexToRgb(trimmed));
+    const color = ColorInputParser.parse(input);
+    if (color === undefined) {
+      throw new TypeError(`Unsupported color string "${input}".`);
     }
-
-    const oklchMatch =
-      /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+(-?[\d.]+)(?:deg)?\s*(?:\/\s*([\d.]+)(%?))?\s*\)$/.exec(
-        trimmed,
-      );
-    if (oklchMatch !== null) {
-      const rawL = Number.parseFloat(oklchMatch[1] ?? "0.5");
-      const l = oklchMatch[2] === "%" ? rawL / 100 : rawL;
-      const c = Number.parseFloat(oklchMatch[3] ?? "0");
-      const rawH = Number.parseFloat(oklchMatch[4] ?? "0");
-      const h = ((rawH % 360) + 360) % 360;
-      const rawA = oklchMatch[5] !== undefined ? Number.parseFloat(oklchMatch[5]) : 1;
-      const alpha = oklchMatch[6] === "%" ? rawA / 100 : rawA;
-      return {
-        l: Math.max(0, Math.min(1, l)),
-        c: Math.max(0, c),
-        h,
-        alpha: Math.max(0, Math.min(1, alpha)),
-      };
+    const [first, second, third] = color.channels;
+    const { alpha, space } = color;
+    if (space === "oklch") {
+      return { l: first, c: second, h: third, alpha };
     }
-
-    const rgbMatch =
-      /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/.exec(
-        trimmed,
-      );
-    if (rgbMatch !== null) {
-      const r = Number.parseFloat(rgbMatch[1] ?? "0");
-      const g = Number.parseFloat(rgbMatch[2] ?? "0");
-      const b = Number.parseFloat(rgbMatch[3] ?? "0");
-      const rawA = rgbMatch[4] !== undefined ? Number.parseFloat(rgbMatch[4]) : 1;
-      const alpha = rgbMatch[5] === "%" ? rawA / 100 : rawA;
-      return OklchColorModel.#rgbToOklch({ r, g, b, alpha });
-    }
-
-    const hslMatch =
-      /^hsla?\(\s*(-?[\d.]+)(?:deg)?\s*[,\s]\s*([\d.]+)%\s*[,\s]\s*([\d.]+)%(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/.exec(
-        trimmed,
-      );
-    if (hslMatch !== null) {
-      const h = Number.parseFloat(hslMatch[1] ?? "0");
-      const s = Number.parseFloat(hslMatch[2] ?? "0");
-      const l = Number.parseFloat(hslMatch[3] ?? "50");
-      const rawA = hslMatch[4] !== undefined ? Number.parseFloat(hslMatch[4]) : 1;
-      const alpha = hslMatch[5] === "%" ? rawA / 100 : rawA;
-      return OklchColorModel.#rgbToOklch(OklchColorModel.#parseHslToRgb(h, s, l, alpha));
-    }
-
-    throw new TypeError(`Unsupported color string "${input}".`);
+    return OklchColorModel.#rgbToOklch(
+      space === "rgb"
+        ? { r: first, g: second, b: third, alpha }
+        : OklchColorModel.#parseHslToRgb(first, second, third, alpha),
+    );
   }
 
   static oklchToRgb(color: OklchColor): RgbColor {
@@ -151,6 +115,29 @@ export class OklchColorModel {
       : `color(display-p3 ${r} ${g} ${b} / ${alpha})`;
   }
 
+  /**
+   * Perceptual distance between two colors (Euclidean distance in OKLab, about 0.02 is just
+   * visible).
+   */
+  static computeDeltaE(first: OklchColor, second: OklchColor): number {
+    const firstRad = (first.h * Math.PI) / 180;
+    const secondRad = (second.h * Math.PI) / 180;
+    return Math.hypot(
+      first.l - second.l,
+      first.c * Math.cos(firstRad) - second.c * Math.cos(secondRad),
+      first.c * Math.sin(firstRad) - second.c * Math.sin(secondRad),
+    );
+  }
+
+  /** Flattens a translucent color onto an opaque backdrop, the way a browser paints it. */
+  static compositeOver(color: string, backdropHex: string): string {
+    const front = OklchColorModel.oklchToRgb(OklchColorModel.parseToOklch(color));
+    const back = OklchColorModel.oklchToRgb(OklchColorModel.parseToOklch(backdropHex));
+    const mix = (over: number, under: number): string =>
+      OklchColorModel.#toHexByte(over * front.alpha + under * (1 - front.alpha));
+    return `#${mix(front.r, back.r)}${mix(front.g, back.g)}${mix(front.b, back.b)}`;
+  }
+
   static #srgbToLinear(channel: number): number {
     const c = channel / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -173,22 +160,6 @@ export class OklchColorModel {
     const rawH = (Math.atan2(bVal, a) * 180) / Math.PI;
     const h = rawH < 0 ? rawH + 360 : rawH;
     return { l: Math.max(0, Math.min(1, l)), c, h, alpha: rgb.alpha };
-  }
-
-  static #parseHexToRgb(hex: string): RgbColor {
-    const clean = hex.slice(1);
-    if (clean.length === 3 || clean.length === 4) {
-      const r = Number.parseInt(`${clean[0] ?? "0"}${clean[0] ?? "0"}`, 16);
-      const g = Number.parseInt(`${clean[1] ?? "0"}${clean[1] ?? "0"}`, 16);
-      const b = Number.parseInt(`${clean[2] ?? "0"}${clean[2] ?? "0"}`, 16);
-      const aHex = clean.length === 4 ? `${clean[3] ?? "f"}${clean[3] ?? "f"}` : "ff";
-      return { r, g, b, alpha: Number.parseInt(aHex, 16) / 255 };
-    }
-    const r = Number.parseInt(clean.slice(0, 2), 16);
-    const g = Number.parseInt(clean.slice(2, 4), 16);
-    const b = Number.parseInt(clean.slice(4, 6), 16);
-    const alpha = clean.length === 8 ? Number.parseInt(clean.slice(6, 8), 16) / 255 : 1;
-    return { r, g, b, alpha };
   }
 
   static #parseHslToRgb(h: number, sPercent: number, lPercent: number, alpha: number): RgbColor {

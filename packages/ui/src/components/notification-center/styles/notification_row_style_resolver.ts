@@ -1,6 +1,13 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { BackdropColorResolver } from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  FirstLineStyleResolver,
+  FontWeightStyleResolver,
+} from "../../../shared/index.js";
 
 import type { NotificationRowStyleInput } from "../types/notification_row_style_input.js";
 import type { NotificationRowStyles } from "../types/notification_row_styles.js";
@@ -23,7 +30,7 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
       rowHovered,
       showRowActions,
       hoveredButton,
-      swipeEnabled,
+      touchAction,
       isSwiping,
       swipeOffsetPx,
       isRevealingRead,
@@ -40,6 +47,7 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
     const space4 = tokens.spacing["4"] ?? 16;
 
     const indicatorColor = schemeTokens.ramps[tone].step9;
+    const dotSize = TextScaleResolver.resolve(tokens, 8);
 
     let rowTransform = "translate3d(0, 0, 0)";
     if (archiving && !reducedMotion) {
@@ -53,10 +61,9 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         position: "relative",
         overflow: "hidden",
         borderWidth: 0,
-        borderBottomWidth: 1,
+        borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
         borderStyle: "solid",
         borderBottomColor: schemeTokens.borderSubtle,
-        opacity: archiving ? 0 : 1,
         animation: reducedMotion
           ? undefined
           : "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease) both",
@@ -71,7 +78,7 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         justifyContent: isRevealingRead ? "flex-start" : "flex-end",
         paddingInline: space4,
         backgroundColor: isRevealingRead
-          ? schemeTokens.ramps.brand.step3
+          ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
           : schemeTokens.ramps.danger.step3,
         pointerEvents: "none",
       },
@@ -87,8 +94,10 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         gap: space3,
         paddingInline: space4,
         paddingBlock: space3,
-        backgroundColor: rowHovered ? schemeTokens.ramps.neutral.step2 : schemeTokens.canvas,
-        touchAction: swipeEnabled ? "pan-y" : undefined,
+        backgroundColor: rowHovered
+          ? TonalFillResolver.resolve(schemeTokens)
+          : BackdropColorResolver.resolve(schemeTokens),
+        touchAction,
         transform: rowTransform,
         transition:
           !isSwiping && !reducedMotion
@@ -109,17 +118,22 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
       },
       unreadDotStyle: {
         position: "relative",
-        width: 7,
-        height: 7,
-        marginTop: 6,
+        width: dotSize,
+        height: dotSize,
+        ...FirstLineStyleResolver.resolveShape(tokens.typography.sm.lineHeight, dotSize),
         borderRadius: tokens.radii.full,
         backgroundColor: read ? "transparent" : indicatorColor,
         flexShrink: 0,
       },
-      textColumnStyle: { display: "flex", flexDirection: "column", gap: 2 },
+      textColumnStyle: {
+        display: "flex",
+        flexDirection: "column",
+        gap: tokens.spacing["0.5"] ?? 2,
+      },
       titleTextStyle: {
         fontFamily: sansFont,
         fontSize: tokens.typography.sm.fontSize,
+        lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
         fontWeight: read ? medium : semibold,
         color: schemeTokens.foreground,
       },
@@ -149,24 +163,24 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        width: 26,
-        height: 26,
-        borderRadius: tokens.radii.sm,
+        width: TextScaleResolver.resolveRoom(tokens, 26),
+        height: TextScaleResolver.resolveRoom(tokens, 26),
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor:
-          hoveredButton === "read" ? schemeTokens.ramps.neutral.step3 : "transparent",
+          hoveredButton === "read" ? TonalFillResolver.resolve(schemeTokens) : "transparent",
         cursor: "pointer",
       },
       archiveActionButtonStyle: {
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        width: 26,
-        height: 26,
-        borderRadius: tokens.radii.sm,
+        width: TextScaleResolver.resolveRoom(tokens, 26),
+        height: TextScaleResolver.resolveRoom(tokens, 26),
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor:
-          hoveredButton === "archive" ? schemeTokens.ramps.neutral.step3 : "transparent",
+          hoveredButton === "archive" ? TonalFillResolver.resolve(schemeTokens) : "transparent",
         cursor: "pointer",
       },
       actionIconColor: schemeTokens.foregroundMuted,

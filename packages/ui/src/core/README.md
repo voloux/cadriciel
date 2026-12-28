@@ -1,6 +1,6 @@
 # `@voloux/ui` Core Subsystem
 
-Hosts twenty-three headless state machines, `MVC` base classes, desktop Electron bridges, formatting helpers, and geometry solvers shared across every platform. Entrypoint: `@voloux/ui/core`.
+Hosts twenty-six headless state machines, `MVC` base classes, desktop Electron bridges, formatting helpers, and geometry solvers shared across every platform. Entrypoint: `@voloux/ui/core`.
 
 ## Usage
 
@@ -17,10 +17,12 @@ import { AccessibilityMapper, BaseController, BaseModel, BaseStyleResolver } fro
 | `BaseModel`                  | Model                                         |
 | `BaseStyleResolver`          | Style resolver                                |
 | `BaseView`                   | View                                          |
+| `BrowserNodeGuard`           | Component or class                            |
 | `CalendarGridBuilder`        | Component or class                            |
 | `ChartScaleEngine`           | Component or class                            |
 | `CollectionController`       | Controller                                    |
 | `CollectionModel`            | Model                                         |
+| `ControlScopeContext`        | React context                                 |
 | `CurrencyFormatter`          | Component or class                            |
 | `DataTableController`        | Controller                                    |
 | `DataTableModel`             | Model                                         |
@@ -32,7 +34,8 @@ import { AccessibilityMapper, BaseController, BaseModel, BaseStyleResolver } fro
 | `ElectronBridgeController`   | Controller                                    |
 | `FloatingPositionController` | Controller                                    |
 | `FormFieldController`        | Controller                                    |
-| Additional exports           | 75 additional symbols in the subsystem barrel |
+| `useControlRegistration`     | Hook                                          |
+| Additional exports           | 100 remaining symbols in the subsystem barrel |
 
 _Source: `packages/ui/src/core/index.ts`._
 

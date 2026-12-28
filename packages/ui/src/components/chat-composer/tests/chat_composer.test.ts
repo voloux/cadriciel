@@ -4,7 +4,9 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { ConfigController } from "@voloux/ui/config";
 import { VolouxProvider } from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
   ChatComposer,
@@ -12,6 +14,81 @@ import {
   ChatComposerModel,
   ChatComposerStyleResolver,
 } from "../../../../dist/components/chat-composer/index.js";
+
+import type { TestContext } from "node:test";
+
+const send = (target: Element, type: string, clientX: number): void => {
+  act(() => {
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX,
+        detail: type === "click" ? 1 : 0,
+        pointerId: 1,
+        pointerType: "touch",
+      }),
+    );
+  });
+};
+
+/** What the voice button reports while it is held, slid by `dx`, released, and then pressed. */
+const recordAfterHold = (
+  context: TestContext,
+  dx: number,
+  pressAgain: (button: HTMLElement) => void,
+): readonly boolean[] => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const reported: boolean[] = [];
+  const view = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      null,
+      createElement(ChatComposer, {
+        enableVoiceNote: true,
+        onRecordingChange: (recording: boolean) => {
+          reported.push(recording);
+        },
+        testId: "voice",
+      }),
+    ),
+  );
+  try {
+    const button = view.getByTestId("voice-voice");
+    send(button, "pointerdown", 200);
+    for (let passed = 0; passed < 600; passed += 20) {
+      act(() => {
+        context.mock.timers.tick(20);
+      });
+    }
+    assert.deepEqual(reported, [true]);
+    if (dx !== 0) {
+      send(button, "pointermove", 200 + dx);
+    }
+    send(button, "pointerup", 200 + dx);
+    if (dx === 0) {
+      send(button, "click", 200);
+    }
+    act(() => {
+      context.mock.timers.tick(20);
+    });
+    pressAgain(button);
+    return reported;
+  } finally {
+    view.unmount();
+    context.mock.timers.reset();
+  }
+};
+
+const tap = (button: HTMLElement): void => {
+  for (const type of ["pointerdown", "pointerup", "click"]) {
+    send(button, type, 200);
+  }
+};
+
+const pressEnter = (button: HTMLElement): void => {
+  DomTestController.dispatchKey(button, "Enter");
+};
 
 await describe("ChatComposer", async () => {
   await it("supports send, streaming stop morph, attachments removal, suggestions, and voice toggle", () => {
@@ -183,6 +260,18 @@ await describe("ChatComposer", async () => {
     }
   });
 
+  await it("records with the next press after a voice note, wherever that was released", (context) => {
+    for (const dx of [0, -30, -90]) {
+      for (const pressAgain of [tap, pressEnter]) {
+        assert.deepEqual(
+          recordAfterHold(context, dx, pressAgain),
+          [true, false, true],
+          `${pressAgain.name} after a slide of ${String(dx)}px`,
+        );
+      }
+    }
+  });
+
   await it("supports SSR rendering", () => {
     const html = DomTestController.renderSsr(
       createElement(
@@ -219,5 +308,34 @@ await describe("ChatComposer", async () => {
     assert.equal(sentValue, "Hi @al");
     assert.equal(controller.getState().currentValue, "");
     assert.equal(typeof ChatComposerStyleResolver.resolve, "function");
+  });
+
+  await it("is as tall as its buttons with one line, and grows with the text up to `maxRows`", () => {
+    for (const baseSize of [12, 16, 22]) {
+      const config = ConfigController.resolve({ typography: { baseSize } });
+      const tokens = TokenCompilerController.compile(config);
+      const tree = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { typography: { baseSize } } },
+          createElement(ChatComposer, { maxRows: 4, testId: "composer" }),
+        ),
+      );
+      try {
+        const input = tree.query("textarea");
+        assert.ok(input !== null);
+        const read = (key: "lineHeight" | "maxHeight" | "minHeight" | "paddingBlock"): number =>
+          Number.parseFloat(input.style[key]);
+        assert.ok(
+          Math.abs(read("minHeight") - tokens.controlHeights.sm) <= 1,
+          `${String(baseSize)}: ${String(read("minHeight"))}`,
+        );
+        assert.equal(read("minHeight"), read("lineHeight") + 2 * read("paddingBlock"));
+        assert.equal(read("maxHeight") - read("minHeight"), 3 * read("lineHeight"));
+        assert.equal(input.style.resize, "none");
+      } finally {
+        tree.unmount();
+      }
+    }
   });
 });

@@ -1,18 +1,22 @@
 import { BaseController } from "@voloux/ui/core";
 
+import { ReleaseClickController } from "../../../shared/index.js";
 import { chatComposerDefaults } from "../constants/chat_composer_defaults.js";
 import { ChatComposerModel } from "../models/chat_composer_model.js";
 
 import type { HapticEvent } from "@voloux/ui/motion";
 
+import type { ReleasedPointer } from "../../../shared/index.js";
 import type { ChatComposerOptions } from "../types/chat_composer_options.js";
 import type { ChatComposerState } from "../types/chat_composer_state.js";
 import type { ChatComposerSuggestion } from "../types/chat_composer_suggestion.js";
 
 export class ChatComposerController extends BaseController<ChatComposerState, ChatComposerModel> {
+  /** The click at the end of a hold must not record again. */
+  readonly #releaseClick = new ReleaseClickController();
   #voiceHoldActive = false;
+  #voicePointer: ReleasedPointer = {};
   #voiceStartX = 0;
-  #suppressVoiceClick = false;
 
   constructor(modelOrOptions?: ChatComposerModel | ChatComposerOptions) {
     super(
@@ -181,6 +185,14 @@ export class ChatComposerController extends BaseController<ChatComposerState, Ch
     callbacks.onSelectSuggestion?.(suggestion);
   }
 
+  dismissSuggestions(): void {
+    this.model.dismissSuggestions();
+  }
+
+  handleSuggestionHover(index: number): void {
+    this.model.setHighlight(index);
+  }
+
   handleInputKeyDown(
     event: {
       readonly key: string;
@@ -210,7 +222,11 @@ export class ChatComposerController extends BaseController<ChatComposerState, Ch
       }
       if (event.key === "Escape") {
         event.preventDefault();
-        this.model.dismissSuggestions();
+        this.dismissSuggestions();
+        return;
+      }
+      if (event.key === "Tab") {
+        this.dismissSuggestions();
         return;
       }
       if (event.key === "Enter" && event.shiftKey !== true) {
@@ -230,10 +246,18 @@ export class ChatComposerController extends BaseController<ChatComposerState, Ch
     }
   }
 
+  /** Call for each press of the voice button, also with the keyboard. */
+  beginVoicePress({ currentTarget, pointerId, pointerType }: ReleasedPointer = {}): void {
+    if (!this.#voiceHoldActive) {
+      this.#releaseClick.end();
+      this.#voicePointer = { currentTarget, pointerId, pointerType };
+    }
+  }
+
   startVoiceHold(clientX: number, onRecordingChange?: (recording: boolean) => void): void {
     this.#voiceHoldActive = true;
     this.#voiceStartX = clientX;
-    this.#suppressVoiceClick = true;
+    this.#releaseClick.expectAfterRelease(this.#voicePointer);
     this.model.setVoiceHold(true, 0);
     this.model.setRecording(true);
     onRecordingChange?.(true);
@@ -289,8 +313,7 @@ export class ChatComposerController extends BaseController<ChatComposerState, Ch
     if (state.disabled) {
       return;
     }
-    if (this.#suppressVoiceClick) {
-      this.#suppressVoiceClick = false;
+    if (this.#releaseClick.consumeClick()) {
       return;
     }
     onHaptic?.("impactMedium");
@@ -344,5 +367,9 @@ export class ChatComposerController extends BaseController<ChatComposerState, Ch
 
   setInputFocused(focused: boolean): void {
     this.model.setInputFocused(focused);
+  }
+
+  protected override onUnmount(): void {
+    this.#releaseClick.end();
   }
 }

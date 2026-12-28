@@ -1,6 +1,7 @@
-import { useEffect, useId, useMemo, useRef } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 
 import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
+import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -8,11 +9,31 @@ import {
   PressablePrimitive,
   TextInputPrimitive,
   TextPrimitive,
+  useOutsidePress,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
+import { useActiveOptionScroll } from "../../../hooks/use-active-option-scroll/index.js";
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import {
+  AnchoredPanel,
+  ComponentTokenOverrideResolver,
+  FieldPressController,
+  InputSurfaceStyleResolver,
+  PaintStyleResolver,
+  toIdPart,
+} from "../../../shared/index.js";
 import { chatComposerDefaults } from "../constants/chat_composer_defaults.js";
 import { ChatComposerController } from "../controllers/chat_composer_controller.js";
 import { ChatComposerStyleResolver } from "../styles/chat_composer_style_resolver.js";
@@ -24,12 +45,20 @@ import type { ChatComposerState } from "../types/chat_composer_state.js";
 
 export function ChatComposer(props: ChatComposerProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const { activeTokens: schemeTokens } = useSurfaceContent({
+    tier: "raised",
+    emphasis: "outline",
+    tone: "neutral",
+    fill: given.fill,
+  });
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const tactile = useTactileFeedback();
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
 
   const disabled = props.disabled === true;
   const streaming = props.streaming === true;
@@ -80,6 +109,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
   );
 
   const rootNodeRef = useRef<unknown>(null);
+  useFocusRecovery(rootNodeRef);
   const composingRef = useRef(false);
   const suggestionsListId = useId();
 
@@ -104,9 +134,33 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
     [controller, disabled, onFilesAdded, tactile],
   );
 
+  const highlightedSuggestion = state.hasOpenSuggestions
+    ? state.visibleSuggestions[state.safeHighlightIndex]
+    : undefined;
+  const activeOptionId =
+    highlightedSuggestion === undefined
+      ? undefined
+      : `${suggestionsListId}-option-${toIdPart(highlightedSuggestion.id)}`;
+  useActiveOptionScroll({ containerRef: rootNodeRef, activeOptionId });
+
+  const dismissSuggestions = useCallback((): void => {
+    controller.dismissSuggestions();
+  }, [controller]);
+  useOutsidePress(rootNodeRef, dismissSuggestions, state.hasOpenSuggestions);
+
   const suggestionsPresence = usePresence(state.hasOpenSuggestions, {
     exitDurationMs: 140,
     reducedMotion: state.reducedMotion,
+  });
+
+  const suggestionsPosition = useAnchoredPanel({
+    anchorRef: rootNodeRef,
+    open: state.hasOpenSuggestions,
+    inert: suggestionsPresence.phase === "exiting",
+    side: "top",
+    offset: tokens.spacing["1"] ?? 4,
+    maxHeight: 280,
+    zIndex: config.layout.zIndex.dropdown,
   });
 
   const voiceLongPress = useLongPress({
@@ -122,69 +176,93 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
       ChatComposerStyleResolver.resolve({
         tokens,
         config,
-        scheme,
+        schemeTokens,
         state,
         suggestionsEntered: suggestionsPresence.phase === "entered",
-        style: props.style,
+        maxRows,
+        style: given.outer,
       }),
-    [tokens, config, scheme, state, suggestionsPresence.phase, props.style],
+    [tokens, config, schemeTokens, state, suggestionsPresence.phase, maxRows, given.outer],
   );
 
   return (
     <Box id={props.id} ref={rootNodeRef} style={styles.rootStyle} testId={props.testId}>
       {suggestionsPresence.isMounted && state.displaySuggestions.length > 0 ? (
-        <SurfaceFrame
-          ariaLabel="Suggestions"
-          emphasis="outline"
-          id={suggestionsListId}
-          radius={tokens.radii.md}
-          role="listbox"
-          style={styles.suggestionsFrameStyle}
-          testID={props.testId !== undefined ? `${props.testId}-suggestions` : undefined}
-          tier="floating"
-        >
-          {state.displaySuggestions.map((item, idx) => {
-            const isHighlighted = idx === state.safeHighlightIndex;
-            const suggestionStyles = ChatComposerStyleResolver.resolveSuggestionStyles({
-              tokens,
-              config,
-              scheme,
-              isHighlighted,
-            });
-            return (
-              <PressablePrimitive
-                ariaSelected={isHighlighted}
-                id={`${suggestionsListId}-option-${String(idx)}`}
-                key={item.id}
-                onPress={() => {
-                  controller.handleSelectSuggestion(item, { onChange, onSelectSuggestion });
-                }}
-                role="option"
-                style={suggestionStyles.buttonStyle}
-                testId={
-                  props.testId !== undefined ? `${props.testId}-suggestion-${item.id}` : undefined
-                }
-                type="button"
-              >
-                <TextPrimitive as="span" style={suggestionStyles.labelStyle}>
-                  {`${item.trigger}${item.label}`}
-                </TextPrimitive>
-                {item.description !== undefined && item.description.length > 0 ? (
-                  <TextPrimitive as="span" style={suggestionStyles.descriptionStyle}>
-                    {item.description}
-                  </TextPrimitive>
-                ) : null}
-              </PressablePrimitive>
-            );
-          })}
-        </SurfaceFrame>
+        <AnchoredPanel passive position={suggestionsPosition}>
+          <Box
+            ariaLabel="Suggestions"
+            id={suggestionsListId}
+            role="listbox"
+            style={{
+              ...styles.suggestionsPanelStyle,
+              transformOrigin: suggestionsPosition.transformOrigin,
+            }}
+            testId={props.testId !== undefined ? `${props.testId}-suggestions` : undefined}
+          >
+            <SurfaceFrame
+              emphasis="outline"
+              radius={ComponentTokenOverrideResolver.resolveRadius(
+                tokens,
+                "popoverRadius",
+                tokens.radii.md,
+              )}
+              style={{ ...styles.suggestionsFrameStyle, maxHeight: suggestionsPosition.maxHeight }}
+              tabIndex={-1}
+              tier="floating"
+            >
+              {state.displaySuggestions.map((item, idx) => {
+                const isHighlighted = idx === state.safeHighlightIndex;
+                const suggestionStyles = ChatComposerStyleResolver.resolveSuggestionStyles({
+                  tokens,
+                  config,
+                  scheme,
+                  isHighlighted,
+                });
+                return (
+                  <PressablePrimitive
+                    ariaSelected={isHighlighted}
+                    id={`${suggestionsListId}-option-${toIdPart(item.id)}`}
+                    key={item.id}
+                    onHoverIn={() => {
+                      controller.handleSuggestionHover(idx);
+                    }}
+                    onPress={() => {
+                      controller.handleSelectSuggestion(item, { onChange, onSelectSuggestion });
+                    }}
+                    role="option"
+                    style={suggestionStyles.buttonStyle}
+                    tabIndex={-1}
+                    testId={
+                      props.testId !== undefined
+                        ? `${props.testId}-suggestion-${item.id}`
+                        : undefined
+                    }
+                    type="button"
+                  >
+                    <TextPrimitive as="span" dir="auto" style={suggestionStyles.labelStyle}>
+                      {`${item.trigger}${item.label}`}
+                    </TextPrimitive>
+                    {item.description !== undefined && item.description.length > 0 ? (
+                      <TextPrimitive as="span" style={suggestionStyles.descriptionStyle}>
+                        {item.description}
+                      </TextPrimitive>
+                    ) : null}
+                  </PressablePrimitive>
+                );
+              })}
+            </SurfaceFrame>
+          </Box>
+        </AnchoredPanel>
       ) : null}
 
       <SurfaceFrame
         emphasis="outline"
+        fill={given.fill}
         focused={state.inputFocused || state.dragOverFiles}
-        radius={tokens.radii.lg}
-        style={styles.composerFrameStyle}
+        radius={InputSurfaceStyleResolver.resolveBoxRadius(tokens, "lg", tokens.spacing["3"] ?? 12)}
+        ref={FieldPressController.observe}
+        state={state.disabled ? "disabled" : "rest"}
+        style={{ ...styles.composerFrameStyle, ...given.paint }}
         tier="raised"
         tone={state.dragOverFiles ? "brand" : "neutral"}
       >
@@ -250,7 +328,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                   }
                   style={ChatComposerStyleResolver.resolveAttachmentChipStyle({
                     tokens,
-                    scheme,
+                    schemeTokens,
                     isDragged,
                     isDropTarget,
                     canReorder: state.canReorderAttachments,
@@ -268,7 +346,8 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                   </TextPrimitive>
                   {props.onRemoveAttachment !== undefined ? (
                     <PressablePrimitive
-                      ariaLabel={`Remove ${attachment.name}`}
+                      ariaLabel={formatMessage(messages.removeItem, { label: attachment.name })}
+                      expandHitTarget
                       onPress={() => {
                         props.onRemoveAttachment?.(attachment.id);
                       }}
@@ -280,7 +359,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                       }
                       type="button"
                     >
-                      <Icon color={styles.mutedColor} name="x-lg" size={12} />
+                      <Icon color={styles.mutedColor} name="x-lg" size="xs" />
                     </PressablePrimitive>
                   ) : null}
                 </Box>
@@ -291,15 +370,12 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
 
         <Box style={styles.inputRowStyle}>
           <TextInputPrimitive
-            ariaActiveDescendant={
-              state.hasOpenSuggestions
-                ? `${suggestionsListId}-option-${String(state.safeHighlightIndex)}`
-                : undefined
-            }
+            ariaActiveDescendant={activeOptionId}
             ariaControls={state.hasOpenSuggestions ? suggestionsListId : undefined}
             ariaLabel={props.ariaLabel ?? "Message input"}
-            dataAttributes={{ "data-vx-autogrow": "true" }}
+            autoGrow
             disabled={state.disabled}
+            enterKeyHint="send"
             multiline
             onBlur={() => {
               controller.setInputFocused(false);
@@ -346,7 +422,10 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                     },
                   });
                 }}
-                onPointerDown={voiceLongPress.handlers.onPointerDown}
+                onPointerDown={(event) => {
+                  controller.beginVoicePress(event);
+                  voiceLongPress.handlers.onPointerDown(event);
+                }}
                 onPointerMove={(event) => {
                   voiceLongPress.handlers.onPointerMove(event);
                   controller.moveVoiceHold(event.clientX, {
@@ -366,6 +445,9 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                   ariaLabel={state.isRecording ? "Stop voice recording" : "Start voice recording"}
                   ariaPressed={state.isRecording}
                   disabled={state.disabled}
+                  onKeyDown={() => {
+                    controller.beginVoicePress();
+                  }}
                   onPress={() => {
                     controller.toggleRecording(onRecordingChange, (haptic) => {
                       tactile.trigger(haptic);
@@ -375,7 +457,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                   testId={props.testId !== undefined ? `${props.testId}-voice` : undefined}
                   type="button"
                 >
-                  <Icon color={styles.voiceIconColor} name="mic" size={16} />
+                  <Icon color={styles.voiceIconColor} name="mic" size="md" />
                 </PressablePrimitive>
               </Box>
             </Box>
@@ -395,7 +477,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
               <Icon
                 color={styles.submitIconColor}
                 name={state.streaming ? "stop-fill" : "send"}
-                size={15}
+                size={TextScaleResolver.resolve(tokens, 15)}
               />
             </Box>
           </PressablePrimitive>

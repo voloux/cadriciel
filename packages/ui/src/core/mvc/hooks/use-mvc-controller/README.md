@@ -5,11 +5,46 @@ Instantiates a stable `BaseController` once per component mount, syncs external 
 ## Usage
 
 ```tsx
-import { useMvcController } from "@voloux/ui/core";
+import { BaseController, BaseModel, useMvcController } from "@voloux/ui/core";
+
+interface CounterState {
+  readonly count: number;
+}
+
+class CounterModel extends BaseModel<CounterState> {
+  constructor() {
+    super({ count: 0 });
+  }
+
+  increment(): void {
+    this.updateState((state) => ({ count: state.count + 1 }));
+  }
+}
+
+class CounterController extends BaseController<CounterState, CounterModel> {
+  constructor() {
+    super(new CounterModel());
+  }
+
+  increment(): void {
+    this.model.increment();
+  }
+}
 
 export function Example() {
-  const result = useMvcController();
-  return <pre>{String(result !== undefined)}</pre>;
+  const [state, controller] = useMvcController<CounterState, CounterController>(
+    () => new CounterController(),
+  );
+  return (
+    <button
+      onClick={() => {
+        controller.increment();
+      }}
+      type="button"
+    >
+      Pressed {state.count} times
+    </button>
+  );
 }
 ```
 

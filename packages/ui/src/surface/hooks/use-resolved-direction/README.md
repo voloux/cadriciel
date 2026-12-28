@@ -8,8 +8,9 @@ Resolves effective `ltr` or `rtl` reading direction from configuration and ambie
 import { useResolvedDirection } from "@voloux/ui/surface";
 
 export function Example() {
-  const result = useResolvedDirection("auto");
-  return <pre>{String(result !== undefined)}</pre>;
+  // Reads the `dir` attribute of the page.
+  const direction = useResolvedDirection("auto");
+  return <p>{direction === "rtl" ? "Right to left" : "Left to right"}</p>;
 }
 ```
 

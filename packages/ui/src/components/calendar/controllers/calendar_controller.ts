@@ -1,10 +1,13 @@
-import { TemporalController } from "@voloux/ui/core";
+import { TemporalController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
+import { CALENDAR_PERIOD_COLUMNS } from "../constants/calendar_period_columns.js";
 import { CalendarModel } from "../models/calendar_model.js";
+import { clampIsoDate } from "../utils/clamp_iso_date.js";
 import { formatIsoDate } from "../utils/format_iso_date.js";
 import { parseIsoDate } from "../utils/parse_iso_date.js";
 import { shiftIsoDate } from "../utils/shift_iso_date.js";
+import { shiftIsoMonth } from "../utils/shift_iso_month.js";
 
 import type { HapticEvent } from "@voloux/ui/motion";
 
@@ -46,6 +49,24 @@ export class CalendarController extends TemporalController<CalendarModel> {
     return map;
   }
 
+  /** How many months or years a key moves on in their view. */
+  static #resolvePeriodStep(
+    key: string,
+    options: { readonly column: number; readonly isRtl: boolean; readonly pageSize: number },
+  ): number | null {
+    const steps: Readonly<Record<string, number>> = {
+      ArrowDown: CALENDAR_PERIOD_COLUMNS,
+      ArrowLeft: options.isRtl ? 1 : -1,
+      ArrowRight: options.isRtl ? -1 : 1,
+      ArrowUp: -CALENDAR_PERIOD_COLUMNS,
+      End: CALENDAR_PERIOD_COLUMNS - 1 - options.column,
+      Home: -options.column,
+      PageDown: options.pageSize,
+      PageUp: -options.pageSize,
+    };
+    return steps[key] ?? null;
+  }
+
   override getState(): Readonly<CalendarState> {
     return this.model.getState();
   }
@@ -71,8 +92,11 @@ export class CalendarController extends TemporalController<CalendarModel> {
   }
 
   updateView(nextView: CalendarView, onViewChange?: (view: CalendarView) => void): void {
+    const { activeView } = this.getState();
     this.model.setCalendarView(nextView);
-    onViewChange?.(nextView);
+    if (nextView !== activeView) {
+      onViewChange?.(nextView);
+    }
   }
 
   selectCalendarDate(
@@ -100,6 +124,7 @@ export class CalendarController extends TemporalController<CalendarModel> {
     },
   ): void {
     callbacks?.onHaptic?.("impactLight");
+    this.#pendingFocusIso = null;
     this.model.setNavDirection(direction === 1 ? "left" : "right");
     const state = this.model.getState();
     if (state.activeView === "month") {
@@ -117,7 +142,37 @@ export class CalendarController extends TemporalController<CalendarModel> {
     );
   }
 
+  /** Goes from a month to its days, or from a year to its months, and takes the focus along. */
+  openPeriod(
+    isoDate: string,
+    context: {
+      readonly dayNodes: ReadonlyMap<string, unknown>;
+      readonly onMonthChange?: ((year: number, month: number) => void) | undefined;
+      readonly onViewChange?: ((view: CalendarView) => void) | undefined;
+    },
+  ): void {
+    const parsed = parseIsoDate(isoDate);
+    if (parsed === null) {
+      return;
+    }
+    const { activeView, viewMonth } = this.model.getState();
+    const isMonth = activeView === "year";
+    const node = context.dayNodes.get(isoDate);
+    const hasFocus = node !== undefined && DomInteractionController.getActiveElement(node) === node;
+    const targetIso = isMonth
+      ? this.model.resolveStartDay(parsed.year, parsed.month)
+      : formatIsoDate(parsed.year, viewMonth, 1);
+    this.updateYearMonth(parsed.year, isMonth ? parsed.month : viewMonth, context.onMonthChange);
+    this.updateView(isMonth ? "month" : "year", context.onViewChange);
+    if (isMonth) {
+      this.model.setFocusedIso(targetIso);
+    }
+    // The pressed month or year goes away with its view.
+    this.#pendingFocusIso = hasFocus ? targetIso : null;
+  }
+
   drillUp(onViewChange?: (view: CalendarView) => void): void {
+    this.#pendingFocusIso = null;
     const { activeView } = this.model.getState();
     if (activeView === "month") {
       this.updateView("year", onViewChange);
@@ -138,7 +193,8 @@ export class CalendarController extends TemporalController<CalendarModel> {
     readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
   }): void {
     const state = this.model.getState();
-    const parsed = parseIsoDate(state.todayIso);
+    const todayIso = this.model.readToday();
+    const parsed = parseIsoDate(todayIso);
     if (parsed === null) {
       return;
     }
@@ -150,14 +206,14 @@ export class CalendarController extends TemporalController<CalendarModel> {
     if (state.activeView !== "month") {
       this.updateView("month", callbacks.onViewChange);
     }
-    this.model.setFocusedIso(state.todayIso);
-    const existingNode = callbacks.dayNodes.get(state.todayIso);
+    this.model.setFocusedIso(todayIso);
+    const existingNode = callbacks.dayNodes.get(todayIso);
     if (existingNode !== undefined && staysInPlace) {
       DomInteractionController.focusDomElement(existingNode);
     } else {
-      this.#pendingFocusIso = state.todayIso;
+      this.#pendingFocusIso = todayIso;
     }
-    this.selectCalendarDate(state.todayIso, {
+    this.selectCalendarDate(todayIso, {
       onSelectDate: callbacks.onSelectDate,
       onHaptic: callbacks.onHaptic,
     });
@@ -172,6 +228,9 @@ export class CalendarController extends TemporalController<CalendarModel> {
       readonly onMonthChange?: ((year: number, month: number) => void) | undefined;
     },
   ): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     const state = this.model.getState();
     const horizontalDayDelta = context.isRtl ? -1 : 1;
     let nextIso: string | null = null;
@@ -199,17 +258,9 @@ export class CalendarController extends TemporalController<CalendarModel> {
         nextIso = shiftIsoDate(isoDate, 6 - offsetFromStart);
       }
     } else if (event.key === "PageUp") {
-      const parsed = parseIsoDate(isoDate);
-      if (parsed !== null) {
-        const prev = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day));
-        nextIso = formatIsoDate(prev.getUTCFullYear(), prev.getUTCMonth(), prev.getUTCDate());
-      }
+      nextIso = shiftIsoMonth(isoDate, -1);
     } else if (event.key === "PageDown") {
-      const parsed = parseIsoDate(isoDate);
-      if (parsed !== null) {
-        const next = new Date(Date.UTC(parsed.year, parsed.month + 1, parsed.day));
-        nextIso = formatIsoDate(next.getUTCFullYear(), next.getUTCMonth(), next.getUTCDate());
-      }
+      nextIso = shiftIsoMonth(isoDate, 1);
     }
 
     if (nextIso === null) {
@@ -217,14 +268,7 @@ export class CalendarController extends TemporalController<CalendarModel> {
     }
     event.preventDefault();
 
-    const minDate = this.model.getMinDate();
-    const maxDate = this.model.getMaxDate();
-    if (minDate !== undefined && parseIsoDate(minDate) !== null && nextIso < minDate) {
-      nextIso = minDate;
-    }
-    if (maxDate !== undefined && parseIsoDate(maxDate) !== null && nextIso > maxDate) {
-      nextIso = maxDate;
-    }
+    nextIso = clampIsoDate(nextIso, this.model.getMinDate(), this.model.getMaxDate());
     if (nextIso === isoDate) {
       return;
     }
@@ -245,6 +289,54 @@ export class CalendarController extends TemporalController<CalendarModel> {
     }
   }
 
+  /** Moves the focus through the months of a year, or through the years of a decade. */
+  handlePeriodKeyDown(
+    isoDate: string,
+    event: CalendarKeyEvent,
+    context: {
+      readonly isRtl: boolean;
+      readonly dayNodes: ReadonlyMap<string, unknown>;
+      readonly onMonthChange?: ((year: number, month: number) => void) | undefined;
+    },
+  ): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
+    const { activeView, decadeStart, grid, viewMonth, viewYear } = this.model.getState();
+    const isYearView = activeView === "year";
+    const index = grid.cells.findIndex((cell) => cell.isoDate === isoDate);
+    const step = CalendarController.#resolvePeriodStep(event.key, {
+      column: index % CALENDAR_PERIOD_COLUMNS,
+      isRtl: context.isRtl,
+      pageSize: isYearView ? 12 : 10,
+    });
+    if (step === null) {
+      return;
+    }
+    event.preventDefault();
+
+    const next = parseIsoDate(
+      clampIsoDate(
+        shiftIsoMonth(isoDate, isYearView ? step : step * 12),
+        this.model.getMinDate(),
+        this.model.getMaxDate(),
+      ),
+    );
+    if (next === null) {
+      return;
+    }
+    const nextIso = formatIsoDate(next.year, isYearView ? next.month : 0, 1);
+    const nextViewYear = isYearView
+      ? next.year
+      : viewYear + Math.floor(next.year / 10) * 10 - decadeStart;
+    if (nextViewYear === viewYear) {
+      DomInteractionController.focusDomElement(context.dayNodes.get(nextIso));
+      return;
+    }
+    this.#pendingFocusIso = nextIso;
+    this.updateYearMonth(nextViewYear, viewMonth, context.onMonthChange);
+  }
+
   flushPendingFocus(dayNodes: ReadonlyMap<string, unknown>): void {
     const targetIso = this.#pendingFocusIso;
     if (targetIso === null) {
@@ -255,6 +347,15 @@ export class CalendarController extends TemporalController<CalendarModel> {
       this.#pendingFocusIso = null;
       DomInteractionController.focusDomElement(node);
     }
+  }
+
+  /** Moves the focus to the day that Tab reaches (the selected one, or today), or to the month. */
+  focusCurrentDay(dayNodes: ReadonlyMap<string, unknown>): void {
+    DomInteractionController.focusDomElement(dayNodes.get(this.model.getState().tabTargetIso));
+  }
+
+  focusPeriod(iso: string): void {
+    this.model.setFocusedPeriodIso(iso);
   }
 
   setHoveredIso(iso: string | null): void {

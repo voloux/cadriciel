@@ -1,5 +1,7 @@
 import { ChartScaleEngine } from "@voloux/ui/core";
 
+import { ChartGeometry } from "./chart_geometry.js";
+
 import type { ChartSeries } from "../types/chart_series.js";
 import type { ChartType } from "../types/chart_type.js";
 import type { ChartVectorPath } from "../types/chart_vector_path.js";
@@ -96,7 +98,7 @@ export class ChartPathBuilder {
           outerRadius,
           innerRadius,
           mid,
-          startAngle + Math.PI * 1.998,
+          startAngle + Math.PI * 2,
         ),
       ].join(" ");
     }
@@ -191,7 +193,7 @@ export class ChartPathBuilder {
           opacity: activeIndex === null || activeIndex === i ? 1 : 0.45,
           transformOrigin: "center",
           animation: shouldAnimate
-            ? `vx-scale-in var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease) ${String(delayMs)}ms both`
+            ? `vx-scale-in var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease) ${String(delayMs)}ms backwards`
             : undefined,
           transition: shouldAnimate
             ? "stroke-dashoffset var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
@@ -203,12 +205,12 @@ export class ChartPathBuilder {
     }
 
     const isSparkline = type === "sparkline";
-    const padX = isSparkline ? 4 : 24;
-    const padY = isSparkline ? 4 : 16;
-    const plotLeft = padX;
-    const plotRight = Math.max(plotLeft + 10, width - padX);
-    const plotTop = padY;
-    const plotBottom = Math.max(plotTop + 10, height - padY);
+    const {
+      left: plotLeft,
+      right: plotRight,
+      top: plotTop,
+      bottom: plotBottom,
+    } = ChartGeometry.resolvePlot(type, width, height);
     const plotWidth = plotRight - plotLeft;
 
     const allValues: number[] = [];
@@ -278,7 +280,7 @@ export class ChartPathBuilder {
             opacity: activeIndex === null || activeIndex === i ? 0.92 : 0.45,
             transformOrigin: "bottom center",
             animation: shouldAnimate
-              ? `vx-scale-in var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease) ${String(barDelayMs)}ms both`
+              ? `vx-scale-in var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease) ${String(barDelayMs)}ms backwards`
               : undefined,
             transition: shouldAnimate
               ? "opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"

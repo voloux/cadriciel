@@ -1,9 +1,14 @@
 import { MotionView } from "@voloux/ui/motion";
 import { TextPrimitive } from "@voloux/ui/primitives";
-import { InteractiveSurface } from "@voloux/ui/surface";
+import { InteractiveSurface, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
-import { IconSlot } from "../../../shared/index.js";
+import {
+  ControlLabelStyleResolver,
+  IconSlot,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { FloatingActionButtonController } from "../controllers/floating_action_button_controller.js";
 
 import type { ReactElement } from "react";
@@ -22,13 +27,16 @@ export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
     fontSize,
     lineHeight,
     fontWeight,
-    radiusFull,
+    radius,
     gap,
+    maxWidth,
     paddingInline,
     testId,
     onSelect,
   } = props;
 
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
   const staggerIndex = exiting ? Math.max(0, totalCount - 1 - index) : index;
   const staggerDelay = useStaggerDelay(staggerIndex, {
     stepMs: exiting ? 30 : 45,
@@ -45,12 +53,7 @@ export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
 
   return (
     <MotionView
-      style={{
-        display: "inline-flex",
-        pointerEvents: exiting ? "none" : undefined,
-        animation: itemAnimation,
-        animationDelay: staggerDelay,
-      }}
+      style={{ display: "inline-flex", maxWidth, pointerEvents: exiting ? "none" : undefined }}
       tier="micro"
     >
       <InteractiveSurface
@@ -61,7 +64,7 @@ export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
         onPress={() => {
           onSelect(action);
         }}
-        radius={radiusFull}
+        radius={radius}
         style={{
           display: "inline-flex",
           flexDirection: "row",
@@ -69,22 +72,27 @@ export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
           gap,
           minHeight: FloatingActionButtonController.FAB_ACTION_SIZE_PX,
           paddingInline,
+          ...ControlLabelStyleResolver.CONTROL,
+          animation: itemAnimation,
+          animationDelay: staggerDelay,
         }}
         testID={testId}
         tier="floating"
         tone={action.tone ?? "neutral"}
       >
-        <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-          <IconSlot icon={action.icon} size={18} />
+        <TextPrimitive as="span" style={ControlLabelStyleResolver.ICON}>
+          <IconSlot icon={action.icon} size={TextScaleResolver.resolve(tokens, 18)} />
         </TextPrimitive>
         <TextPrimitive
           as="span"
+          numberOfLines={1}
           style={{
+            ...ControlLabelStyleResolver.WRAPPER,
             fontFamily,
             fontSize,
             lineHeight: `${String(lineHeight)}px`,
             fontWeight,
-            whiteSpace: "nowrap",
+            ...UiLabelStyleResolver.resolveButton(config),
           }}
         >
           {action.label}

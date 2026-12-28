@@ -1,4 +1,5 @@
 import { ContrastGuardModel } from "../models/contrast_guard_model.js";
+import { OklchColorModel } from "../models/oklch_color_model.js";
 
 import type { CompiledTokenSet } from "../types/compiled_token_set.js";
 import type { ContrastAuditEntry } from "../types/contrast_audit_entry.js";
@@ -56,12 +57,23 @@ export class ContrastAuditController {
       });
     };
 
-    check("foreground/canvas", schemeTokens.foreground, schemeTokens.canvas, "text");
-    check("foregroundMuted/canvas", schemeTokens.foregroundMuted, schemeTokens.canvas, "text");
-    check("foreground/surface", schemeTokens.foreground, schemeTokens.surface, "text");
+    // Text is drawn on every one of these fills: page, cards and overlays, and recessed fields.
+    const { canvas, surface, surfaceRecessed } = schemeTokens;
+    const textFills = [
+      ["canvas", canvas],
+      ["surface", OklchColorModel.compositeOver(surface, canvas)],
+      ["surfaceRecessed", OklchColorModel.compositeOver(surfaceRecessed, canvas)],
+    ] as const;
+    for (const [fillName, fill] of textFills) {
+      check(`foreground/${fillName}`, schemeTokens.foreground, fill, "text");
+      check(`foregroundMuted/${fillName}`, schemeTokens.foregroundMuted, fill, "text");
+    }
     check("focusRing/canvas", schemeTokens.focusRing, schemeTokens.canvas, "ui");
     for (const tone of ContrastAuditController.TONES) {
       const ramp = schemeTokens.ramps[tone];
+      for (const [fillName, fill] of textFills) {
+        check(`${tone}.step11/${fillName}`, ramp.step11, fill, "text");
+      }
       check(`${tone}.onSolid/${tone}.step9`, ramp.onSolid, ramp.step9, "text");
       check(`${tone}.onSolid/${tone}.step10`, ramp.onSolid, ramp.step10, "text");
     }

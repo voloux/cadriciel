@@ -244,7 +244,7 @@ function InteractiveStatesDemo() {
               setPressCount((count) => count + 1);
             }}
           >
-            <Stack direction="horizontal" align="center" justify="between">
+            <Stack direction="horizontal" align="center" justify="between" gap="2">
               <Text weight="semibold" size="sm">
                 Option {cardId}
               </Text>

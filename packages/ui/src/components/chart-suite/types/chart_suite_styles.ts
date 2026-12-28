@@ -14,7 +14,7 @@ export interface ChartSuiteStyles {
   readonly stageStyle: PrimitiveStyle;
   readonly brushStyle?: PrimitiveStyle | undefined;
   readonly sliceOverlayStyle: PrimitiveStyle;
-  readonly sliceButtonStyle: PrimitiveStyle;
+  readonly tooltipPlaceStyle: PrimitiveStyle;
   readonly tooltipStyle: PrimitiveStyle;
   readonly tooltipTitleStyle: PrimitiveStyle;
   readonly tooltipRowStyle: PrimitiveStyle;
@@ -25,8 +25,8 @@ export interface ChartSuiteStyles {
   readonly tableDataRowStyle: PrimitiveStyle;
   readonly tableCategoryTextStyle: PrimitiveStyle;
   readonly tableValueTextStyle: PrimitiveStyle;
-  readonly chartBodyColumnStyle: PrimitiveStyle;
   readonly chartBodyRowStyle: PrimitiveStyle;
+  readonly plotColumnStyle: PrimitiveStyle;
   readonly yAxisStyle: PrimitiveStyle;
   readonly yTickBaseStyle: PrimitiveStyle;
   readonly measuredStageWrapStyle: PrimitiveStyle;

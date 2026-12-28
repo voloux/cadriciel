@@ -2,7 +2,6 @@ import { BaseModel } from "@voloux/ui/core";
 
 import type { BoundingRect } from "@voloux/ui/core";
 
-import type { CoachmarkControlId } from "../types/coachmark_control_id.js";
 import type { CoachmarkState } from "../types/coachmark_state.js";
 
 export class CoachmarkModel extends BaseModel<CoachmarkState> {
@@ -12,59 +11,35 @@ export class CoachmarkModel extends BaseModel<CoachmarkState> {
     super({
       uncontrolledStep: defaultStep,
       targetRect: null,
+      hasLookedForTarget: false,
+      isGliding: false,
       cardRect: CoachmarkModel.DEFAULT_FLOATING_RECT,
-      hoveredBtn: null,
-      focusedBtn: null,
     });
   }
 
   setUncontrolledStep(uncontrolledStep: number): void {
-    const state = this.getState();
-    if (state.uncontrolledStep !== uncontrolledStep) {
-      this.setState({ ...state, uncontrolledStep });
-    }
+    this.setState({ ...this.getState(), uncontrolledStep });
   }
 
-  setTargetRect(targetRect: BoundingRect | null): void {
-    const state = this.getState();
-    if (
-      state.targetRect === targetRect ||
-      (state.targetRect !== null &&
-        targetRect !== null &&
-        state.targetRect.x === targetRect.x &&
-        state.targetRect.y === targetRect.y &&
-        state.targetRect.width === targetRect.width &&
-        state.targetRect.height === targetRect.height)
-    ) {
-      return;
-    }
-    this.setState({ ...state, targetRect });
+  setTarget(targetRect: BoundingRect | null, isGliding: boolean): void {
+    this.setState({ ...this.getState(), targetRect, isGliding, hasLookedForTarget: true });
+  }
+
+  endGlide(): void {
+    this.setState({ ...this.getState(), isGliding: false });
+  }
+
+  restart(uncontrolledStep: number): void {
+    this.setState({
+      ...this.getState(),
+      uncontrolledStep,
+      targetRect: null,
+      isGliding: false,
+      hasLookedForTarget: false,
+    });
   }
 
   setCardRect(cardRect: BoundingRect): void {
-    const state = this.getState();
-    if (
-      state.cardRect.x === cardRect.x &&
-      state.cardRect.y === cardRect.y &&
-      state.cardRect.width === cardRect.width &&
-      state.cardRect.height === cardRect.height
-    ) {
-      return;
-    }
-    this.setState({ ...state, cardRect });
-  }
-
-  setHoveredBtn(hoveredBtn: CoachmarkControlId | null): void {
-    const state = this.getState();
-    if (state.hoveredBtn !== hoveredBtn) {
-      this.setState({ ...state, hoveredBtn });
-    }
-  }
-
-  setFocusedBtn(focusedBtn: CoachmarkControlId | null): void {
-    const state = this.getState();
-    if (state.focusedBtn !== focusedBtn) {
-      this.setState({ ...state, focusedBtn });
-    }
+    this.setState({ ...this.getState(), cardRect });
   }
 }

@@ -75,6 +75,12 @@ const meta = {
       description: "Native HTML autocomplete hint (e.g. current-password, new-password).",
       table: { category: "Behavior" },
     },
+    enterKeyHint: {
+      control: "select",
+      options: ["enter", "done", "go", "next", "previous", "search", "send"],
+      description: "What the Enter key of an on-screen keyboard says.",
+      table: { category: "Behavior" },
+    },
     emphasis: {
       control: "select",
       options: emphasisOptions,
@@ -170,11 +176,10 @@ export const ControlledWithStrengthMeter: Story = {
   render: () => <ControlledPasswordExample />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const showButton = canvas.getByRole("button", { name: "Show password" });
-    await userEvent.click(showButton);
-    const hideButton = canvas.getByRole("button", { name: "Hide password" });
-    await expect(hideButton).toBeTruthy();
-    await userEvent.click(hideButton);
-    await expect(canvas.getByRole("button", { name: "Show password" })).toBeTruthy();
+    const toggle = canvas.getByRole("button", { name: "Show password" });
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
   },
 };

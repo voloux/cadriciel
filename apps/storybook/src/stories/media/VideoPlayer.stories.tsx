@@ -49,6 +49,16 @@ const meta = {
       description: "Toggles closed captions visibility.",
       table: { category: "Accessibility" },
     },
+    captionText: {
+      control: "text",
+      description: "Caption to show right now, for an app that times its captions itself.",
+      table: { category: "Accessibility" },
+    },
+    captionsSrc: {
+      control: "text",
+      description: "URL of a WebVTT file, whose captions the player shows when they are due.",
+      table: { category: "Accessibility" },
+    },
     playbackRate: {
       control: "select",
       options: [0.5, 1, 1.25, 1.5, 2],
@@ -89,6 +99,7 @@ const meta = {
     durationSec: 245,
     initialTimeSec: 32,
     captionsEnabled: true,
+    captionText: "One set of tokens gives every product its own look.",
     playbackRate: 1,
     muted: false,
   },
@@ -107,6 +118,18 @@ export const MutedWithFastPlayback: Story = {
     muted: true,
     playbackRate: 1.5,
     captionsEnabled: true,
+  },
+};
+
+export const CaptionsFromAFile: Story = {
+  args: {
+    title: "Captions From a File",
+    initialTimeSec: 2,
+    muted: true,
+    captionText: undefined,
+    captionsSrc: sampleMedia.sampleCaptions,
+    captionsLabel: "English",
+    captionsLang: "en",
   },
 };
 
@@ -134,7 +157,7 @@ const ControlledPlaybackTelemetryDemo = () => {
         src={sampleMedia.sampleVideo}
         title="Interactive Telemetry Demo"
       />
-      <Text size="xs" tone="secondary">
+      <Text muted size="xs">
         State: {playing ? "Playing" : "Paused"} | Time: {Math.round(currentTime)}s | Rate: {rate}x |
         Audio: {muted ? "Muted" : "Unmuted"} | Captions: {captions ? "On" : "Off"}
       </Text>

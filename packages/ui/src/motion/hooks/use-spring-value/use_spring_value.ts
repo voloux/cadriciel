@@ -14,7 +14,7 @@ import type { SpringValueResult } from "../../types/spring_value_result.js";
 export function useSpringValue(options: SpringValueOptions): SpringValueResult {
   const frameMs = 16;
   const motionConfig = useContext(MotionConfigContext);
-  const webReducedMotion = useReducedMotion();
+  const webReducedMotion = useReducedMotion({ systemOnly: true });
   const systemReducedMotion = motionConfig?.systemReducedMotion ?? webReducedMotion;
 
   const initialValue = options.initialValue ?? options.target;

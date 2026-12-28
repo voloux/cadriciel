@@ -1,4 +1,8 @@
-export function formatTimeSegment(value: number): string {
+import { LocaleNumberParser } from "@voloux/ui/core";
+
+/** An hour, minute, or second in two digits, which are those of `locale`. */
+export function formatTimeSegment(value: number, locale = "en-US"): string {
   const safe = Math.max(0, Math.floor(value));
-  return safe < 10 ? `0${String(safe)}` : String(safe);
+  const options = { minimumIntegerDigits: 2, useGrouping: false };
+  return LocaleNumberParser.formatNumber(safe, locale, options).padStart(2, "0");
 }

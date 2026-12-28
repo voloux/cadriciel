@@ -1,6 +1,8 @@
 import { useCollapsible } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 
+import { FoldStyleResolver } from "../../../shared/index.js";
+
 import type { ReactElement } from "react";
 
 import type { TreeBranchChildrenProps } from "../types/tree_branch_children_props.js";
@@ -26,7 +28,7 @@ export function TreeBranchChildren(props: TreeBranchChildrenProps): ReactElement
           : "none",
       }}
     >
-      <Box style={{ overflow: "hidden", minHeight: 0 }}>
+      <Box style={FoldStyleResolver.resolveInner(collapsible.isSettled)}>
         <Box style={{ display: "flex", flexDirection: "column" }}>{children}</Box>
       </Box>
     </Box>

@@ -10,6 +10,7 @@ export interface ImageCropperStyles {
   readonly viewportStyle: PrimitiveStyle;
   readonly transformStyle: PrimitiveStyle;
   readonly imageStyle: PrimitiveStyle;
+  readonly scrimColor: string;
   readonly maskStyle: PrimitiveStyle;
   readonly dimensionHudStyle: PrimitiveStyle;
   readonly dimensionHudTextStyle: PrimitiveStyle;

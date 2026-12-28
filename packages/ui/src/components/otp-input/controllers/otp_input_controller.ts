@@ -1,8 +1,14 @@
-import { BaseController, LocaleNumberParser, OtpController } from "@voloux/ui/core";
+import {
+  BaseController,
+  LocaleNumberParser,
+  OtpController,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
 
 import { OtpInputModel } from "../models/otp_input_model.js";
 import { focusOtpCell } from "../utils/focus_otp_cell.js";
 
+import type { OtpChangeResult } from "@voloux/ui/core";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { OtpCellSlot } from "../types/otp_cell_slot.js";
@@ -67,24 +73,11 @@ export class OtpInputController extends BaseController<OtpInputState, OtpInputMo
     rawInput: string,
     cellNodes?: ReadonlyMap<number, unknown>,
   ): void {
-    const state = this.getState();
-    if (state.disabled) {
-      return;
+    const { alphanumeric, disabled } = this.getState();
+    if (!disabled) {
+      const typed = OtpInputController.normalizePastedCode(rawInput, alphanumeric);
+      this.#editCode((code) => code.setCell(index, typed), cellNodes);
     }
-    const coreController = new OtpController({
-      length: state.length,
-      alphanumeric: state.alphanumeric,
-      initialValue: state.value,
-    });
-    const wasComplete = coreController.isComplete();
-    const result = coreController.setCell(index, rawInput);
-    this.#syncResult(
-      result.value,
-      result.activeIndex,
-      wasComplete,
-      coreController.isComplete(),
-      cellNodes,
-    );
   }
 
   handleCellKeyDown(
@@ -93,25 +86,12 @@ export class OtpInputController extends BaseController<OtpInputState, OtpInputMo
     cellNodes?: ReadonlyMap<number, unknown>,
   ): void {
     const state = this.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
     if (event.key === "Backspace") {
       event.preventDefault();
-      const coreController = new OtpController({
-        length: state.length,
-        alphanumeric: state.alphanumeric,
-        initialValue: state.value,
-      });
-      const wasComplete = coreController.isComplete();
-      const result = coreController.backspace(index);
-      this.#syncResult(
-        result.value,
-        result.activeIndex,
-        wasComplete,
-        coreController.isComplete(),
-        cellNodes,
-      );
+      this.#editCode((code) => code.backspace(index), cellNodes);
       return;
     }
     if (event.key === "ArrowLeft" && index > 0) {
@@ -130,29 +110,12 @@ export class OtpInputController extends BaseController<OtpInputState, OtpInputMo
     pastedText: string,
     cellNodes?: ReadonlyMap<number, unknown>,
   ): void {
-    const state = this.getState();
-    if (state.disabled) {
-      return;
+    const { alphanumeric, disabled, length } = this.getState();
+    const pasted = OtpInputController.normalizePastedCode(pastedText, alphanumeric);
+    if (!disabled && pasted.length > 0) {
+      const startIndex = pasted.length >= length ? 0 : index;
+      this.#editCode((code) => code.setCell(startIndex, pasted), cellNodes);
     }
-    const cleaned = OtpInputController.normalizePastedCode(pastedText, state.alphanumeric);
-    if (cleaned.length === 0) {
-      return;
-    }
-    const coreController = new OtpController({
-      length: state.length,
-      alphanumeric: state.alphanumeric,
-      initialValue: state.value,
-    });
-    const wasComplete = coreController.isComplete();
-    const startIndex = cleaned.length >= state.length ? 0 : index;
-    const result = coreController.setCell(startIndex, cleaned);
-    this.#syncResult(
-      result.value,
-      result.activeIndex,
-      wasComplete,
-      coreController.isComplete(),
-      cellNodes,
-    );
   }
 
   handleCellFocus(index: number): void {
@@ -163,18 +126,21 @@ export class OtpInputController extends BaseController<OtpInputState, OtpInputMo
     this.model.clearFocusedIndex(index);
   }
 
-  #syncResult(
-    nextValue: string,
-    nextActiveIndex: number,
-    wasComplete: boolean,
-    nowComplete: boolean,
+  #editCode(
+    edit: (code: OtpController) => OtpChangeResult,
     cellNodes?: ReadonlyMap<number, unknown>,
   ): void {
-    this.model.applyValue(nextValue);
-    this.#onChange?.(nextValue);
-    if (nowComplete && !wasComplete) {
-      this.#onComplete?.(nextValue);
+    const { alphanumeric, length, value } = this.getState();
+    const code = new OtpController({ length, alphanumeric, initialValue: value });
+    const result = edit(code);
+    this.model.applyValue(result.value);
+    if (result.value !== value) {
+      this.#onChange?.(result.value);
+      // Replacing a digit of a full code makes another one that is as full.
+      if (code.isComplete()) {
+        this.#onComplete?.(result.value);
+      }
     }
-    focusOtpCell(cellNodes?.get(nextActiveIndex));
+    focusOtpCell(cellNodes?.get(result.activeIndex));
   }
 }

@@ -1,17 +1,15 @@
 import { useEffect, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
-import {
-  Box,
-  Icon,
-  PressablePrimitive,
-  TextInputPrimitive,
-  TextPrimitive,
-} from "@voloux/ui/primitives";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
+import { DomInteractionController, FoldStyleResolver } from "../../../shared/index.js";
+import { FormFieldContext } from "../../form-field/index.js";
+import { TextField } from "../../text-field/index.js";
 import { CommentItemController } from "../controllers/comment_item_controller.js";
 import { CommentItemStyleResolver } from "../styles/comment_item_style_resolver.js";
 import { countNestedReplies } from "../utils/count_nested_replies.js";
@@ -24,6 +22,7 @@ import type { CommentItemState } from "../types/comment_item_state.js";
 export function CommentItem(props: CommentItemProps): ReactElement {
   const { comment, depth, index = 0, collapsedIds, onReply, onToggleCollapse, testId } = props;
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const systemReducedMotion = useReducedMotion();
@@ -62,6 +61,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
     resolved,
     isCollapsed,
     canSubmitReply,
+    hasReactions: reactions.length > 0,
     reducedMotion,
     staggerDelay,
   });
@@ -101,6 +101,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
             <PressablePrimitive
               ariaLabel={resolved ? "Reopen comment thread" : "Resolve comment thread"}
               ariaPressed={resolved}
+              expandHitTarget
               onPress={() => {
                 props.onToggleResolve?.(comment.id, !resolved);
               }}
@@ -108,7 +109,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
               testId={testId !== undefined ? `${testId}-resolve-${comment.id}` : undefined}
               type="button"
             >
-              <Icon color={styles.resolveIconColor} name="check-lg" size={12} />
+              <Icon color={styles.resolveIconColor} name="check-lg" size="xs" />
               <TextPrimitive as="span" style={styles.resolveButtonTextStyle}>
                 {resolved ? "Resolved" : "Resolve"}
               </TextPrimitive>
@@ -154,6 +155,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
           {props.onReply !== undefined ? (
             <PressablePrimitive
               ariaExpanded={state.replyOpen}
+              expandHitTarget
               onPress={() => {
                 controller.toggleReplyOpen();
               }}
@@ -163,7 +165,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
               type="button"
             >
               <TextPrimitive as="span" style={styles.replyToggleTextStyle}>
-                {state.replyOpen ? "Cancel" : "Reply"}
+                {state.replyOpen ? messages.cancel : "Reply"}
               </TextPrimitive>
             </PressablePrimitive>
           ) : null}
@@ -171,23 +173,28 @@ export function CommentItem(props: CommentItemProps): ReactElement {
 
         {state.replyOpen ? (
           <Box
+            onKeyDown={DomInteractionController.keepEnter}
             style={styles.replyComposerRowStyle}
             testId={testId !== undefined ? `${testId}-reply-composer-${comment.id}` : undefined}
           >
-            <TextInputPrimitive
-              ariaLabel={`Reply to ${comment.author}`}
-              onChangeText={(nextDraft) => {
-                controller.setReplyDraft(nextDraft);
-              }}
-              onSubmit={() => {
-                controller.submitReply(comment.id, onReply, replyToggleRef.current);
-              }}
-              placeholder="Write a reply..."
-              ref={replyInputRef}
-              style={styles.replyInputStyle}
-              testId={testId !== undefined ? `${testId}-reply-input-${comment.id}` : undefined}
-              value={state.replyDraft}
-            />
+            <FormFieldContext value={undefined}>
+              <TextField
+                ariaLabel={`Reply to ${comment.author}`}
+                enterKeyHint="send"
+                onChange={(nextDraft) => {
+                  controller.setReplyDraft(nextDraft);
+                }}
+                onSubmit={() => {
+                  controller.submitReply(comment.id, onReply, replyToggleRef.current);
+                }}
+                placeholder="Write a reply..."
+                ref={replyInputRef}
+                size="sm"
+                style={{ flex: 1, minWidth: 0 }}
+                testId={testId !== undefined ? `${testId}-reply-input-${comment.id}` : undefined}
+                value={state.replyDraft}
+              />
+            </FormFieldContext>
             <PressablePrimitive
               disabled={!canSubmitReply}
               onPress={() => {
@@ -227,6 +234,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
           <Box style={styles.repliesColumnStyle}>
             {isCollapsed ? (
               <PressablePrimitive
+                expandHitTarget
                 onPress={() => {
                   onToggleCollapse(comment.id);
                 }}
@@ -248,7 +256,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
                   transition: repliesCollapsible.containerStyle.transition,
                 }}
               >
-                <Box style={styles.repliesInnerStyle}>
+                <Box style={FoldStyleResolver.resolveInner(repliesCollapsible.isSettled)}>
                   <Box as="ul" style={styles.repliesListStyle}>
                     {replies.map((reply, replyIdx) => (
                       <CommentItem

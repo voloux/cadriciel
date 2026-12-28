@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { composeRefs, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
@@ -7,10 +7,12 @@ import {
   Box,
   FocusScopePrimitive,
   Icon,
+  MeasuredView,
   MediaPrimitive,
   PortalPrimitive,
   PressablePrimitive,
   SafeAreaPrimitive,
+  ScrollViewPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
 import {
@@ -20,24 +22,31 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { ColorSpaceController } from "@voloux/ui/tokens";
+import { ColorSpaceController, TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { usePinchPanZoom } from "../../../hooks/use-pinch-pan-zoom/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { defaultLightboxMaxZoom } from "../constants/default_lightbox_max_zoom.js";
 import { defaultLightboxMinZoom } from "../constants/default_lightbox_min_zoom.js";
 import { defaultLightboxZoomStep } from "../constants/default_lightbox_zoom_step.js";
 import { LightboxController } from "../controllers/lightbox_controller.js";
+import { LightboxPicture } from "./LightboxPicture.js";
 
 import type { ReactElement } from "react";
 
+import type { BoundingRect } from "@voloux/ui/core";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { LightboxKeyEvent } from "../types/lightbox_key_event.js";
+import type { LightboxPoint } from "../types/lightbox_point.js";
 import type { LightboxPointerEvent } from "../types/lightbox_pointer_event.js";
 import type { LightboxProps } from "../types/lightbox_props.js";
 import type { LightboxState } from "../types/lightbox_state.js";
@@ -68,6 +77,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
 
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
+  const roundRadius = ButtonRadiusResolver.resolveRound(tokens);
   const scheme = useColorScheme();
   const { direction, reducedTransparency } = useVolouxContext();
   const { messages } = useVolouxMessages();
@@ -114,7 +124,22 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
   const presence = usePresence(open, { exitDurationMs: 160, elementRef: rootRef });
   const isExiting = presence.phase === "exiting";
 
-  const { activeIndex, slideDirection, zoom, panX, panY } = state;
+  const { activeIndex, slideDirection, zoom, panX, panY, viewport } = state;
+
+  const filmstripRef = useRef<unknown>(null);
+  const activeThumbnailRef = useRef<unknown>(null);
+  useEffect(() => {
+    if (open) {
+      LightboxController.revealActiveThumbnail({
+        filmstrip: filmstripRef.current,
+        thumbnail: activeThumbnailRef.current,
+        reducedMotion: isMotionReduced,
+      });
+    }
+  }, [activeIndex, isMotionReduced, open]);
+  const { focusRing } = config.interaction;
+  // The strip clips what it scrolls, so it leaves room for the ring and the enlarged thumbnail.
+  const thumbnailRingRoom = focusRing.width + focusRing.offset + 2;
 
   const triggerSelectionTactile = useCallback((): void => {
     tactile.trigger("selection");
@@ -137,6 +162,10 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
 
   const handleClose = useCallback((): void => {
     controller.requestClose(triggerImpactLight);
+  }, [controller, triggerImpactLight]);
+
+  const handleEscape = useCallback((): void => {
+    controller.requestClose(triggerImpactLight, "escape-key");
   }, [controller, triggerImpactLight]);
 
   const handleNext = useCallback((): void => {
@@ -169,9 +198,17 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
     [controller],
   );
 
-  const handlePinchDoubleTap = useCallback((): void => {
-    controller.handlePinchDoubleTap(Date.now());
-  }, [controller]);
+  const handlePinchDoubleTap = useCallback(
+    (clientX: number, clientY: number): void => {
+      controller.handlePinchDoubleTap(Date.now(), { clientX, clientY });
+    },
+    [controller],
+  );
+
+  const limitPan = useCallback(
+    (pan: LightboxPoint, nextZoom: number): LightboxPoint => controller.limitPan(pan, nextZoom),
+    [controller],
+  );
 
   const pinchPan = usePinchPanZoom({
     zoom,
@@ -179,6 +216,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
     maxZoom,
     panX,
     panY,
+    limitPan,
     onZoomChange: handlePinchZoomChange,
     onPanChange: handlePinchPanChange,
     onDoubleTap: handlePinchDoubleTap,
@@ -205,75 +243,55 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
     allowPositive: true,
     allowNegative: false,
     onSwipeCommit: () => {
-      handleClose();
+      controller.requestClose(triggerImpactLight, "swipe-dismiss");
     },
   });
 
-  const handleStagePointerDown = useCallback(
+  const handleViewportPointerDown = useCallback(
     (event: LightboxPointerEvent): void => {
-      controller.handleContentPointerDown();
+      controller.handleViewportPointerDown();
       event.stopPropagation();
-      const pointerPayload = {
-        pointerId: event.pointerId ?? 0,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        currentTarget: event.currentTarget,
-      };
-      pinchPan.handlers.onPointerDown(pointerPayload);
+      pinchPan.handlers.onPointerDown(event);
       if (isUnzoomed) {
-        horizontalSwipe.handlers.onPointerDown(pointerPayload);
-        verticalSwipe.handlers.onPointerDown(pointerPayload);
+        horizontalSwipe.handlers.onPointerDown(event);
+        verticalSwipe.handlers.onPointerDown(event);
       }
     },
     [controller, horizontalSwipe.handlers, isUnzoomed, pinchPan.handlers, verticalSwipe.handlers],
   );
 
-  const handleStagePointerMove = useCallback(
+  const handleViewportPointerMove = useCallback(
     (event: LightboxPointerEvent): void => {
-      const pointerPayload = {
-        pointerId: event.pointerId ?? 0,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        currentTarget: event.currentTarget,
-      };
-      pinchPan.handlers.onPointerMove(pointerPayload);
+      pinchPan.handlers.onPointerMove(event);
       if (isUnzoomed) {
-        horizontalSwipe.handlers.onPointerMove(pointerPayload);
-        verticalSwipe.handlers.onPointerMove(pointerPayload);
+        horizontalSwipe.handlers.onPointerMove(event);
+        verticalSwipe.handlers.onPointerMove(event);
       }
     },
     [horizontalSwipe.handlers, isUnzoomed, pinchPan.handlers, verticalSwipe.handlers],
   );
 
-  const handleStagePointerUp = useCallback(
+  const handleViewportPointerUp = useCallback(
     (event: LightboxPointerEvent): void => {
-      const pointerPayload = {
-        pointerId: event.pointerId ?? 0,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        currentTarget: event.currentTarget,
-      };
-      pinchPan.handlers.onPointerUp(pointerPayload);
-      horizontalSwipe.handlers.onPointerUp(pointerPayload);
-      verticalSwipe.handlers.onPointerUp(pointerPayload);
+      pinchPan.handlers.onPointerUp(event);
+      horizontalSwipe.handlers.onPointerUp(event);
+      verticalSwipe.handlers.onPointerUp(event);
     },
     [horizontalSwipe.handlers, pinchPan.handlers, verticalSwipe.handlers],
   );
 
-  const handleStagePointerCancel = useCallback(
+  const handleViewportPointerCancel = useCallback(
     (event: LightboxPointerEvent): void => {
-      const pointerPayload = {
-        pointerId: event.pointerId ?? 0,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        currentTarget: event.currentTarget,
-      };
-      pinchPan.handlers.onPointerCancel(pointerPayload);
-      horizontalSwipe.handlers.onPointerCancel(pointerPayload);
-      verticalSwipe.handlers.onPointerCancel(pointerPayload);
+      pinchPan.handlers.onPointerCancel(event);
+      horizontalSwipe.handlers.onPointerCancel(event);
+      verticalSwipe.handlers.onPointerCancel(event);
     },
     [horizontalSwipe.handlers, pinchPan.handlers, verticalSwipe.handlers],
   );
+
+  const handlePicturePointerDown = useCallback((): void => {
+    controller.handlePicturePointerDown();
+  }, [controller]);
 
   const handleBackdropPointerDown = useCallback((): void => {
     controller.handleBackdropPointerDown();
@@ -300,9 +318,31 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
   );
 
   const handleStageClick = useCallback(
-    (event: { readonly stopPropagation: () => void }): void => {
+    (event: LightboxPointerEvent): void => {
       event.stopPropagation();
-      controller.handleStageClick(Date.now());
+      controller.handleStageClick(Date.now(), event);
+    },
+    [controller],
+  );
+
+  const handleViewportClick = useCallback(
+    (event: LightboxPointerEvent): void => {
+      event.stopPropagation();
+      controller.handleViewportClick(Date.now(), event, triggerImpactLight);
+    },
+    [controller, triggerImpactLight],
+  );
+
+  const handleViewportMeasure = useCallback(
+    (rect: BoundingRect): void => {
+      controller.handleViewportMeasure(rect);
+    },
+    [controller],
+  );
+
+  const handlePictureMeasure = useCallback(
+    (rect: BoundingRect): void => {
+      controller.handlePictureMeasure(rect);
     },
     [controller],
   );
@@ -371,6 +411,19 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
   const shouldShowThumbnails = showThumbnails ?? items.length > 1;
   const zoomPercent = `${String(Math.round(zoom * 100))}%`;
 
+  const panRoom = LightboxController.resolvePanRoom(state);
+  const canPan = !isUnzoomed && (panRoom === null || panRoom.x > 0 || panRoom.y > 0);
+  let viewportCursor: PrimitiveStyle["cursor"];
+  if (canPan) {
+    viewportCursor = pinchPan.isPanning ? "grabbing" : "grab";
+  }
+  // Low windows, such as phones held sideways, leave the picture less room than its usual share.
+  const pictureGap = tokens.spacing["2"] ?? 8;
+  const pictureMaxHeight =
+    viewport !== null && viewport.height > 0
+      ? `min(70vh, ${String(Math.max(0, Math.floor(viewport.height) - pictureGap * 2))}px)`
+      : "70vh";
+
   let slideAnimation: string | undefined;
   if (!isMotionReduced) {
     if (slideDirection === "next") {
@@ -389,7 +442,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
     <PortalPrimitive
       disabled={portalDisabled}
       layer={config.layout.zIndex.modal}
-      onRequestClose={handleClose}
+      onRequestClose={open ? handleClose : undefined}
       visible={presence.isMounted}
     >
       <Box
@@ -407,9 +460,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
           autoFocus
           finalFocusRef={finalFocusRef}
           initialFocusRef={initialFocusRef}
-          onEscapeKeyDown={() => {
-            controller.requestClose(triggerImpactLight, "escape-key");
-          }}
+          onEscapeKeyDown={open ? handleEscape : undefined}
           restoreFocus
           style={{
             display: "flex",
@@ -488,13 +539,13 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                     disabled={zoom <= minZoom}
                     emphasis="solid"
                     onPress={handleZoomOut}
-                    radius={tokens.radii.full}
+                    radius={roundRadius}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      width: 36,
-                      height: 36,
+                      width: TextScaleResolver.resolveRoom(tokens, 36),
+                      height: TextScaleResolver.resolveRoom(tokens, 36),
                       padding: 0,
                     }}
                     testID={testId !== undefined ? `${testId}-zoom-out` : undefined}
@@ -505,7 +556,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                       as="span"
                       style={{ display: "inline-flex", alignItems: "center" }}
                     >
-                      <Icon name="dash-lg" size={16} />
+                      <Icon name="dash-lg" size="md" />
                     </TextPrimitive>
                   </InteractiveSurface>
 
@@ -516,7 +567,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                       fontSize: tokens.typography.xs.fontSize,
                       fontVariantNumeric: "tabular-nums",
                       color: overlayFg,
-                      minWidth: 44,
+                      minWidth: TextScaleResolver.resolveRoom(tokens, 44),
                       textAlign: "center",
                     }}
                     testId={testId !== undefined ? `${testId}-zoom-level` : undefined}
@@ -530,13 +581,13 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                     disabled={zoom >= maxZoom}
                     emphasis="solid"
                     onPress={handleZoomIn}
-                    radius={tokens.radii.full}
+                    radius={roundRadius}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      width: 36,
-                      height: 36,
+                      width: TextScaleResolver.resolveRoom(tokens, 36),
+                      height: TextScaleResolver.resolveRoom(tokens, 36),
                       padding: 0,
                     }}
                     testID={testId !== undefined ? `${testId}-zoom-in` : undefined}
@@ -547,7 +598,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                       as="span"
                       style={{ display: "inline-flex", alignItems: "center" }}
                     >
-                      <Icon name="plus-lg" size={16} />
+                      <Icon name="plus-lg" size="md" />
                     </TextPrimitive>
                   </InteractiveSurface>
 
@@ -557,13 +608,13 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                     emphasis="solid"
                     expandHitTarget
                     onPress={handleClose}
-                    radius={tokens.radii.full}
+                    radius={roundRadius}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      width: 36,
-                      height: 36,
+                      width: TextScaleResolver.resolveRoom(tokens, 36),
+                      height: TextScaleResolver.resolveRoom(tokens, 36),
                       padding: 0,
                     }}
                     testID={testId !== undefined ? `${testId}-close` : undefined}
@@ -574,164 +625,158 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                       as="span"
                       style={{ display: "inline-flex", alignItems: "center" }}
                     >
-                      <Icon name="x-lg" size={16} />
+                      <Icon name="x-lg" size="md" />
                     </TextPrimitive>
                   </InteractiveSurface>
                 </Box>
               </Box>
 
-              <Box
-                style={{
-                  position: "relative",
-                  display: "flex",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flex: 1,
-                  overflow: "hidden",
-                  paddingInline: tokens.spacing["4"] ?? 16,
-                }}
+              <MeasuredView
+                onMeasure={handleViewportMeasure}
+                style={{ display: "flex", flexDirection: "column", flex: 1, overflow: "hidden" }}
               >
-                {items.length > 1 ? (
-                  <Box
-                    onClick={handleContentClick}
-                    onPointerDown={handleContentPointerDown}
-                    style={{
-                      position: "absolute",
-                      insetInlineStart: tokens.spacing["4"] ?? 16,
-                      zIndex: 2,
-                    }}
-                  >
-                    <InteractiveSurface
-                      accessibilityLabel={messages.previous}
-                      accessibilityRole="button"
-                      emphasis="solid"
-                      expandHitTarget
-                      onPress={handlePrev}
-                      radius={tokens.radii.full}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        width: 40,
-                        height: 40,
-                        padding: 0,
-                      }}
-                      testID={testId !== undefined ? `${testId}-prev` : undefined}
-                      tier="floating"
-                      tone="neutral"
-                    >
-                      <TextPrimitive
-                        as="span"
-                        style={{ display: "inline-flex", alignItems: "center" }}
-                      >
-                        <Icon name={isRtl ? "chevron-right" : "chevron-left"} size={20} />
-                      </TextPrimitive>
-                    </InteractiveSurface>
-                  </Box>
-                ) : null}
-
                 <Box
-                  onClick={handleStageClick}
-                  onLostPointerCapture={handleStagePointerCancel}
-                  onPointerCancel={handleStagePointerCancel}
-                  onPointerDown={handleStagePointerDown}
-                  onPointerMove={handleStagePointerMove}
-                  onPointerUp={handleStagePointerUp}
+                  onClick={handleViewportClick}
+                  onLostPointerCapture={handleViewportPointerCancel}
+                  onPointerCancel={handleViewportPointerCancel}
+                  onPointerDown={handleViewportPointerDown}
+                  onPointerMove={handleViewportPointerMove}
+                  onPointerUp={handleViewportPointerUp}
                   onWheel={pinchPan.handlers.onWheel}
                   style={{
+                    position: "relative",
                     display: "flex",
+                    flexDirection: "row",
                     alignItems: "center",
                     justifyContent: "center",
-                    maxWidth: "84%",
-                    maxHeight: "74vh",
-                    overflow: "hidden",
+                    flex: 1,
+                    minHeight: 0,
+                    paddingInline: tokens.spacing["4"] ?? 16,
+                    cursor: viewportCursor,
                     touchAction: "none",
-                    cursor: (() => {
-                      if (zoom <= 1.01) {
-                        return undefined;
-                      }
-                      return pinchPan.isPanning ? "grabbing" : "grab";
-                    })(),
+                    userSelect: "none",
                   }}
-                  testId={testId !== undefined ? `${testId}-stage` : undefined}
+                  testId={testId !== undefined ? `${testId}-viewport` : undefined}
                 >
-                  <Box
-                    style={{
-                      transform: `translate3d(${String(panX + horizontalSwipe.offsetPx)}px, ${String(panY + verticalSwipe.offsetPx)}px, 0) scale(${String(zoom)})`,
-                      transition:
-                        !isMotionReduced &&
-                        !pinchPan.isPanning &&
-                        !pinchPan.isPinching &&
-                        !horizontalSwipe.isSwiping &&
-                        !verticalSwipe.isSwiping
-                          ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
-                          : undefined,
-                    }}
-                  >
+                  {items.length > 1 ? (
                     <Box
-                      key={activeIndex}
+                      onClick={handleContentClick}
+                      onPointerDown={handleContentPointerDown}
                       style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        animation: slideAnimation,
+                        position: "absolute",
+                        insetInlineStart: tokens.spacing["4"] ?? 16,
+                        zIndex: 2,
                       }}
                     >
-                      <MediaPrimitive
-                        alt={currentItem.alt}
-                        objectFit="contain"
-                        src={currentItem.src}
+                      <InteractiveSurface
+                        accessibilityLabel={messages.previous}
+                        accessibilityRole="button"
+                        emphasis="solid"
+                        expandHitTarget
+                        onPress={handlePrev}
+                        radius={roundRadius}
                         style={{
-                          maxWidth: "100%",
-                          maxHeight: "70vh",
-                          borderRadius: tokens.radii.md,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          width: TextScaleResolver.resolveRoom(tokens, 40),
+                          height: TextScaleResolver.resolveRoom(tokens, 40),
+                          padding: 0,
                         }}
+                        testID={testId !== undefined ? `${testId}-prev` : undefined}
+                        tier="floating"
+                        tone="neutral"
+                      >
+                        <TextPrimitive
+                          as="span"
+                          style={{ display: "inline-flex", alignItems: "center" }}
+                        >
+                          <Icon mirrorInRtl name="chevron-left" size="lg" />
+                        </TextPrimitive>
+                      </InteractiveSurface>
+                    </Box>
+                  ) : null}
+
+                  <Box
+                    onClick={handleStageClick}
+                    onPointerDown={handlePicturePointerDown}
+                    style={{
+                      position: "relative",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      maxWidth: "84%",
+                    }}
+                    testId={testId !== undefined ? `${testId}-stage` : undefined}
+                  >
+                    <MeasuredView
+                      onMeasure={handlePictureMeasure}
+                      style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+                    />
+                    <Box
+                      style={{
+                        transform: `translate3d(${String(panX + horizontalSwipe.offsetPx)}px, ${String(panY + verticalSwipe.offsetPx)}px, 0) scale(${String(zoom)})`,
+                        transition:
+                          !isMotionReduced &&
+                          !pinchPan.isPanning &&
+                          !pinchPan.isPinching &&
+                          !horizontalSwipe.isSwiping &&
+                          !verticalSwipe.isSwiping
+                            ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                            : undefined,
+                      }}
+                    >
+                      <LightboxPicture
+                        alt={currentItem.alt}
+                        animation={slideAnimation}
+                        key={activeIndex}
+                        roomHeight={pictureMaxHeight}
+                        src={currentItem.src}
                         testId={testId !== undefined ? `${testId}-image` : undefined}
                       />
                     </Box>
                   </Box>
-                </Box>
 
-                {items.length > 1 ? (
-                  <Box
-                    onClick={handleContentClick}
-                    onPointerDown={handleContentPointerDown}
-                    style={{
-                      position: "absolute",
-                      insetInlineEnd: tokens.spacing["4"] ?? 16,
-                      zIndex: 2,
-                    }}
-                  >
-                    <InteractiveSurface
-                      accessibilityLabel={messages.next}
-                      accessibilityRole="button"
-                      emphasis="solid"
-                      expandHitTarget
-                      onPress={handleNext}
-                      radius={tokens.radii.full}
+                  {items.length > 1 ? (
+                    <Box
+                      onClick={handleContentClick}
+                      onPointerDown={handleContentPointerDown}
                       style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        width: 40,
-                        height: 40,
-                        padding: 0,
+                        position: "absolute",
+                        insetInlineEnd: tokens.spacing["4"] ?? 16,
+                        zIndex: 2,
                       }}
-                      testID={testId !== undefined ? `${testId}-next` : undefined}
-                      tier="floating"
-                      tone="neutral"
                     >
-                      <TextPrimitive
-                        as="span"
-                        style={{ display: "inline-flex", alignItems: "center" }}
+                      <InteractiveSurface
+                        accessibilityLabel={messages.next}
+                        accessibilityRole="button"
+                        emphasis="solid"
+                        expandHitTarget
+                        onPress={handleNext}
+                        radius={roundRadius}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          width: TextScaleResolver.resolveRoom(tokens, 40),
+                          height: TextScaleResolver.resolveRoom(tokens, 40),
+                          padding: 0,
+                        }}
+                        testID={testId !== undefined ? `${testId}-next` : undefined}
+                        tier="floating"
+                        tone="neutral"
                       >
-                        <Icon name={isRtl ? "chevron-left" : "chevron-right"} size={20} />
-                      </TextPrimitive>
-                    </InteractiveSurface>
-                  </Box>
-                ) : null}
-              </Box>
+                        <TextPrimitive
+                          as="span"
+                          style={{ display: "inline-flex", alignItems: "center" }}
+                        >
+                          <Icon mirrorInRtl name="chevron-right" size="lg" />
+                        </TextPrimitive>
+                      </InteractiveSurface>
+                    </Box>
+                  ) : null}
+                </Box>
+              </MeasuredView>
 
               <Box
                 onClick={handleContentClick}
@@ -742,6 +787,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                   alignItems: "center",
                   gap: tokens.spacing["2.5"] ?? 10,
                   paddingInline: tokens.spacing["4"] ?? 16,
+                  paddingTop: pictureGap,
                   paddingBottom: tokens.spacing["4"] ?? 16,
                 }}
               >
@@ -763,20 +809,21 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                 ) : null}
 
                 {shouldShowThumbnails ? (
-                  <Box
+                  <ScrollViewPrimitive
                     ariaLabel="Thumbnails"
-                    ariaOrientation="horizontal"
-                    role="tablist"
-                    style={{
+                    contentStyle={{
                       display: "flex",
                       flexDirection: "row",
                       alignItems: "center",
-                      justifyContent: "center",
                       gap: tokens.spacing["2"] ?? 8,
-                      paddingBlock: 6,
-                      overflowX: "auto",
-                      maxWidth: "100%",
+                      width: "max-content",
+                      padding: thumbnailRingRoom,
                     }}
+                    horizontal
+                    ref={filmstripRef}
+                    role="tablist"
+                    style={{ maxWidth: "100%" }}
+                    tabIndex={-1}
                     testId={testId !== undefined ? `${testId}-filmstrip` : undefined}
                   >
                     {items.map((item, idx) => {
@@ -790,12 +837,13 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                           onPress={() => {
                             updateIndex(idx);
                           }}
+                          ref={isActive ? activeThumbnailRef : undefined}
                           role="tab"
                           style={{
                             padding: 0,
                             margin: 0,
-                            width: 48,
-                            height: 48,
+                            width: TextScaleResolver.resolveRoom(tokens, 48),
+                            height: TextScaleResolver.resolveRoom(tokens, 48),
                             boxSizing: "border-box",
                             borderRadius: tokens.radii.sm,
                             overflow: "hidden",
@@ -812,6 +860,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                               ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                               : undefined,
                           }}
+                          tabIndex={isActive ? 0 : -1}
                           testId={
                             testId !== undefined ? `${testId}-thumbnail-${String(idx)}` : undefined
                           }
@@ -827,7 +876,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                         </PressablePrimitive>
                       );
                     })}
-                  </Box>
+                  </ScrollViewPrimitive>
                 ) : null}
               </Box>
             </Box>

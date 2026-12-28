@@ -16,6 +16,7 @@ export interface ResolvedVolouxConfig {
       readonly body: "sans" | "display" | "serif" | "mono";
       readonly heading: "sans" | "display" | "serif" | "mono";
       readonly ui: "sans" | "display" | "serif" | "mono";
+      readonly quote: "sans" | "display" | "serif" | "mono";
     };
     readonly baseSize: number;
     readonly scaleRatio: number;
@@ -30,6 +31,7 @@ export interface ResolvedVolouxConfig {
     readonly headingLetterSpacing?: number | undefined;
     readonly headingTransform: "none" | "uppercase";
     readonly uiTransform: "none" | "uppercase";
+    readonly overlineTransform: "none" | "uppercase";
     readonly tabularNumerals: boolean;
     readonly opticalSizing: boolean;
     readonly maxFontScale: number;
@@ -90,6 +92,14 @@ export interface ResolvedVolouxConfig {
       readonly dark?: ColorInput | undefined;
     };
     readonly borderStrong: {
+      readonly light?: ColorInput | undefined;
+      readonly dark?: ColorInput | undefined;
+    };
+    readonly focusRing: {
+      readonly light?: ColorInput | undefined;
+      readonly dark?: ColorInput | undefined;
+    };
+    readonly scrim: {
       readonly light?: ColorInput | undefined;
       readonly dark?: ColorInput | undefined;
     };
@@ -195,6 +205,7 @@ export interface ResolvedVolouxConfig {
       readonly style: "solid" | "glow" | "double";
       readonly visibility: "keyboard-only" | "always";
     };
+    readonly disabledOpacity: number;
     readonly haptics: "none" | "subtle" | "standard" | "crisp";
     readonly audio: "none" | "subtle" | "tactile";
     readonly gestures: {
@@ -271,7 +282,7 @@ export interface ResolvedVolouxConfig {
     readonly button: {
       readonly emphasis: "solid" | "soft" | "outline" | "ghost" | "glass";
       readonly shape: "rounded" | "pill" | "sharp";
-      readonly fontWeight: "medium" | "semibold" | "bold";
+      readonly fontWeight: "regular" | "medium" | "semibold" | "bold";
       readonly textTransform: "none" | "uppercase";
     };
     readonly input: {
@@ -289,6 +300,19 @@ export interface ResolvedVolouxConfig {
       readonly emphasis: "solid" | "soft" | "outline";
       readonly shape: "pill" | "rounded" | "sharp";
       readonly textTransform: "none" | "uppercase";
+    };
+    readonly chip: { readonly shape: "pill" | "rounded" | "sharp" };
+    readonly link: {
+      readonly tone:
+        | "neutral"
+        | "brand"
+        | "secondary"
+        | "accent"
+        | "success"
+        | "warning"
+        | "danger"
+        | "info";
+      readonly underline: "always" | "hover" | "none";
     };
     readonly tabs: { readonly variant: "underline" | "pill" | "segmented" | "glass" };
     readonly avatar: { readonly shape: "circle" | "rounded" | "square" };

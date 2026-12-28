@@ -1,5 +1,8 @@
 import { useCollapsible } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
+import { useVolouxTokens } from "@voloux/ui/surface";
+
+import { BorderStyleResolver, FoldStyleResolver } from "../../../shared/index.js";
 
 import type { ReactElement } from "react";
 
@@ -8,6 +11,7 @@ import type { DataTableExpandedRowProps } from "../types/data_table_expanded_row
 export function DataTableExpandedRow(props: DataTableExpandedRowProps): ReactElement | null {
   const { open, animateLayout, padding, backgroundColor, borderTopColor, testId, renderContent } =
     props;
+  const tokens = useVolouxTokens();
   const collapsible = useCollapsible({ open, durationMs: animateLayout ? undefined : 0 });
 
   if (!collapsible.isMounted) {
@@ -26,14 +30,14 @@ export function DataTableExpandedRow(props: DataTableExpandedRowProps): ReactEle
           : "none",
       }}
     >
-      <Box style={{ overflow: "hidden", minHeight: 0 }}>
+      <Box style={FoldStyleResolver.resolveInner(collapsible.isSettled)}>
         <Box
           style={{
             padding,
             backgroundColor,
             borderWidth: 0,
             borderStyle: "solid",
-            borderTopWidth: 1,
+            borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
             borderTopColor,
           }}
           testId={testId}

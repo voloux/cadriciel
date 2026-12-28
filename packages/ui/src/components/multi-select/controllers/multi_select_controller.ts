@@ -1,8 +1,8 @@
 import { BaseController, DisclosureController, SelectionController } from "@voloux/ui/core";
 
+import { OptionTypeaheadController } from "../../../shared/index.js";
 import { MultiSelectModel } from "../models/multi_select_model.js";
 
-import type { BoundingRect } from "@voloux/ui/core";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { MultiSelectKeyEvent } from "../types/multi_select_key_event.js";
@@ -15,6 +15,7 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
 
   #onChange: ((values: readonly string[]) => void) | undefined;
   readonly #disclosure = new DisclosureController();
+  readonly #typeahead = new OptionTypeaheadController();
 
   constructor(
     modelOrOptions:
@@ -38,49 +39,6 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
     );
   }
 
-  static #hasBoundingRect(
-    node: unknown,
-  ): node is {
-    readonly getBoundingClientRect: () => {
-      readonly left: number;
-      readonly top: number;
-      readonly width: number;
-      readonly height: number;
-    };
-  } {
-    return (
-      typeof node === "object" &&
-      node !== null &&
-      "getBoundingClientRect" in node &&
-      typeof node.getBoundingClientRect === "function"
-    );
-  }
-
-  static #isAttributeTarget(
-    value: unknown,
-  ): value is { readonly setAttribute: (name: string, value: string) => void } {
-    return (
-      typeof value === "object" &&
-      value !== null &&
-      "setAttribute" in value &&
-      typeof value.setAttribute === "function"
-    );
-  }
-
-  static readAnchorRect(node: unknown): BoundingRect {
-    if (MultiSelectController.#hasBoundingRect(node)) {
-      const rect = node.getBoundingClientRect();
-      return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
-    }
-    return MultiSelectModel.DEFAULT_ANCHOR_RECT;
-  }
-
-  static syncListboxMultiselectable(node: unknown, open: boolean): void {
-    if (open && MultiSelectController.#isAttributeTarget(node)) {
-      node.setAttribute("aria-multiselectable", "true");
-    }
-  }
-
   syncOptions(options: MultiSelectSyncOptions): void {
     this.#onChange = options.onChange;
     this.model.syncExternal(options);
@@ -89,6 +47,21 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
   closeDropdown(): void {
     this.#disclosure.close(MultiSelectController.#POPOVER_ID);
     this.model.closeDropdown();
+  }
+
+  /** Choosing all options when all are chosen, or clearing none, changes nothing. */
+  #commit(
+    nextValues: readonly string[],
+    onSelectionFeedback: (() => void) | undefined,
+  ): readonly string[] | null {
+    const current = new Set(this.getState().values);
+    if (nextValues.length === current.size && nextValues.every((value) => current.has(value))) {
+      return null;
+    }
+    this.model.commitValues(nextValues);
+    onSelectionFeedback?.();
+    this.#onChange?.(nextValues);
+    return nextValues;
   }
 
   toggleOption(
@@ -101,10 +74,7 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
     }
     const selection = new SelectionController(this.model.createSelectionModel());
     const nextValues = [...this.model.getLockedValues(), ...selection.toggle(optionValue)];
-    this.model.commitValues(nextValues);
-    onSelectionFeedback?.();
-    this.#onChange?.(nextValues);
-    return nextValues;
+    return this.#commit(nextValues, onSelectionFeedback);
   }
 
   removeChip(optionValue: string, onSelectionFeedback?: () => void): readonly string[] | null {
@@ -113,10 +83,7 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
     }
     const selection = new SelectionController(this.model.createSelectionModel());
     const nextValues = [...this.model.getLockedValues(), ...selection.deselect(optionValue)];
-    this.model.commitValues(nextValues);
-    onSelectionFeedback?.();
-    this.#onChange?.(nextValues);
-    return nextValues;
+    return this.#commit(nextValues, onSelectionFeedback);
   }
 
   selectAll(onSelectionFeedback?: () => void): readonly string[] | null {
@@ -125,10 +92,7 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
     }
     const selection = new SelectionController(this.model.createSelectionModel());
     const nextValues = [...this.model.getLockedValues(), ...selection.selectAll()];
-    this.model.commitValues(nextValues);
-    onSelectionFeedback?.();
-    this.#onChange?.(nextValues);
-    return nextValues;
+    return this.#commit(nextValues, onSelectionFeedback);
   }
 
   clearAll(onSelectionFeedback?: () => void): readonly string[] | null {
@@ -137,13 +101,10 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
     }
     const selection = new SelectionController(this.model.createSelectionModel());
     const nextValues = [...this.model.getLockedValues(), ...selection.clearAll()];
-    this.model.commitValues(nextValues);
-    onSelectionFeedback?.();
-    this.#onChange?.(nextValues);
-    return nextValues;
+    return this.#commit(nextValues, onSelectionFeedback);
   }
 
-  handleToggleOpen(containerNode: unknown, onSelectionFeedback?: () => void): void {
+  handleToggleOpen(onSelectionFeedback?: () => void): void {
     const state = this.model.getState();
     if (state.disabled) {
       return;
@@ -154,14 +115,10 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
       return;
     }
     this.#disclosure.open(MultiSelectController.#POPOVER_ID);
-    this.model.openDropdown(MultiSelectController.readAnchorRect(containerNode));
+    this.model.openDropdown();
   }
 
-  handleKeyDown(
-    event: MultiSelectKeyEvent,
-    containerNode: unknown,
-    onSelectionFeedback?: () => void,
-  ): void {
+  handleKeyDown(event: MultiSelectKeyEvent, onSelectionFeedback?: () => void): void {
     const state = this.model.getState();
     if (state.disabled) {
       return;
@@ -176,10 +133,7 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
       if (!state.open) {
         const firstIdx = MultiSelectModel.findBoundaryIndex(state.filteredOptions, false);
         this.#disclosure.open(MultiSelectController.#POPOVER_ID);
-        this.model.openDropdown(
-          MultiSelectController.readAnchorRect(containerNode),
-          firstIdx >= 0 ? firstIdx : state.activeIndex,
-        );
+        this.model.openDropdown(firstIdx >= 0 ? firstIdx : state.activeIndex);
         return;
       }
       const nextIdx = MultiSelectModel.findNextEnabledIndex(
@@ -197,10 +151,7 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
       if (!state.open) {
         const lastIdx = MultiSelectModel.findBoundaryIndex(state.filteredOptions, true);
         this.#disclosure.open(MultiSelectController.#POPOVER_ID);
-        this.model.openDropdown(
-          MultiSelectController.readAnchorRect(containerNode),
-          lastIdx >= 0 ? lastIdx : state.activeIndex,
-        );
+        this.model.openDropdown(lastIdx >= 0 ? lastIdx : state.activeIndex);
         return;
       }
       const prevIdx = MultiSelectModel.findNextEnabledIndex(
@@ -236,6 +187,32 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
         this.toggleOption(target.value, target.disabled, onSelectionFeedback);
       }
     }
+  }
+
+  /** Opens the list, or highlights the option that starts with the characters typed in a row. */
+  handleCharacter(event: MultiSelectKeyEvent, onSelectionFeedback?: () => void): void {
+    const state = this.model.getState();
+    if (state.disabled) {
+      return;
+    }
+    if (!state.open) {
+      this.handleToggleOpen(onSelectionFeedback);
+    }
+    if (state.searchable) {
+      return;
+    }
+    event.preventDefault();
+    const labels = state.filteredOptions.map((option) => option.label);
+    const matchedIndex = this.#typeahead.findMatch(labels, event.key);
+    const matched = state.filteredOptions[matchedIndex];
+    if (matched !== undefined) {
+      this.setActiveIndex(matchedIndex, matched.disabled === true);
+    }
+  }
+
+  /** Whether Space goes on with a text that is being typed, instead of choosing an option. */
+  isTyping(): boolean {
+    return this.#typeahead.isTyping();
   }
 
   setSearchQuery(nextText: string): void {

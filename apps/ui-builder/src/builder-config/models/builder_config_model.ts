@@ -206,6 +206,7 @@ export class BuilderConfigModel extends BaseModel<BuilderConfigState> {
           : {}),
         headingTransform: resolved.typography.headingTransform,
         uiTransform: resolved.typography.uiTransform,
+        overlineTransform: resolved.typography.overlineTransform,
         tabularNumerals: resolved.typography.tabularNumerals,
         opticalSizing: resolved.typography.opticalSizing,
         maxFontScale: resolved.typography.maxFontScale,

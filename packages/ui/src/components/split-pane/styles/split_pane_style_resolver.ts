@@ -13,7 +13,7 @@ export class SplitPaneStyleResolver extends BaseStyleResolver<
 > {
   static resolve(input: SplitPaneStyleInput): SplitPaneStyles {
     const { state, tokens, config, schemeTokens, dragging, hitWidthPx, style } = input;
-    const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
+    const focusRingShadow = SurfaceEffectsResolver.resolveInsetFocusRingShadow(
       config.interaction.focusRing,
       schemeTokens,
     );
@@ -123,8 +123,8 @@ export class SplitPaneStyleResolver extends BaseStyleResolver<
     const hudFrameStyle: PrimitiveStyle = {
       position: "absolute",
       zIndex: config.layout.zIndex.tooltip,
-      paddingInline: 6,
-      paddingBlock: 2,
+      paddingInline: tokens.spacing["1.5"] ?? 6,
+      paddingBlock: tokens.spacing["0.5"] ?? 2,
       pointerEvents: "none",
       whiteSpace: "nowrap",
     };

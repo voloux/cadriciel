@@ -48,6 +48,7 @@ await describe("useCollapsible", async () => {
       syncTree.rerender(createElement(useCollapsibleHarness, { open: true }));
       assert.equal(capture.value.isMounted, true);
       assert.equal(capture.value.isExpanded, true);
+      assert.equal(capture.value.isSettled, true);
       assert.equal(capture.value.containerStyle.gridTemplateRows, "1fr");
 
       syncTree.rerender(createElement(useCollapsibleHarness, { open: false, keepMounted: true }));
@@ -104,6 +105,19 @@ await describe("useCollapsible", async () => {
       assert.equal(capture.value.isExpanded, true);
       assert.equal(capture.value.containerStyle.gridTemplateRows, "1fr");
 
+      // The content is cut off for as long as it moves, and may reach past its box after that
+      const readFold = (): readonly unknown[] => [
+        capture.value?.isSettled,
+        capture.value?.innerStyle.overflow,
+      ];
+      assert.deepEqual(readFold(), [false, "hidden"]);
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 65);
+        });
+      });
+      assert.deepEqual(readFold(), [true, "visible"]);
+
       // Closing stays mounted until durationMs elapses
       animTree.rerender(
         createElement(useCollapsibleHarness, {
@@ -115,6 +129,7 @@ await describe("useCollapsible", async () => {
       assert.equal(capture.value.isMounted, true);
       assert.equal(capture.value.isExpanded, false);
       assert.equal(capture.value.containerStyle.gridTemplateRows, "0fr");
+      assert.deepEqual(readFold(), [false, "hidden"]);
       // ...and stays visible and unclamped meanwhile, so the collapse transition can be seen
       assert.equal(capture.value.containerStyle.opacity, 0);
       assert.equal(capture.value.containerStyle.visibility, undefined);

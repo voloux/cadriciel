@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, BrowserNodeGuard, InputModalityController } from "@voloux/ui/core";
 
 import { FocusScopePrimitiveModel } from "../models/focus_scope_primitive_model.js";
 
@@ -68,15 +68,13 @@ export class FocusScopePrimitiveController extends BaseController<
   }
 
   static getFocusableElements(container: HTMLElement): HTMLElement[] {
-    const htmlElementCtor: unknown = Reflect.get(globalThis, "HTMLElement");
     const nodes = container.querySelectorAll<HTMLElement>(
       FocusScopePrimitiveController.FOCUSABLE_SELECTOR,
     );
     const result: HTMLElement[] = [];
     for (const node of nodes) {
       if (
-        typeof htmlElementCtor === "function" &&
-        node instanceof htmlElementCtor &&
+        BrowserNodeGuard.isHtmlElement(node) &&
         !FocusScopePrimitiveController.isElementHiddenOrInert(node, container)
       ) {
         result.push(node);
@@ -85,19 +83,31 @@ export class FocusScopePrimitiveController extends BaseController<
     return result;
   }
 
-  static #isHtmlElement(node: unknown): node is HTMLElement {
-    const ctor: unknown = Reflect.get(globalThis, "HTMLElement");
-    return typeof ctor === "function" && node instanceof ctor;
-  }
-
-  static #isDocument(node: unknown): node is Document {
-    const ctor: unknown = Reflect.get(globalThis, "Document");
-    return typeof ctor === "function" && node instanceof ctor;
+  /**
+   * Handles Tab in a scope that the focus must not leave: it goes on at the other end when no tab
+   * stop is left in its direction, and comes back when it is somewhere else.
+   */
+  static wrapTab(event: KeyboardEvent, container: HTMLElement): void {
+    const focusables = FocusScopePrimitiveController.getFocusableElements(container);
+    const tabStops = focusables.filter((node) => FocusScopePrimitiveController.isTabbable(node));
+    const next = event.shiftKey ? tabStops.at(-1) : tabStops[0];
+    const active = FocusScopePrimitiveController.getDeepActiveElement(container);
+    if (next !== undefined && active !== null && container.contains(active)) {
+      const index = focusables.indexOf(active);
+      // The first and last elements that take the focus are not always tab stops.
+      const ahead = event.shiftKey ? focusables.slice(0, index) : focusables.slice(index + 1);
+      const isAtEnd = index !== -1 && !ahead.some((node) => tabStops.includes(node));
+      if (!isAtEnd && !(event.shiftKey && active === container)) {
+        return;
+      }
+    }
+    event.preventDefault();
+    (next ?? container).focus();
   }
 
   static #getGlobalDocument(): Document | undefined {
     const rawDoc: unknown = Reflect.get(globalThis, "document");
-    return FocusScopePrimitiveController.#isDocument(rawDoc) ? rawDoc : undefined;
+    return BrowserNodeGuard.isDocument(rawDoc) ? rawDoc : undefined;
   }
 
   static getDeepActiveElement(referenceNode?: HTMLElement | null): HTMLElement | null {
@@ -125,10 +135,25 @@ export class FocusScopePrimitiveController extends BaseController<
       }
       break;
     }
-    if (FocusScopePrimitiveController.#isHtmlElement(active)) {
+    if (BrowserNodeGuard.isHtmlElement(active)) {
       return active;
     }
     return null;
+  }
+
+  /**
+   * What gets the focus back from a scope: the element that has it now, or else the control that
+   * was pressed last. Safari does not focus a button that is clicked.
+   */
+  static resolveReturnFocus(container: HTMLElement | null): HTMLElement | null {
+    const active = FocusScopePrimitiveController.getDeepActiveElement(container);
+    if (active !== null && active !== active.ownerDocument.body) {
+      return active;
+    }
+    const pressed = InputModalityController.getLastPressed();
+    return BrowserNodeGuard.isElement(pressed)
+      ? pressed.closest<HTMLElement>(FocusScopePrimitiveController.FOCUSABLE_SELECTOR)
+      : null;
   }
 
   static getEventPath(event: Event): readonly unknown[] {
@@ -148,7 +173,7 @@ export class FocusScopePrimitiveController extends BaseController<
       if (node === container) {
         return true;
       }
-      if (node instanceof Node && container.contains(node)) {
+      if (BrowserNodeGuard.isNode(node) && container.contains(node)) {
         return true;
       }
     }
@@ -167,16 +192,10 @@ export class FocusScopePrimitiveController extends BaseController<
       );
       const nextSibling = previousActive.nextElementSibling;
       const prevSibling = previousActive.previousElementSibling;
-      if (
-        FocusScopePrimitiveController.#isHtmlElement(nextSibling) &&
-        siblingFocusables.includes(nextSibling)
-      ) {
+      if (BrowserNodeGuard.isHtmlElement(nextSibling) && siblingFocusables.includes(nextSibling)) {
         fallbacks.push(nextSibling);
       }
-      if (
-        FocusScopePrimitiveController.#isHtmlElement(prevSibling) &&
-        siblingFocusables.includes(prevSibling)
-      ) {
+      if (BrowserNodeGuard.isHtmlElement(prevSibling) && siblingFocusables.includes(prevSibling)) {
         fallbacks.push(prevSibling);
       }
       for (const el of siblingFocusables) {
@@ -237,7 +256,7 @@ export class FocusScopePrimitiveController extends BaseController<
 
     const marked: HTMLElement[] = [];
     for (const child of body.children) {
-      if (!FocusScopePrimitiveController.#isHtmlElement(child) || child === topAncestor) {
+      if (!BrowserNodeGuard.isHtmlElement(child) || child === topAncestor) {
         continue;
       }
       // Keep the shared live announcer and active portaled overlays accessible to AT.

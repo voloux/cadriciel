@@ -5,11 +5,15 @@ Emits a reduced-motion-safe horizontal shake animation when a field transitions 
 ## Usage
 
 ```tsx
+import { useReducedMotion } from "@voloux/ui/motion";
+
 import { useShakeOnInvalid } from "./index.js";
 
-export function Example() {
-  const result = useShakeOnInvalid(true, true);
-  return <pre>{String(result !== undefined)}</pre>;
+export function Example({ isInvalid }: { readonly isInvalid: boolean }) {
+  const isReduced = useReducedMotion();
+  // An `animation` that runs once each time the value becomes invalid.
+  const animation = useShakeOnInvalid(isInvalid, isReduced);
+  return <input aria-invalid={isInvalid} aria-label="Code" style={{ animation }} />;
 }
 ```
 

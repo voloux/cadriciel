@@ -1,4 +1,4 @@
-import { TemporalController } from "@voloux/ui/core";
+import { LocaleNumberParser, TemporalController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { TimePickerModel } from "../models/time_picker_model.js";
@@ -45,9 +45,16 @@ export class TimePickerController extends TemporalController<TimePickerModel> {
     if (context.disabled) {
       return null;
     }
-    context.onHaptic?.("selection");
+    const { hours, minutes, seconds } = this.getState();
     const normalized = this.model.setTime(next);
-    context.onChange?.(normalized);
+    if (
+      normalized.hours !== hours ||
+      normalized.minutes !== minutes ||
+      normalized.seconds !== seconds
+    ) {
+      context.onHaptic?.("selection");
+      context.onChange?.(normalized);
+    }
     return normalized;
   }
 
@@ -148,14 +155,13 @@ export class TimePickerController extends TemporalController<TimePickerModel> {
     event: TimeKeyEvent,
     context: {
       readonly disabled: boolean;
-      readonly isRtl: boolean;
       readonly orderedSegments: readonly TimeSegment[];
       readonly segmentNodes: Readonly<Partial<Record<TimeSegment, unknown>>>;
       readonly onChange?: ((value: TimeValue) => void) | undefined;
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (context.disabled) {
+    if (context.disabled || isBrowserShortcut(event)) {
       return;
     }
     const state = this.model.getState();
@@ -165,8 +171,7 @@ export class TimePickerController extends TemporalController<TimePickerModel> {
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       const currentIdx = context.orderedSegments.indexOf(segment);
       if (currentIdx !== -1) {
-        const rightDelta = context.isRtl ? -1 : 1;
-        const delta = event.key === "ArrowRight" ? rightDelta : -rightDelta;
+        const delta = event.key === "ArrowRight" ? 1 : -1;
         const nextIdx =
           (currentIdx + delta + context.orderedSegments.length) % context.orderedSegments.length;
         const nextSegment = context.orderedSegments[nextIdx];
@@ -178,14 +183,15 @@ export class TimePickerController extends TemporalController<TimePickerModel> {
       return;
     }
 
-    if (/^[0-9]$/.test(event.key)) {
+    const digit = LocaleNumberParser.normalizeUnicodeDigits(event.key);
+    if (/^[0-9]$/.test(digit)) {
       event.preventDefault();
       const now = Date.now();
       const prev = this.#digitBuffer;
       const nextDigits =
         prev.segment === segment && now - prev.timestamp < 800 && prev.digits.length < 2
-          ? `${prev.digits}${event.key}`
-          : event.key;
+          ? `${prev.digits}${digit}`
+          : digit;
       this.#digitBuffer = { segment, digits: nextDigits, timestamp: now };
       const parsed = Number.parseInt(nextDigits, 10);
       if (segment === "hours") {

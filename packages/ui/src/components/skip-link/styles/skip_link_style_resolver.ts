@@ -1,4 +1,8 @@
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -46,10 +50,13 @@ export class SkipLinkStyleResolver {
       zIndex: options.config.layout.zIndex.overlay + 10,
       display: "inline-flex",
       padding: 0,
-      borderRadius: options.tokens.radii.md,
+      borderRadius: ButtonRadiusResolver.resolve(options.tokens),
       textDecoration: "none",
-      outline: `${String(options.config.interaction.focusRing.width)}px solid ${options.schemeTokens.focusRing}`,
-      outlineOffset: options.config.interaction.focusRing.offset,
+      boxShadow: SurfaceEffectsResolver.resolveFocusRingShadow(
+        options.config.interaction.focusRing,
+        options.schemeTokens,
+      ),
+      outline: "none",
       opacity: 1,
       transform: "translateY(0)",
       transition: motionTransition,

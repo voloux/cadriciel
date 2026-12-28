@@ -36,10 +36,12 @@ export class DropdownMenuController extends DisclosureController {
     return this.#menuModel.isMenuOpen();
   }
 
+  /** Call when the menu opens, before focus moves into it. */
+  rememberFocus(triggerNode: unknown): void {
+    this.#restoreFocusNode = DomInteractionController.resolveReturnFocus(triggerNode);
+  }
+
   setOpenState(nextOpen: boolean): void {
-    if (nextOpen) {
-      this.#restoreFocusNode = DomInteractionController.getActiveElement();
-    }
     if (!this.#isControlled) {
       if (nextOpen) {
         this.open(DropdownMenuModel.MENU_ID);
@@ -87,8 +89,6 @@ export class DropdownMenuController extends DisclosureController {
     onHaptic?.();
     item.onSelect?.();
     this.#onSelect?.(item.id);
-    if (item.type !== "checkbox") {
-      this.closeMenuAndRestoreFocus();
-    }
+    this.closeMenuAndRestoreFocus();
   }
 }

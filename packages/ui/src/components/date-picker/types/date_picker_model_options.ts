@@ -5,4 +5,5 @@ export interface DatePickerModelOptions {
   readonly maxDate?: string | undefined;
   readonly disabledDates?: readonly string[] | undefined;
   readonly todayDate?: string | undefined;
+  readonly timeZone?: string | undefined;
 }

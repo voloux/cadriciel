@@ -10,7 +10,9 @@ import {
   VectorCanvas,
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
+import { ButtonRadiusResolver, PaintStyleResolver } from "../../../shared/index.js";
 import { BackToTopController } from "../controllers/back_to_top_controller.js";
 import { BackToTopStyleResolver } from "../styles/back_to_top_style_resolver.js";
 
@@ -59,9 +61,10 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
     [props.progress, schemeTokens, isMotionReduced],
   );
 
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
   const containerStyle = useMemo(
-    () => BackToTopStyleResolver.resolveContainerStyle({ config, tokens, style: props.style }),
-    [config, tokens, props.style],
+    () => BackToTopStyleResolver.resolveContainerStyle({ config, tokens, style: given.outer }),
+    [config, tokens, given.outer],
   );
 
   if (!isVisible) {
@@ -109,10 +112,9 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
           padding: 0,
           margin: 0,
           borderWidth: 0,
+          borderRadius: ButtonRadiusResolver.resolveRound(tokens),
+          ...given.corners,
           backgroundColor: "transparent",
-          animation: !isMotionReduced
-            ? "vx-pop var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
-            : undefined,
         }}
         testId={props.testId}
         type="button"
@@ -127,7 +129,7 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
           <SurfaceFrame
             as="span"
             emphasis="soft"
-            radius={tokens.radii.full}
+            radius={ButtonRadiusResolver.resolveRound(tokens)}
             state={surfaceState}
             style={{
               position: "relative",
@@ -137,6 +139,10 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
               width: BackToTopStyleResolver.buttonSizePx,
               height: BackToTopStyleResolver.buttonSizePx,
               boxSizing: "border-box",
+              animation: !isMotionReduced
+                ? "vx-pop var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                : undefined,
+              ...given.paint,
             }}
             suppressTransform
             tier="floating"
@@ -176,7 +182,7 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
                   : undefined,
               }}
             >
-              <Icon name="arrow-up" size={18} />
+              <Icon name="arrow-up" size={TextScaleResolver.resolve(tokens, 18)} />
             </TextPrimitive>
           </SurfaceFrame>
         </MotionView>

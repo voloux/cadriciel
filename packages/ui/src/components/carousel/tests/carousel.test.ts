@@ -12,11 +12,32 @@ import {
   CarouselModel,
 } from "../../../../dist/components/carousel/index.js";
 
+import type { ReactElement } from "react";
+
 const SLIDES = [
   { id: "s1", label: "First", content: "Slide One Content" },
   { id: "s2", label: "Second", content: "Slide Two Content" },
   { id: "s3", label: "Third", content: "Slide Three Content" },
 ];
+
+/** Slides with a link each, in an app that renders everything anew. */
+const linkCarousel = (visited: number[], autoPlayMs?: number): ReactElement =>
+  createElement(
+    VolouxProvider,
+    null,
+    createElement(Carousel, {
+      autoPlayMs,
+      loop: true,
+      onIndexChange: (nextIndex: number) => {
+        visited.push(nextIndex);
+      },
+      slides: ["one", "two", "three"].map((id) => ({
+        id,
+        content: createElement("a", { "data-testid": `link-${id}`, href: `#${id}` }, id),
+      })),
+      testId: "links",
+    }),
+  );
 
 await describe("Carousel", async () => {
   await it("navigates via buttons, expanding-pill dots, and ArrowLeft/ArrowRight with loop support", () => {
@@ -126,6 +147,61 @@ await describe("Carousel", async () => {
     }
   });
 
+  await it("keeps the keyboard in the slide that is shown", () => {
+    const tree = DomTestController.renderWeb(linkCarousel([]));
+    const reachable = (): readonly string[] =>
+      tree
+        .queryAll('[data-testid^="link-"]')
+        .filter((link) => link.closest("[inert]") === null)
+        .map((link) => link.textContent);
+    try {
+      assert.deepEqual(reachable(), ["one"]);
+      const link = tree.getByTestId("link-one");
+      act(() => {
+        link.focus();
+      });
+      DomTestController.dispatchKey(link, "ArrowRight");
+      assert.deepEqual(reachable(), ["two"]);
+      assert.ok(document.activeElement === tree.getByTestId("link-two"));
+      DomTestController.dispatchKey(tree.getByTestId("link-two"), "ArrowLeft");
+      DomTestController.dispatchKey(tree.getByTestId("link-one"), "ArrowLeft");
+      assert.deepEqual(reachable(), ["three"]);
+      assert.ok(document.activeElement === tree.getByTestId("link-three"));
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("does not stay scrolled when a browser scrolls to a slide that is on its way", () => {
+    const tree = DomTestController.renderWeb(linkCarousel([]));
+    try {
+      const viewport = tree.getByTestId("links-track").parentElement;
+      assert.ok(viewport !== null);
+      viewport.scrollLeft = 300;
+      viewport.dispatchEvent(new Event("scroll"));
+      assert.equal(viewport.scrollLeft, 0);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("advances by itself while the app renders more often than that", (context) => {
+    context.mock.timers.enable({ apis: ["setInterval"] });
+    const visited: number[] = [];
+    const tree = DomTestController.renderWeb(linkCarousel(visited, 500));
+    try {
+      for (let passed = 0; passed < 1600; passed += 100) {
+        tree.rerender(linkCarousel(visited, 500));
+        act(() => {
+          context.mock.timers.tick(100);
+        });
+      }
+      assert.deepEqual(visited, [1, 2, 0]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("clamps bounds when loop is false and renders SSR", () => {
     const tree = DomTestController.renderWeb(
       createElement(
@@ -171,5 +247,33 @@ await describe("Carousel", async () => {
     controller.goNext((idx) => changes.push(idx));
     assert.equal(controller.getState().activeIndex, 0);
     assert.deepEqual(changes, [2, 0]);
+  });
+
+  await it("gives its small dots a press area that is easy to hit", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Carousel, {
+          slides: [
+            { id: "a", content: "One" },
+            { id: "b", content: "Two" },
+          ],
+          testId: "dots",
+        }),
+      ),
+    );
+    try {
+      for (const [index, width] of [20, 8].entries()) {
+        const dot = tree.getByTestId(`dots-dot-${String(index)}`);
+        assert.equal(dot.style.height, "24px");
+        const mark = dot.firstElementChild;
+        assert.ok(mark instanceof HTMLElement);
+        assert.equal(mark.style.height, "8px");
+        assert.equal(mark.style.width, `${String(width)}px`);
+      }
+    } finally {
+      tree.unmount();
+    }
   });
 });

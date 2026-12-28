@@ -1,7 +1,8 @@
 import { BaseController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
-import { isFocusFromDescendant, isNestedInteractiveEvent } from "../../card/index.js";
+import { ContentPressController } from "../../card/index.js";
 import { SCRUB_HAPTIC_THROTTLE_MS } from "../constants/scrub_haptic_throttle_ms.js";
 import { StatCardModel } from "../models/stat_card_model.js";
 import { readSparklineRect } from "../utils/read_sparkline_rect.js";
@@ -9,12 +10,13 @@ import { readSparklineRect } from "../utils/read_sparkline_rect.js";
 import type { BoundingRect } from "@voloux/ui/core";
 import type { HapticEvent } from "@voloux/ui/motion";
 
+import type { ContentPressEvent } from "../../card/index.js";
 import type { SparklinePointerEvent } from "../types/sparkline_pointer_event.js";
-import type { StatCardKeyEvent } from "../types/stat_card_key_event.js";
 import type { StatCardModelOptions } from "../types/stat_card_model_options.js";
 import type { StatCardState } from "../types/stat_card_state.js";
 
 export class StatCardController extends BaseController<StatCardState, StatCardModel> {
+  readonly #contentPress = new ContentPressController();
   #scrubPointerId: number | null = null;
   #lastScrubIndex: number | null = null;
   #lastScrubHapticMs = 0;
@@ -24,6 +26,32 @@ export class StatCardController extends BaseController<StatCardState, StatCardMo
       modelOrOptions instanceof StatCardModel ? modelOrOptions : new StatCardModel(modelOrOptions);
     super(model);
   }
+
+  /** The sparkline is one Tab stop. Arrow keys, Home, and End move along its points. */
+  static resolvePointIndexForKey(key: string, current: number, count: number): number | null {
+    switch (key) {
+      case "ArrowLeft": {
+        return Math.max(0, current - 1);
+      }
+      case "ArrowRight": {
+        return Math.min(count - 1, current + 1);
+      }
+      case "Home": {
+        return 0;
+      }
+      case "End": {
+        return count - 1;
+      }
+      default: {
+        return null;
+      }
+    }
+  }
+
+  /** Takes the button of the card, which gets the focus with a press anywhere on the card. */
+  readonly setButton = (node: unknown): void => {
+    this.#contentPress.setButton(node);
+  };
 
   handleSparklineMeasure(rect: BoundingRect): void {
     if (rect.width > 0) {
@@ -52,7 +80,7 @@ export class StatCardController extends BaseController<StatCardState, StatCardMo
     scrubbingEnabled: boolean,
     onTactile?: (event: HapticEvent) => void,
   ): void {
-    if (!scrubbingEnabled || pointCount === 0) {
+    if (!scrubbingEnabled || pointCount === 0 || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
     event.stopPropagation?.();
@@ -86,8 +114,8 @@ export class StatCardController extends BaseController<StatCardState, StatCardMo
     DomInteractionController.safeReleasePointerCapture(event.currentTarget, pointerId);
   }
 
-  handleCardFocus(event: unknown, shouldShowFocusRing: boolean): void {
-    this.model.setCardFocused(!isFocusFromDescendant(event) && shouldShowFocusRing);
+  handleCardFocus(shouldShowFocusRing: boolean): void {
+    this.model.setCardFocused(shouldShowFocusRing);
   }
 
   handleCardBlur(): void {
@@ -103,19 +131,17 @@ export class StatCardController extends BaseController<StatCardState, StatCardMo
     return true;
   }
 
-  handleCardKeyDown(
-    event: StatCardKeyEvent,
+  handleCardPointerDown(event: ContentPressEvent): void {
+    this.#contentPress.begin(event);
+  }
+
+  /** A click anywhere on the card counts, except on a control that handles its own press. */
+  handleCardClick(
+    event: ContentPressEvent,
     onPress?: () => void,
     onTactile?: (event: HapticEvent) => void,
   ): boolean {
-    if (onPress === undefined || isNestedInteractiveEvent(event)) {
-      return false;
-    }
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      return this.handleCardPress(onPress, onTactile);
-    }
-    return false;
+    return this.#contentPress.accept(event) && this.handleCardPress(onPress, onTactile);
   }
 
   #updateScrubIndex(

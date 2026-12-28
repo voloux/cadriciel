@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
+import { useCallback, useContext, useId, useMemo, useRef } from "react";
 
 import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
@@ -6,24 +6,46 @@ import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/u
 import {
   Box,
   Icon,
+  IconController,
   NativeSelectPrimitive,
   PressablePrimitive,
   TextInputPrimitive,
   TextPrimitive,
   useOutsidePress,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-
-import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation/index.js";
-import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
+
+import { useActiveOptionScroll } from "../../../hooks/use-active-option-scroll/index.js";
+import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation/index.js";
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useOpeningPress } from "../../../hooks/use-opening-press/index.js";
+import {
+  AdaptivePresentationController,
+  AnchoredPanel,
+  BorderStyleResolver,
   ComponentTokenOverrideResolver,
+  DomInteractionController,
+  FieldPressController,
+  FieldTextStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  MinimumWidth,
+  OptionTypeaheadController,
+  PaintStyleResolver,
   SurfaceEffectsResolver,
+  UiLabelStyleResolver,
+  toIdPart,
+  literalTextInput,
 } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SelectController } from "../controllers/select_controller.js";
 
 import type { ReactElement } from "react";
@@ -50,9 +72,8 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
   const listboxId = useId();
   const containerRef = useRef<unknown>(null);
   const triggerRef = useRef<unknown>(null);
-  const activeOptionRef = useRef<unknown>(null);
-  const openedOnPointerDownRef = useRef(false);
-  const pointerDownResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const openingPress = useOpeningPress();
+  const searchRef = useRef<unknown>(null);
   const searchComposingRef = useRef(false);
 
   const isControlled = props.value !== undefined;
@@ -65,26 +86,23 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
 
   const { onChange, options: propOptions } = props;
 
-  const handleSelectedChange = useCallback(
-    (nextValue: string): void => {
-      if (onChange !== undefined) {
-        for (const entry of propOptions) {
-          if ("options" in entry) {
-            const matched = entry.options.find((opt) => opt.value === nextValue);
-            if (matched !== undefined) {
-              onChange(matched.value);
-              break;
-            }
-          } else if (entry.value === nextValue) {
-            onChange(entry.value);
-            break;
-          }
+  const handleSelectedChange = useFormFieldChange((nextValue: string): void => {
+    if (onChange === undefined) {
+      return;
+    }
+    for (const entry of propOptions) {
+      if ("options" in entry) {
+        const matched = entry.options.find((opt) => opt.value === nextValue);
+        if (matched !== undefined) {
+          onChange(matched.value);
+          break;
         }
+      } else if (entry.value === nextValue) {
+        onChange(entry.value);
+        break;
       }
-      formField?.notifyChange();
-    },
-    [formField, onChange, propOptions],
-  );
+    }
+  });
 
   const [state, controller] = useMvcController<SelectState, SelectController>(
     () =>
@@ -108,15 +126,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
       });
     },
   );
-
-  useEffect(
-    () => (): void => {
-      if (pointerDownResetTimerRef.current !== null) {
-        clearTimeout(pointerDownResetTimerRef.current);
-      }
-    },
-    [],
-  );
+  useFormFieldValue(state.selectedValue);
 
   const presence = usePresence(state.open, { exitDurationMs: 140 });
   const isExiting = presence.phase === "exiting";
@@ -144,47 +154,37 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
     [forwardedRef],
   );
 
-  useEffect(() => {
-    controller.consumeScrollActiveIntoView(activeOptionRef.current);
-  }, [controller, state.open, state.activeIndex]);
-
   const handleToggleOpen = useCallback((): void => {
-    if (openedOnPointerDownRef.current) {
-      openedOnPointerDownRef.current = false;
-      return;
+    // Safari does not focus a button that is clicked, but the list is operated from it.
+    DomInteractionController.focusDomElement(triggerRef.current);
+    if (!openingPress.consumeClick()) {
+      controller.handleToggleOpen(triggerSelectionFeedback);
     }
-    controller.handleToggleOpen(containerRef.current, triggerSelectionFeedback);
-  }, [controller, triggerSelectionFeedback]);
+  }, [controller, openingPress, triggerSelectionFeedback]);
 
   const handleTriggerPointerDown = useCallback(
     (event: {
       readonly button?: number | undefined;
+      readonly pointerId?: number | undefined;
       readonly pointerType?: string | undefined;
     }): void => {
       if (
         !config.interaction.menuOpenOnPointerDown ||
         isDisabled ||
+        state.open ||
         event.pointerType === "touch" ||
         (event.button !== undefined && event.button !== 0)
       ) {
         return;
       }
-      if (!state.open) {
-        openedOnPointerDownRef.current = true;
-        if (pointerDownResetTimerRef.current !== null) {
-          clearTimeout(pointerDownResetTimerRef.current);
-        }
-        pointerDownResetTimerRef.current = setTimeout(() => {
-          openedOnPointerDownRef.current = false;
-          pointerDownResetTimerRef.current = null;
-        }, 0);
-        controller.handleToggleOpen(containerRef.current, triggerSelectionFeedback);
-      }
+      openingPress.begin({ pointer: event, triggerNode: containerRef.current });
+      controller.handleToggleOpen(triggerSelectionFeedback);
     },
     [
       config.interaction.menuOpenOnPointerDown,
       controller,
       isDisabled,
+      openingPress,
       state.open,
       triggerSelectionFeedback,
     ],
@@ -192,13 +192,18 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
 
   const handleKeyDown = useCallback(
     (event: SelectKeyEvent): void => {
+      const isCharacter = event.key !== " " && OptionTypeaheadController.isCharacter(event);
+      if (searchable && state.open && isCharacter) {
+        // With the focus, the search field gets the character that is being typed as well.
+        DomInteractionController.focusDomElement(searchRef.current);
+        return;
+      }
       controller.handleKeyDown(event, {
-        containerNode: containerRef.current,
         triggerNode: triggerRef.current,
         onSelectionFeedback: triggerSelectionFeedback,
       });
     },
-    [controller, triggerSelectionFeedback],
+    [controller, searchable, state.open, triggerSelectionFeedback],
   );
 
   const handleSearchChange = useCallback(
@@ -218,22 +223,18 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
     [controller, triggerSelectionFeedback],
   );
 
-  const floatingPosition = useFloatingPosition({
-    open: state.open && !isNativeSheet,
-    anchorRect: state.anchorRect,
-    floatingRect: {
-      x: 0,
-      y: 0,
-      width: state.anchorRect.width > 0 ? state.anchorRect.width : 200,
-      height: 280,
-    },
-    placement: "bottom-start",
+  const panelPosition = useAnchoredPanel({
+    anchorRef: containerRef,
+    open: state.open,
+    inert: isExiting,
+    sheet: isNativeSheet,
     offset: tokens.spacing["1.5"] ?? 6,
+    maxHeight: 280,
+    zIndex: config.layout.zIndex.dropdown,
   });
-  const openUpward = floatingPosition.placement.startsWith("top");
 
   const controlHeight = tokens.controlHeights[size];
-  const typo = tokens.typography[size];
+  const fieldText = FieldTextStyleResolver.resolve(config.typography.baseSize, size);
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const triggerPaddingBySize: Readonly<Record<"sm" | "md" | "lg", number>> = {
     sm: tokens.spacing["2.5"] ?? 10,
@@ -260,18 +261,21 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
     );
   }
 
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
   const wrapperStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       position: "relative",
       display: "inline-flex",
       flexDirection: "column",
-      minWidth: 200,
+      maxWidth: "100%",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [props.style]);
+    return { ...base, ...given.outer };
+  }, [given.outer]);
+
+  const minimumWidth =
+    props.style?.minWidth === undefined ? (
+      <MinimumWidth width={TextScaleResolver.resolveRoom(tokens, 200)} />
+    ) : null;
 
   const triggerSurfaceState = controller.deriveTriggerSurfaceState();
   const isBorderless =
@@ -283,6 +287,16 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
   } else if (!state.open) {
     triggerTone = "neutral";
   }
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: triggerTone,
+    fill: fieldFill,
+  });
+
+  const arrow = <Icon color={fieldTokens.foregroundMuted} name="chevron-down" size="md" />;
+  const arrowSize = IconController.resolveSize("md", IconController.DEFAULT_SIZE, tokens);
 
   let dropdownAnimation: string | undefined;
   if (!reducedMotion) {
@@ -302,8 +316,12 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
       return undefined;
     }
     const activeItem = state.visibleOptions[state.activeIndex];
-    return activeItem !== undefined ? `${listboxId}-option-${activeItem.option.value}` : undefined;
+    return activeItem !== undefined
+      ? `${listboxId}-option-${toIdPart(activeItem.option.value)}`
+      : undefined;
   }, [listboxId, state.activeIndex, state.open, state.visibleOptions]);
+
+  useActiveOptionScroll({ containerRef, activeOptionId });
 
   const nativeOptions = useMemo(
     () =>
@@ -316,12 +334,31 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
     [state.allFlatOptions],
   );
 
-  if (props.nativeProgressive === true && !searchable) {
+  const placeholder = props.placeholder ?? `${messages.select}...`;
+  // React Native has no select element of its own.
+  const usesNativeSelect =
+    (props.nativeProgressive ?? config.defaults.select.nativeProgressive) &&
+    !searchable &&
+    AdaptivePresentationController.getClientPlatformKindSnapshot() !== "native";
+
+  if (usesNativeSelect) {
     return (
-      <Box id={props.id} ref={containerRef} style={wrapperStyle} testId={props.testId}>
+      <Box
+        id={props.id}
+        onPointerEnter={() => {
+          controller.handleTriggerHoverIn();
+        }}
+        onPointerLeave={() => {
+          controller.handleTriggerHoverOut();
+        }}
+        ref={containerRef}
+        style={wrapperStyle}
+        testId={props.testId}
+      >
         <SurfaceFrame
           as="span"
           emphasis={emphasis}
+          fill={fieldFill}
           focused={state.triggerFocused}
           invalid={isInvalid}
           radius={triggerRadius}
@@ -340,6 +377,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               invalid: isInvalid,
               borderless: isBorderless,
             }),
+            ...given.paint,
           }}
           tier="recessed"
           tone={triggerTone}
@@ -350,6 +388,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
             ariaInvalid={isInvalid ? true : undefined}
             ariaLabel={props.ariaLabel}
             ariaLabelledBy={props.ariaLabel === undefined ? formField?.labelId : undefined}
+            dataAttributes={{ "data-vx-select-arrow": "none" }}
             disabled={isDisabled}
             id={formField?.fieldId}
             name={props.name}
@@ -369,28 +408,49 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               controller.handleTriggerFocus(shouldShowFocusRing());
             }}
             options={nativeOptions}
-            placeholder={props.placeholder}
+            placeholder={placeholder}
+            ref={assignTriggerRef}
             required={formField?.required === true ? true : undefined}
             style={{
+              alignSelf: "stretch",
+              alignItems: "center",
               width: "100%",
-              minHeight: controlHeight,
-              paddingInline: triggerPaddingInline,
+              paddingBlock: 0,
+              paddingInlineStart: triggerPaddingInline,
+              // The arrow lies above the field, so that a press on it opens the list.
+              paddingInlineEnd: triggerPaddingInline + arrowSize + (tokens.spacing["2"] ?? 8),
               borderWidth: 0,
               backgroundColor: "transparent",
               color:
                 state.selectedOption !== undefined
-                  ? schemeTokens.foreground
-                  : schemeTokens.foregroundMuted,
+                  ? fieldTokens.foreground
+                  : fieldTokens.foregroundMuted,
               fontFamily: uiFontFamily,
-              fontSize: typo.fontSize,
-              lineHeight: `${String(typo.lineHeight)}px`,
+              fontSize: fieldText.fontSize,
+              lineHeight: `${String(fieldText.lineHeight)}px`,
+              textOverflow: "ellipsis",
               outline: "none",
               cursor: isDisabled ? "not-allowed" : "pointer",
             }}
             testId={props.testId !== undefined ? `${props.testId}-trigger` : undefined}
             value={state.selectedValue}
           />
+          <Box
+            ariaHidden
+            as="span"
+            style={{
+              position: "absolute",
+              insetBlock: 0,
+              insetInlineEnd: triggerPaddingInline,
+              display: "flex",
+              alignItems: "center",
+              pointerEvents: "none",
+            }}
+          >
+            {arrow}
+          </Box>
         </SurfaceFrame>
+        {minimumWidth}
       </Box>
     );
   }
@@ -402,12 +462,15 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
       ) : null}
       <Box onPointerDown={handleTriggerPointerDown} style={{ display: "flex", width: "100%" }}>
         <PressablePrimitive
-          ariaControls={listboxId}
+          ariaActiveDescendant={activeOptionId}
+          ariaControls={presence.isMounted ? listboxId : undefined}
           ariaDescribedBy={formField?.describedBy}
           ariaErrorMessage={isInvalid ? formField.errorId : undefined}
           ariaExpanded={state.open}
           ariaHasPopup="listbox"
+          ariaInvalid={isInvalid ? true : undefined}
           ariaLabel={props.ariaLabel}
+          ariaRequired={formField?.required === true ? true : undefined}
           dataAttributes={{
             "data-active-descendant": activeOptionId,
             "data-invalid": isInvalid ? "true" : undefined,
@@ -437,6 +500,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
             margin: 0,
             borderWidth: 0,
             borderRadius: triggerRadius,
+            ...given.corners,
             backgroundColor: "transparent",
             boxShadow: state.triggerFocused
               ? SurfaceEffectsResolver.resolveFocusRingShadow(
@@ -455,6 +519,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
           <SurfaceFrame
             as="span"
             emphasis={emphasis}
+            fill={fieldFill}
             radius={triggerRadius}
             state={triggerSurfaceState}
             style={{
@@ -474,6 +539,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                 invalid: isInvalid,
                 borderless: isBorderless,
               }),
+              ...given.paint,
             }}
             tier="recessed"
             tone={triggerTone}
@@ -482,20 +548,18 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               as="span"
               style={{
                 fontFamily: uiFontFamily,
-                fontSize: typo.fontSize,
-                lineHeight: `${String(typo.lineHeight)}px`,
+                fontSize: fieldText.fontSize,
+                lineHeight: `${String(fieldText.lineHeight)}px`,
                 color:
                   state.selectedOption !== undefined
-                    ? schemeTokens.foreground
-                    : schemeTokens.foregroundMuted,
+                    ? fieldTokens.foreground
+                    : fieldTokens.foregroundMuted,
                 overflow: "hidden",
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
               }}
             >
-              {state.selectedOption !== undefined
-                ? state.selectedOption.label
-                : (props.placeholder ?? "Select...")}
+              {state.selectedOption !== undefined ? state.selectedOption.label : placeholder}
             </TextPrimitive>
             <MotionView
               rotate={state.open ? 180 : 0}
@@ -503,7 +567,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               tier="micro"
             >
               <Box ariaHidden as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-                <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={16} />
+                {arrow}
               </Box>
             </MotionView>
           </SurfaceFrame>
@@ -511,49 +575,32 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
       </Box>
 
       {presence.isMounted ? (
-        <MotionView
-          style={
-            isNativeSheet
-              ? {
-                  position: "fixed",
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  zIndex: config.layout.zIndex.modal,
-                  padding: tokens.spacing["3"] ?? 12,
-                  boxSizing: "border-box",
-                }
-              : {
-                  position: "absolute",
-                  ...(openUpward
-                    ? { bottom: "100%", marginBottom: tokens.spacing["1.5"] ?? 6 }
-                    : { top: "100%", marginTop: tokens.spacing["1.5"] ?? 6 }),
-                  left: 0,
-                  right: 0,
-                  zIndex: config.layout.zIndex.dropdown,
-                }
-          }
-          tier="micro"
-        >
+        <AnchoredPanel keepsFocus onRequestClose={closeDropdown} position={panelPosition}>
           <SurfaceFrame
             emphasis="soft"
             padding={tokens.spacing["1.5"] ?? 6}
-            radius={tokens.radii.md}
+            radius={ComponentTokenOverrideResolver.resolveRadius(
+              tokens,
+              "popoverRadius",
+              tokens.radii.md,
+            )}
             style={{
               display: "flex",
               flexDirection: "column",
               gap: tokens.spacing["1"] ?? 4,
-              maxHeight: 280,
-              overflowY: "auto",
-              transformOrigin: openUpward ? "bottom center" : "top center",
+              maxHeight: panelPosition.maxHeight,
+              transformOrigin: panelPosition.transformOrigin,
               animation: dropdownAnimation,
             }}
+            tabIndex={-1}
             tier="floating"
             tone="neutral"
           >
             {searchable ? (
               <Box
+                ref={FieldPressController.observe}
                 style={{
+                  cursor: "text",
                   display: "flex",
                   flexDirection: "row",
                   alignItems: "center",
@@ -561,14 +608,17 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                   paddingInline: tokens.spacing["2"] ?? 8,
                   paddingBlock: tokens.spacing["1.5"] ?? 6,
                   borderWidth: 0,
-                  borderBottomWidth: 1,
+                  borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
                   borderStyle: "solid",
                   borderBottomColor: schemeTokens.borderSubtle,
                 }}
               >
-                <Icon color={schemeTokens.foregroundMuted} name="search" size={14} />
+                <Icon color={schemeTokens.foregroundMuted} name="search" size="sm" />
                 <TextInputPrimitive
+                  {...literalTextInput}
+                  ariaActiveDescendant={activeOptionId}
                   ariaLabel={props.searchPlaceholder ?? "Search options"}
+                  enterKeyHint="done"
                   onChangeText={handleSearchChange}
                   onCompositionEnd={() => {
                     searchComposingRef.current = false;
@@ -577,9 +627,12 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                     searchComposingRef.current = true;
                   }}
                   onKeyDown={handleSearchKeyDown}
-                  placeholder={props.searchPlaceholder ?? "Search..."}
+                  placeholder={props.searchPlaceholder ?? messages.searchPlaceholder}
+                  ref={searchRef}
                   style={{
                     flex: 1,
+                    width: "100%",
+                    minWidth: 0,
                     borderWidth: 0,
                     backgroundColor: "transparent",
                     outline: "none",
@@ -595,9 +648,18 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
 
             <Box
               ariaLabel={props.ariaLabel ?? "Options"}
+              focusRing="inside"
               id={listboxId}
               role="listbox"
-              style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["0.5"] ?? 2 }}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: tokens.spacing["0.5"] ?? 2,
+                flexShrink: 1,
+                minHeight: 0,
+                overflowY: "auto",
+              }}
+              tabIndex={-1}
               testId={props.testId !== undefined ? `${props.testId}-listbox` : undefined}
             >
               {state.visibleOptions.length === 0 ? (
@@ -636,9 +698,8 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                             fontWeight: FontWeightStyleResolver.resolve(
                               config.typography.weights.semibold,
                             ),
-                            letterSpacing: "0.06em",
                             color: schemeTokens.foregroundMuted,
-                            textTransform: "uppercase",
+                            ...UiLabelStyleResolver.resolveOverline(config),
                           }}
                         >
                           {item.groupLabel}
@@ -647,7 +708,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                       <PressablePrimitive
                         ariaSelected={isSelected}
                         disabled={isItemDisabled}
-                        id={`${listboxId}-option-${item.option.value}`}
+                        id={`${listboxId}-option-${toIdPart(item.option.value)}`}
                         onHoverIn={() => {
                           controller.handleOptionHover(idx, isItemDisabled);
                         }}
@@ -660,7 +721,6 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                             triggerSelectionFeedback,
                           );
                         }}
-                        ref={isHighlighted ? activeOptionRef : undefined}
                         role="option"
                         style={{
                           display: "flex",
@@ -670,19 +730,25 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                           gap: tokens.spacing["2"] ?? 8,
                           paddingInline: tokens.spacing["2.5"] ?? 10,
                           paddingBlock: tokens.spacing["1.5"] ?? 6,
-                          borderRadius: tokens.radii.sm,
+                          borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+                            tokens,
+                            "popoverRadius",
+                            tokens.radii.md,
+                            tokens.spacing["1.5"] ?? 6,
+                          ),
                           borderWidth: 0,
                           backgroundColor: isHighlighted
-                            ? schemeTokens.ramps.neutral.step4
+                            ? TonalFillResolver.resolve(schemeTokens, "medium")
                             : "transparent",
                           color: schemeTokens.foreground,
-                          opacity: isItemDisabled ? 0.5 : 1,
+                          opacity: isItemDisabled ? config.interaction.disabledOpacity : 1,
                           textAlign: "start",
                           width: "100%",
                           transition: reducedMotion
                             ? undefined
                             : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                         }}
+                        tabIndex={-1}
                         testId={
                           props.testId !== undefined
                             ? `${props.testId}-option-${item.option.value}`
@@ -722,7 +788,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                           ) : null}
                         </Box>
                         {isSelected ? (
-                          <Icon color={schemeTokens.ramps[tone].step11} name="check-lg" size={14} />
+                          <Icon color={schemeTokens.ramps[tone].step11} name="check-lg" size="sm" />
                         ) : null}
                       </PressablePrimitive>
                     </Box>
@@ -731,8 +797,9 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               )}
             </Box>
           </SurfaceFrame>
-        </MotionView>
+        </AnchoredPanel>
       ) : null}
+      {minimumWidth}
     </Box>
   );
 }

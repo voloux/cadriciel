@@ -31,6 +31,19 @@ const EVENTS = [
   { id: "e3", title: "Verification", timestamp: "09:10", status: "upcoming" as const },
 ];
 
+function wrapOf(orientation: "horizontal" | "vertical"): string {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated" } },
+      createElement(Timeline, { items: EVENTS, orientation, testId: "feed" }),
+    ),
+  );
+  const { flexWrap } = tree.getByTestId("feed").style;
+  tree.unmount();
+  return flexWrap;
+}
+
 await describe("Timeline", async () => {
   await it("renders semantic ol/li elements and expands item details on toggle", () => {
     const tree = DomTestController.renderWeb(
@@ -88,6 +101,11 @@ await describe("Timeline", async () => {
     assert.ok(html.includes("<ol"));
     assert.ok(html.includes("Build queued"));
     assert.ok(html.includes("Deploying"));
+  });
+
+  await it("goes on in the next row without room for its steps, but only from side to side", () => {
+    assert.equal(wrapOf("horizontal"), "wrap");
+    assert.equal(wrapOf("vertical"), "");
   });
 
   await it("manages expanded item state via TimelineModel and TimelineController", () => {

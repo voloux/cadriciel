@@ -1,4 +1,5 @@
-import { BaseController, RangeController } from "@voloux/ui/core";
+import { BaseController, RangeController, isBrowserShortcut } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { SliderModel } from "../models/slider_model.js";
@@ -80,7 +81,7 @@ export class SliderController extends BaseController<SliderState, SliderModel> {
     onTactile?: (event: HapticEvent) => void,
   ): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
     const pageStep = state.step * 10;
@@ -131,12 +132,21 @@ export class SliderController extends BaseController<SliderState, SliderModel> {
     isRtl: boolean,
     onTactile?: (event: HapticEvent) => void,
   ): void {
-    if (this.model.getState().disabled) {
+    if (this.model.getState().disabled || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
     DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);
     this.model.setDragging(true);
     this.#updateFromPointerEvent(event, isRtl, onTactile);
+  }
+
+  /** The thumb goes to the place of a press. The focus follows it, and with it the arrow keys. */
+  handleTrackMouseDown(event: { readonly preventDefault: () => void }, thumbNode: unknown): void {
+    if (this.model.getState().disabled || DragOwnershipController.isSecondaryPress(event)) {
+      return;
+    }
+    event.preventDefault();
+    DomInteractionController.focusDomElement(thumbNode, { preventScroll: true });
   }
 
   handleTrackPointerMove(

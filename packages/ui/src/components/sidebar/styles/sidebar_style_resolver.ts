@@ -1,4 +1,4 @@
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FillHeightStyleResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -19,7 +19,7 @@ export class SidebarStyleResolver {
     const base: PrimitiveStyle = {
       position: "relative",
       width: options.isCollapsed ? options.collapsedWidth : options.currentExpandedWidth,
-      height: "100%",
+      ...FillHeightStyleResolver.resolve(options.style),
       display: "flex",
       flexDirection: "column",
       boxSizing: "border-box",
@@ -34,14 +34,9 @@ export class SidebarStyleResolver {
     return base;
   }
 
-  static resolveCollapseIconName(
-    isCollapsed: boolean,
-    isRtl: boolean,
-  ): "chevron-left" | "chevron-right" {
-    if (isCollapsed) {
-      return isRtl ? "chevron-left" : "chevron-right";
-    }
-    return isRtl ? "chevron-right" : "chevron-left";
+  /** The name for a page that reads from left to right; `Icon` mirrors it with `mirrorInRtl`. */
+  static resolveCollapseIconName(isCollapsed: boolean): "chevron-left" | "chevron-right" {
+    return isCollapsed ? "chevron-right" : "chevron-left";
   }
 
   static resolveFontWeights(config: ResolvedVolouxConfig): {

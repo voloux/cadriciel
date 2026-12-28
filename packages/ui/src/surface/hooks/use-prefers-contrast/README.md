@@ -5,11 +5,18 @@ Subscribes to the operating system `(prefers-contrast: more)` media query across
 ## Usage
 
 ```tsx
+import { Divider, Stack } from "@voloux/ui";
 import { usePrefersContrast } from "@voloux/ui/surface";
 
 export function Example() {
-  const result = usePrefersContrast();
-  return <pre>{String(result !== undefined)}</pre>;
+  const prefersContrast = usePrefersContrast();
+  return (
+    <Stack gap="3">
+      <p>Shipping</p>
+      {prefersContrast ? <Divider /> : null}
+      <p>Payment</p>
+    </Stack>
+  );
 }
 ```
 

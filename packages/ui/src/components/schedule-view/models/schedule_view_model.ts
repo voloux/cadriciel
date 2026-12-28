@@ -1,5 +1,6 @@
 import { ScheduleOverlapSolver, TemporalModel } from "@voloux/ui/core";
 
+import { resolveTodayIso } from "../../calendar/index.js";
 import { defaultScheduleDays } from "../constants/default_schedule_days.js";
 import { sundayFirstDays } from "../constants/sunday_first_days.js";
 
@@ -51,9 +52,11 @@ export class ScheduleViewModel extends TemporalModel {
       activeView,
       activeDayIndex: 0,
       hoveredEventId: null,
+      movingEventId: null,
       focusedTabIdx: null,
       createDrag: null,
-      currentDayOfWeek: new Date().getDay(),
+      currentDayOfWeek: ScheduleViewModel.#resolveDayOfWeek(options.timeZone),
+      hasRoomForWeek: true,
       startHour,
       endHour,
       snapInterval,
@@ -76,6 +79,11 @@ export class ScheduleViewModel extends TemporalModel {
     this.#firstDayOfWeek = options.firstDayOfWeek;
 
     this.syncStateSilent(() => initialState);
+  }
+
+  /** The weekday of today, `0` for Sunday. */
+  static #resolveDayOfWeek(timeZone: string | undefined): number {
+    return new Date(resolveTodayIso(undefined, timeZone)).getUTCDay();
   }
 
   static #resolveDayLabels(
@@ -144,7 +152,8 @@ export class ScheduleViewModel extends TemporalModel {
   }
 
   static #sortAgendaEvents(events: readonly ScheduleEvent[]): readonly ScheduleEvent[] {
-    return events.toSorted((a, b) => {
+    const sorted = [...events];
+    sorted.sort((a, b) => {
       const dayA = a.dayIndex ?? 0;
       const dayB = b.dayIndex ?? 0;
       if (dayA !== dayB) {
@@ -152,6 +161,7 @@ export class ScheduleViewModel extends TemporalModel {
       }
       return a.startMinutes - b.startMinutes;
     });
+    return sorted;
   }
 
   static #indexEventsById(events: readonly ScheduleEvent[]): ReadonlyMap<string, ScheduleEvent> {
@@ -191,8 +201,18 @@ export class ScheduleViewModel extends TemporalModel {
     const hoursChanged = prev.startHour !== startHour || prev.endHour !== endHour;
     const viewChanged = prev.activeView !== activeView;
     const snapChanged = prev.snapInterval !== snapInterval;
+    // Not only once, as a page can stay open over midnight.
+    const currentDayOfWeek = ScheduleViewModel.#resolveDayOfWeek(options.timeZone);
+    const dayChanged = prev.currentDayOfWeek !== currentDayOfWeek;
 
-    if (!labelsChanged && !eventsChanged && !hoursChanged && !viewChanged && !snapChanged) {
+    if (
+      !labelsChanged &&
+      !eventsChanged &&
+      !hoursChanged &&
+      !viewChanged &&
+      !snapChanged &&
+      !dayChanged
+    ) {
       return;
     }
 
@@ -218,6 +238,7 @@ export class ScheduleViewModel extends TemporalModel {
     const next: ScheduleViewState = {
       ...prev,
       activeView,
+      currentDayOfWeek,
       startHour,
       endHour,
       snapInterval,
@@ -289,6 +310,10 @@ export class ScheduleViewModel extends TemporalModel {
     this.#commitPatch({ hoveredEventId: null });
   }
 
+  setMovingEventId(eventId: string | null): void {
+    this.#commitPatch({ movingEventId: eventId });
+  }
+
   setFocusedTabIdx(idx: number | null): void {
     if (this.#scheduleState.focusedTabIdx === idx) {
       return;
@@ -305,6 +330,18 @@ export class ScheduleViewModel extends TemporalModel {
 
   setCreateDrag(createDrag: ScheduleCreateDragState | null): void {
     this.#commitPatch({ createDrag });
+  }
+
+  /** How many events stand next to each other on a day, at most. */
+  countLanes(): number {
+    const items = [...this.#scheduleState.layoutByDay.values()].flat();
+    return items.reduce((most, item) => Math.max(most, item.totalColumns), 1);
+  }
+
+  setHasRoomForWeek(hasRoomForWeek: boolean): void {
+    if (this.#scheduleState.hasRoomForWeek !== hasRoomForWeek) {
+      this.#commitPatch({ hasRoomForWeek });
+    }
   }
 
   #commitPatch(patch: Partial<ScheduleViewState>): void {

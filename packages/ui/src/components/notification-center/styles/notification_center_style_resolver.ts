@@ -1,6 +1,15 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  HeadingTextStyleResolver,
+  PillRadiusResolver,
+  SegmentedStyleResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -22,34 +31,11 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
     const medium = FontWeightStyleResolver.resolve(config.typography.weights.medium);
     const space1 = tokens.spacing["1"] ?? 4;
     const space2 = tokens.spacing["2"] ?? 8;
-    const space25 = tokens.spacing["2.5"] ?? 10;
     const space3 = tokens.spacing["3"] ?? 12;
     const space4 = tokens.spacing["4"] ?? 16;
     const space8 = tokens.spacing["8"] ?? 32;
 
-    const resolveFilterTabStyle = (selected: boolean, indicatorReady: boolean): PrimitiveStyle => ({
-      position: "relative",
-      zIndex: 1,
-      display: "inline-flex",
-      alignItems: "center",
-      paddingInline: space25,
-      paddingBlock: space1,
-      borderRadius: tokens.radii.sm,
-      borderWidth: 0,
-      backgroundColor: selected && !indicatorReady ? schemeTokens.canvas : "transparent",
-      boxShadow: selected && !indicatorReady ? "0 1px 2px rgba(0, 0, 0, 0.14)" : undefined,
-      cursor: "pointer",
-      transition: reducedMotion
-        ? undefined
-        : "color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-    });
-
-    const resolveFilterTabTextStyle = (selected: boolean): PrimitiveStyle => ({
-      fontFamily: sansFont,
-      fontSize: tokens.typography.xs.fontSize,
-      fontWeight: selected ? semibold : medium,
-      color: selected ? schemeTokens.foreground : schemeTokens.foregroundMuted,
-    });
+    const segmented = SegmentedStyleResolver.resolve({ tokens, schemeTokens, reducedMotion });
 
     return {
       frameStyle: {
@@ -60,24 +46,31 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         overflow: "hidden",
         ...style,
       },
-      regionStyle: { display: "flex", flexDirection: "column", width: "100%" },
+      // With a limited height the list scrolls below the header.
+      regionStyle: {
+        display: "flex",
+        flexDirection: "column",
+        flexShrink: 1,
+        minHeight: 0,
+        width: "100%",
+      },
       headerRowStyle: {
         display: "flex",
         flexDirection: "row",
+        flexWrap: "wrap",
         alignItems: "center",
         justifyContent: "space-between",
         paddingInline: space4,
         paddingBlock: space3,
         borderWidth: 0,
-        borderBottomWidth: 1,
+        borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
         borderStyle: "solid",
         borderBottomColor: schemeTokens.borderSubtle,
         gap: space2,
       },
       titleGroupStyle: { display: "flex", flexDirection: "row", alignItems: "center", gap: space2 },
       titleTextStyle: {
-        fontFamily: sansFont,
-        fontSize: tokens.typography.md.fontSize,
+        ...HeadingTextStyleResolver.resolve(config, tokens.typography.md),
         fontWeight: semibold,
         color: schemeTokens.foreground,
       },
@@ -85,12 +78,14 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        minWidth: 20,
-        paddingInline: 6,
-        paddingBlock: 2,
-        borderRadius: tokens.radii.full,
+        minWidth: TextScaleResolver.resolveRoom(tokens, 20),
+        paddingInline: tokens.spacing["1.5"] ?? 6,
+        paddingBlock: tokens.spacing["0.5"] ?? 2,
+        borderRadius: PillRadiusResolver.resolveBadge(tokens),
         backgroundColor:
-          unreadCount > 0 ? schemeTokens.ramps.brand.step9 : schemeTokens.ramps.neutral.step3,
+          unreadCount > 0
+            ? schemeTokens.ramps.brand.step9
+            : TonalFillResolver.resolve(schemeTokens),
       },
       unreadBadgeTextStyle: {
         fontFamily: sansFont,
@@ -102,36 +97,18 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
       controlsRowStyle: {
         display: "flex",
         flexDirection: "row",
+        flexWrap: "wrap",
         alignItems: "center",
         gap: space2,
       },
-      filterListStyle: {
-        position: "relative",
-        display: "inline-flex",
-        flexDirection: "row",
-        padding: 3,
-        borderRadius: tokens.radii.md,
-        backgroundColor: schemeTokens.ramps.neutral.step3,
-        gap: 2,
-      },
-      filterIndicatorBaseStyle: {
-        position: "absolute",
-        top: 0,
-        left: 0,
-        borderRadius: tokens.radii.sm,
-        backgroundColor: schemeTokens.canvas,
-        boxShadow:
-          scheme === "dark" ? "0 1px 2px rgba(0, 0, 0, 0.32)" : "0 1px 2px rgba(0, 0, 0, 0.08)",
-        boxSizing: "border-box",
-        pointerEvents: "none",
-        zIndex: 0,
-      },
+      filterListStyle: segmented.trackStyle,
+      filterIndicatorBaseStyle: segmented.indicatorStyle,
       markAllButtonStyle: {
         display: "inline-flex",
         alignItems: "center",
         paddingInline: space2,
         paddingBlock: space1,
-        borderRadius: tokens.radii.sm,
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor: "transparent",
         cursor: "pointer",
@@ -141,6 +118,7 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         fontWeight: medium,
         color: schemeTokens.ramps.brand.step11,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       pullRefreshStyle: {
         display: "flex",
@@ -150,10 +128,10 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         gap: space2,
         height: refreshing ? 36 : Math.max(24, Math.round(pullDistance)),
         borderWidth: 0,
-        borderBottomWidth: 1,
+        borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
         borderStyle: "solid",
         borderBottomColor: schemeTokens.borderSubtle,
-        backgroundColor: schemeTokens.ramps.neutral.step2,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens),
       },
       pullRefreshTextStyle: {
         fontFamily: sansFont,
@@ -181,19 +159,22 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         color: schemeTokens.foregroundMuted,
       },
+      listScrollStyle: { flexGrow: 0, flexShrink: 1, minHeight: 0, width: "100%" },
       listColumnStyle: { display: "flex", flexDirection: "column" },
       categoryHeaderStyle: {
+        display: "flex",
         paddingInline: space4,
-        paddingBlock: space1,
-        backgroundColor: schemeTokens.ramps.neutral.step2,
+        paddingBlock: tokens.spacing["1.5"] ?? 6,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens),
         borderWidth: 0,
-        borderBottomWidth: 1,
+        borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
         borderStyle: "solid",
         borderBottomColor: schemeTokens.borderSubtle,
       },
       categoryTextStyle: {
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
+        lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
         fontWeight: semibold,
         color: schemeTokens.foregroundMuted,
       },
@@ -204,8 +185,9 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         display: "flex",
         flexDirection: "column",
       },
-      resolveFilterTabStyle,
-      resolveFilterTabTextStyle,
+      resolveFilterTabStyle: (selected: boolean, hasIndicator: boolean): PrimitiveStyle =>
+        segmented.resolveSegmentStyle({ selected, hasIndicator }),
+      resolveFilterTabTextStyle: segmented.resolveSegmentTextStyle,
     };
   }
 }

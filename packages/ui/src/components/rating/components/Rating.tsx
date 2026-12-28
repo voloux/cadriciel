@@ -2,7 +2,7 @@ import { useCallback, useContext, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
-import { Box, Icon, PressablePrimitive } from "@voloux/ui/primitives";
+import { Box, Icon } from "@voloux/ui/primitives";
 import {
   useColorScheme,
   useVolouxConfig,
@@ -12,8 +12,8 @@ import {
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { SurfaceEffectsResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { BorderStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { RatingController } from "../controllers/rating_controller.js";
 
 import type { ReactElement } from "react";
@@ -45,6 +45,7 @@ export function Rating(props: RatingProps): ReactElement {
   const tone = props.tone ?? "warning";
   const scrubEnabled = isInteractive && config.interaction.scrubbing.enabled;
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<RatingState, RatingController>(
     () =>
       new RatingController({
@@ -63,12 +64,13 @@ export function Rating(props: RatingProps): ReactElement {
         allowHalf,
         readOnly: isReadOnly,
         disabled: isDisabled,
-        onChange: props.onChange,
+        onChange,
       });
     },
   );
 
   const currentValue = state.value;
+  useFormFieldValue(currentValue);
   const { renderIcon } = props;
 
   const triggerSelection = useCallback((): void => {
@@ -98,9 +100,13 @@ export function Rating(props: RatingProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: RatingKeyEvent): void => {
+      // A key shows the ring after a press on a star.
+      if (isInteractive && shouldShowFocusRing()) {
+        controller.handleFocus(true);
+      }
       controller.handleKeyDown(event, isRtl, triggerSelection);
     },
-    [controller, isRtl, triggerSelection],
+    [controller, isInteractive, isRtl, shouldShowFocusRing, triggerSelection],
   );
 
   const stars = useMemo(() => {
@@ -112,7 +118,7 @@ export function Rating(props: RatingProps): ReactElement {
   }, [max]);
 
   const activeColor = schemeTokens.ramps[tone].step9;
-  const emptyColor = schemeTokens.ramps.neutral.step5;
+  const emptyColor = BorderStyleResolver.resolveControlColor(tokens, schemeTokens);
   const displayValue = isInteractive && state.hoverValue !== null ? state.hoverValue : currentValue;
 
   return (
@@ -125,7 +131,7 @@ export function Rating(props: RatingProps): ReactElement {
       ariaValueText={`${String(currentValue)} out of ${String(max)}`}
       onBlur={() => {
         controller.handleBlur();
-        formField?.notifyBlur(currentValue);
+        formField?.notifyBlur();
       }}
       onFocus={() => {
         controller.handleFocus(shouldShowFocusRing());
@@ -150,20 +156,24 @@ export function Rating(props: RatingProps): ReactElement {
         display: "inline-flex",
         flexDirection: "row",
         alignItems: "center",
-        gap: 4,
-        padding: 2,
+        width: "fit-content",
+        gap: tokens.spacing["1"] ?? 4,
+        padding: tokens.spacing["0.5"] ?? 2,
         borderRadius: tokens.radii.sm,
-        opacity: isDisabled ? 0.5 : 1,
+        opacity: isDisabled ? config.interaction.disabledOpacity : 1,
         touchAction: scrubEnabled ? "none" : undefined,
         userSelect: scrubEnabled ? "none" : undefined,
-        boxShadow: state.focused
-          ? SurfaceEffectsResolver.resolveFocusRingShadow(
-              config.interaction.focusRing,
-              schemeTokens,
-            )
-          : undefined,
         outline: "none",
         ...props.style,
+        boxShadow: SurfaceEffectsResolver.layerFocusRing(
+          state.focused
+            ? SurfaceEffectsResolver.resolveFocusRingShadow(
+                config.interaction.focusRing,
+                schemeTokens,
+              )
+            : undefined,
+          props.style?.boxShadow,
+        ),
       }}
       tabIndex={isInteractive ? 0 : -1}
       testId={props.testId}
@@ -216,39 +226,34 @@ export function Rating(props: RatingProps): ReactElement {
         const isPopped = state.committedStar === starNumber && fillState !== "empty";
 
         return (
+          // No button, since a slider is one control and takes the focus and the keys itself.
           <Box
             as="span"
             key={`star-${String(starNumber)}`}
+            onClick={() => {
+              controller.handleStarPress(starNumber, triggerSelection);
+            }}
             onPointerDown={(event) => {
               controller.handleStarPointerDown(event, starNumber, isRtl);
+            }}
+            onPointerEnter={(event) => {
+              controller.handleStarPointerEnter(event, starNumber);
+            }}
+            onPointerLeave={(event) => {
+              controller.handleStarPointerLeave(event, starNumber);
             }}
             onPointerMove={(event) => {
               controller.handleStarPointerMove(event, starNumber, isRtl);
             }}
             style={{ display: "inline-flex" }}
           >
-            <PressablePrimitive
-              ariaLabel={`Rate ${String(starNumber)} out of ${String(max)}`}
-              disabled={isDisabled}
-              onHoverIn={() => {
-                controller.handleStarHoverIn(starNumber);
-              }}
-              onHoverOut={() => {
-                controller.handleStarHoverOut(starNumber);
-              }}
-              onKeyDown={() => {
-                controller.handleStarKeyDown();
-              }}
-              onPress={() => {
-                controller.handleStarPress(starNumber, triggerSelection);
-              }}
+            <Box
+              as="span"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                padding: 2,
-                borderWidth: 0,
-                backgroundColor: "transparent",
+                padding: tokens.spacing["0.5"] ?? 2,
                 cursor: "pointer",
                 transform: isHoverCascaded && !reducedMotion ? "scale(1.12)" : "scale(1)",
                 transition: reducedMotion
@@ -259,16 +264,14 @@ export function Rating(props: RatingProps): ReactElement {
                     ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
                     : undefined,
               }}
-              tabIndex={-1}
               testId={
                 props.testId !== undefined
                   ? `${props.testId}-star-${String(starNumber)}`
                   : undefined
               }
-              type="button"
             >
               {iconContent}
-            </PressablePrimitive>
+            </Box>
           </Box>
         );
       })}

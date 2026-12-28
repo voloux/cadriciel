@@ -9,7 +9,6 @@ export type { MapCoordinate } from "./types/map_coordinate.js";
 export type { MapFocusEvent } from "./types/map_focus_event.js";
 export type { MapKeyEvent } from "./types/map_key_event.js";
 export type { MapMarker } from "./types/map_marker.js";
-export type { MapRectProvider } from "./types/map_rect_provider.js";
 export type { MapSurfaceOptions } from "./types/map_surface_options.js";
 export type { MapSurfaceProps } from "./types/map_surface_props.js";
 export type { MapSurfaceState } from "./types/map_surface_state.js";

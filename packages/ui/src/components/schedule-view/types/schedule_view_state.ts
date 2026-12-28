@@ -9,9 +9,12 @@ export interface ScheduleViewState extends TemporalState {
   readonly activeView: ScheduleViewMode;
   readonly activeDayIndex: number;
   readonly hoveredEventId: string | null;
+  readonly movingEventId: string | null;
   readonly focusedTabIdx: number | null;
   readonly createDrag: ScheduleCreateDragState | null;
   readonly currentDayOfWeek: number;
+  /** Whether all days of a week fit next to each other, which is assumed until they are measured. */
+  readonly hasRoomForWeek: boolean;
   readonly startHour: number;
   readonly endHour: number;
   readonly snapInterval: number;

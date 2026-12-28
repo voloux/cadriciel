@@ -9,7 +9,9 @@ import {
 } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { FoldStyleResolver, UiLabelStyleResolver } from "../../../shared/index.js";
 import { TableOfContentsController } from "../controllers/table_of_contents_controller.js";
 import { TableOfContentsStyleResolver } from "../styles/table_of_contents_style_resolver.js";
 
@@ -83,6 +85,7 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
           style={{
             display: "flex",
             padding: 0,
+            borderRadius: tokens.radii.md,
             borderWidth: 0,
             backgroundColor: "transparent",
             width: "100%",
@@ -110,7 +113,12 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
           >
             <TextPrimitive
               as="span"
-              style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 6 }}
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "center",
+                gap: tokens.spacing["1.5"] ?? 6,
+              }}
             >
               <TextPrimitive
                 as="span"
@@ -149,7 +157,7 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
                   : undefined,
               }}
             >
-              <Icon name="chevron-down" size={14} />
+              <Icon name="chevron-down" size="sm" />
             </TextPrimitive>
           </SurfaceFrame>
         </PressablePrimitive>
@@ -162,8 +170,7 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
             lineHeight: `${tokens.typography.xs.lineHeight}px`,
             fontWeight: weights.semibold,
             color: schemeTokens.foregroundMuted,
-            letterSpacing: "0.04em",
-            textTransform: "uppercase",
+            ...UiLabelStyleResolver.resolveOverline(config),
           }}
         >
           {titleText}
@@ -182,7 +189,7 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
             : undefined
         }
       >
-        <Box style={isCompact ? { overflow: "hidden", minHeight: 0 } : undefined}>
+        <Box style={isCompact ? FoldStyleResolver.resolveInner(collapsible.isSettled) : undefined}>
           {!isCompact || collapsible.isMounted ? (
             <Box
               ref={listContainerRef}
@@ -193,7 +200,7 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
                 style={{
                   position: "relative",
                   width: 2,
-                  backgroundColor: schemeTokens.borderSubtle,
+                  backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
                   borderRadius: tokens.radii.full,
                   flexShrink: 0,
                 }}

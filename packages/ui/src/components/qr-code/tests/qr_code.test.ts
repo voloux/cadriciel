@@ -13,6 +13,34 @@ import {
   QrCodeStyleResolver,
 } from "../../../../dist/components/qr-code/index.js";
 
+import type { QrCodeState } from "../../../../dist/components/qr-code/index.js";
+
+/** Counts the modules on a side of a code, and of the empty square in its middle. */
+function measureCode(state: QrCodeState): { readonly modules: number; readonly cleared: number } {
+  const darkPath = state.paths[1]?.d ?? "";
+  const cellSize = Number(/^M 0 0 L (\S+) 0/u.exec(darkPath)?.[1]);
+  const modules = Math.round(state.safeSize / cellSize);
+  const dark = new Set<string>();
+  for (const [, x, y] of darkPath.matchAll(/M (\S+) (\S+)/gu)) {
+    dark.add([Number(x) / cellSize, Number(y) / cellSize].map(Math.round).join(","));
+  }
+  const middle = (modules - 1) / 2;
+  let reach = 0;
+  const isFree = (distance: number): boolean =>
+    Array.from({ length: distance * 2 + 1 }, (_unused, index) => middle - distance + index).every(
+      (along) =>
+        [middle - distance, middle + distance].every(
+          (across) =>
+            !dark.has(`${String(along)},${String(across)}`) &&
+            !dark.has(`${String(across)},${String(along)}`),
+        ),
+    );
+  while (reach < middle && isFree(reach)) {
+    reach += 1;
+  }
+  return { modules, cleared: reach * 2 - 1 };
+}
+
 await describe("QrCode", async () => {
   await it("renders QR matrix paths via VectorCanvas with rounded modules and centered logo slot", () => {
     const view = DomTestController.renderWeb(
@@ -132,5 +160,72 @@ await describe("QrCode", async () => {
     assert.equal(controller.getState().resolvedCorrection, "H");
     assert.equal(controller.getState().paths.length, 2);
     assert.equal(typeof QrCodeStyleResolver.resolve, "function");
+  });
+
+  await it("shrinks as a whole in a narrow container", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(QrCode, { value: "https://voloux.dev", size: 240, testId: "qr" }),
+      ),
+    );
+    try {
+      const { style } = view.getByTestId("qr");
+      assert.deepEqual([style.width, style.maxWidth, style.flexShrink], ["240px", "100%", "0"]);
+      const canvas = view.getByTestId("qr").querySelector("svg");
+      assert.ok(canvas !== null);
+      assert.equal(canvas.parentElement?.style.aspectRatio, "1 / 1");
+      assert.deepEqual([canvas.style.width, canvas.style.height], ["100%", "100%"]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("can repair at least twice as much as a logo hides, or says that the content is too long", () => {
+    const repairedShare = { L: 0.07, M: 0.15, Q: 0.25, H: 0.3 };
+    const lengths = [1, 7, 8, 14, 15, 24, 25, 34, 35, 44, 45, 58, 59, 74, 75, 90, 106, 107, 134];
+    for (const errorCorrection of [undefined, "L", "M"] as const) {
+      for (const length of lengths) {
+        const state = new QrCodeModel({
+          value: "https://voloux.dev/a?b=1&c=2;".repeat(5).slice(0, length),
+          size: 4100,
+          errorCorrection,
+          rounded: false,
+          hasLogo: true,
+          foregroundColor: "#000000",
+          backgroundColor: "#ffffff",
+          quietZone: 0,
+        }).getState();
+        assert.equal(state.isOverCapacity, length > 106);
+        assert.equal(state.showLogo, length <= 106);
+        if (state.resolvedCorrection !== null) {
+          const { modules, cleared } = measureCode(state);
+          assert.ok(cleared >= 5);
+          const hiddenShare = (cleared / modules) ** 2;
+          assert.ok(hiddenShare * 2 <= repairedShare[state.resolvedCorrection]);
+          // The logo covers the free square, and nothing beside it.
+          assert.ok(state.logoShare * modules <= cleared);
+        }
+      }
+    }
+  });
+
+  await it("makes the logo smaller where a wide quiet zone leaves less room for the code", () => {
+    const logoWidths = [4, 16].map((quietZone) => {
+      const view = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated" } },
+          createElement(QrCode, { value: "VOLOUX", quietZone, logo: "VX", testId: "qr" }),
+        ),
+      );
+      try {
+        return view.getByTestId("qr-logo").style.width;
+      } finally {
+        view.unmount();
+      }
+    });
+    assert.deepEqual(logoWidths, ["24%", "14.8%"]);
   });
 });

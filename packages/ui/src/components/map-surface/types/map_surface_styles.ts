@@ -8,6 +8,7 @@ export interface MapSurfaceStyles {
   readonly rootStyle: PrimitiveStyle;
   readonly measuredStyle: PrimitiveStyle;
   readonly viewportStyle: PrimitiveStyle;
+  readonly gestureStyle: PrimitiveStyle;
   readonly backdropStyle: PrimitiveStyle;
   readonly canvasStyle: PrimitiveStyle;
   readonly controlsContainerStyle: PrimitiveStyle;

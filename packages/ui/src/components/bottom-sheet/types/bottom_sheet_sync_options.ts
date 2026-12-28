@@ -1,3 +1,5 @@
+import type { OpenChangeReason } from "@voloux/ui/core";
+
 export interface BottomSheetSyncOptions {
   readonly open: boolean;
   readonly detents: readonly number[];
@@ -7,6 +9,6 @@ export interface BottomSheetSyncOptions {
   readonly rubberBand: boolean;
   readonly swipeThresholdPx: number;
   readonly swipeVelocityPxPerSec: number;
-  readonly onOpenChange?: ((open: boolean) => void) | undefined;
+  readonly onOpenChange?: ((open: boolean, reason: OpenChangeReason) => void) | undefined;
   readonly onDetentChange?: ((index: number) => void) | undefined;
 }

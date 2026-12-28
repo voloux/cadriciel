@@ -1,6 +1,13 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  PillRadiusResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -23,6 +30,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
       resolved,
       isCollapsed,
       canSubmitReply,
+      hasReactions,
       reducedMotion,
       staggerDelay,
     } = input;
@@ -40,12 +48,16 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
       alignItems: "center",
       gap: space1,
       paddingInline: space2,
-      paddingBlock: 2,
-      borderRadius: tokens.radii.full,
-      borderWidth: 1,
-      borderStyle: "solid",
-      borderColor: reacted ? schemeTokens.ramps.brand.step7 : schemeTokens.borderSubtle,
-      backgroundColor: reacted ? schemeTokens.ramps.brand.step3 : schemeTokens.ramps.neutral.step2,
+      paddingBlock: space1,
+      borderRadius: PillRadiusResolver.resolveChip(tokens),
+      ...BorderStyleResolver.resolve(
+        tokens,
+        schemeTokens,
+        reacted ? schemeTokens.ramps.brand.step7 : schemeTokens.borderSubtle,
+      ),
+      backgroundColor: reacted
+        ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+        : TonalFillResolver.resolve(schemeTokens),
       cursor: "pointer",
       transition: reducedMotion
         ? undefined
@@ -61,27 +73,36 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
           : undefined,
     });
 
+    const entranceStyle: PrimitiveStyle = {
+      animation: reducedMotion
+        ? undefined
+        : "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease) backwards",
+      animationDelay: staggerDelay,
+    };
+
+    // A resolved comment steps back through its text color. Fading the whole card would also fade
+    // the button that reopens it, and leave small text unreadable.
+    const contentColor = resolved ? schemeTokens.foregroundMuted : schemeTokens.foreground;
+
     return {
       itemStyle: {
         display: "flex",
         flexDirection: "column",
         gap: space2,
         paddingInlineStart: shouldIndent ? space4 : 0,
-        animation: reducedMotion
-          ? undefined
-          : "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease) both",
-        animationDelay: staggerDelay,
       },
       cardStyle: {
         display: "flex",
         flexDirection: "column",
         gap: space2,
         padding: depth > 0 ? space2 : space3,
-        opacity: resolved ? 0.72 : 1,
+        // Not on the whole item: glass has no blur below a box that fades.
+        ...entranceStyle,
       },
       headerRowStyle: {
         display: "flex",
         flexDirection: "row",
+        flexWrap: "wrap",
         alignItems: "center",
         justifyContent: "space-between",
         gap: space2,
@@ -89,16 +110,20 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
       authorGroupStyle: {
         display: "flex",
         flexDirection: "row",
+        flexWrap: "wrap",
         alignItems: "center",
+        flexShrink: 1,
+        minWidth: 0,
         gap: space2,
       },
       authorTextStyle: {
         fontFamily: sansFont,
         fontSize: tokens.typography.sm.fontSize,
         fontWeight: semibold,
-        color: schemeTokens.foreground,
+        color: contentColor,
       },
       timestampTextStyle: {
+        flexShrink: 0,
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
         fontVariantNumeric: "tabular-nums",
@@ -115,11 +140,13 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         alignItems: "center",
         gap: space1,
         paddingInline: space2,
-        paddingBlock: 2,
-        borderRadius: tokens.radii.sm,
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: resolved ? schemeTokens.ramps.success.step7 : schemeTokens.borderSubtle,
+        paddingBlock: tokens.spacing["0.5"] ?? 2,
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+        ...BorderStyleResolver.resolve(
+          tokens,
+          schemeTokens,
+          resolved ? schemeTokens.ramps.success.step7 : schemeTokens.borderSubtle,
+        ),
         backgroundColor: resolved ? schemeTokens.ramps.success.step3 : "transparent",
         cursor: "pointer",
       },
@@ -128,13 +155,14 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
         color: resolved ? schemeTokens.ramps.success.step11 : schemeTokens.foregroundMuted,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       bodyTextStyle: {
         margin: 0,
         fontFamily: sansFont,
         fontSize: tokens.typography.sm.fontSize,
         lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-        color: schemeTokens.foreground,
+        color: contentColor,
         whiteSpace: "pre-wrap",
       },
       actionsRowStyle: {
@@ -147,15 +175,18 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
       reactionTextStyle: {
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
+        lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
         fontVariantNumeric: "tabular-nums",
         color: schemeTokens.foreground,
       },
       replyToggleButtonStyle: {
         display: "inline-flex",
         alignItems: "center",
+        // Without reactions before it, the label starts below the text of the comment.
+        marginInlineStart: hasReactions ? undefined : -space2,
         paddingInline: space2,
-        paddingBlock: 2,
-        borderRadius: tokens.radii.sm,
+        paddingBlock: tokens.spacing["0.5"] ?? 2,
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor: "transparent",
         cursor: "pointer",
@@ -165,6 +196,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         fontWeight: medium,
         color: schemeTokens.ramps.brand.step11,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       replyComposerRowStyle: {
         display: "flex",
@@ -176,28 +208,15 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
           ? undefined
           : "vx-slide-up var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
       },
-      replyInputStyle: {
-        flex: 1,
-        paddingInline: space2,
-        paddingBlock: space1,
-        borderRadius: tokens.radii.sm,
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: schemeTokens.borderSubtle,
-        fontFamily: sansFont,
-        fontSize: tokens.typography.sm.fontSize,
-        color: schemeTokens.foreground,
-        backgroundColor: schemeTokens.ramps.neutral.step1,
-      },
       replySubmitButtonStyle: {
         display: "inline-flex",
         alignItems: "center",
         paddingInline: space3,
         paddingBlock: space1,
-        borderRadius: tokens.radii.sm,
-        borderWidth: 0,
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+        ...BorderStyleResolver.resolveSolid(tokens, schemeTokens),
         backgroundColor: schemeTokens.ramps.brand.step9,
-        opacity: canSubmitReply ? 1 : 0.45,
+        opacity: canSubmitReply ? 1 : config.interaction.disabledOpacity,
         cursor: canSubmitReply ? "pointer" : "not-allowed",
       },
       replySubmitTextStyle: {
@@ -205,8 +224,9 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         fontWeight: semibold,
         color: schemeTokens.ramps.brand.onSolid,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
-      repliesRowStyle: { display: "flex", flexDirection: "row", gap: space2 },
+      repliesRowStyle: { display: "flex", flexDirection: "row", gap: space2, ...entranceStyle },
       railButtonStyle: {
         display: "flex",
         alignItems: "center",
@@ -232,11 +252,9 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         alignSelf: "flex-start",
         paddingInline: space2,
         paddingBlock: space1,
-        borderRadius: tokens.radii.sm,
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: schemeTokens.borderSubtle,
-        backgroundColor: schemeTokens.ramps.neutral.step2,
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+        ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderSubtle),
+        backgroundColor: TonalFillResolver.resolve(schemeTokens),
         cursor: "pointer",
       },
       hiddenRepliesTextStyle: {
@@ -245,8 +263,8 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         fontWeight: medium,
         fontVariantNumeric: "tabular-nums",
         color: schemeTokens.ramps.brand.step11,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
-      repliesInnerStyle: { overflow: "hidden", minHeight: 0 },
       repliesListStyle: {
         listStyle: "none",
         margin: 0,

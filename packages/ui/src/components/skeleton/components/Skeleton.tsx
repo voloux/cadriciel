@@ -1,15 +1,19 @@
 import { useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useAnimationPaused, useReducedMotion } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 import {
+  BackdropColorResolver,
   useColorScheme,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { FittedWidthStyleResolver, trimEllipsis } from "../../../shared/index.js";
 import { SkeletonController } from "../controllers/skeleton_controller.js";
 
 import type { ReactElement } from "react";
@@ -23,6 +27,7 @@ export function Skeleton(props: SkeletonProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { messages } = useVolouxMessages();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
@@ -48,9 +53,12 @@ export function Skeleton(props: SkeletonProps): ReactElement {
   const rootRef = useRef<unknown>(null);
   const animationPaused = useAnimationPaused(rootRef, config.motion.pauseOffscreenAnimations);
   const isRtl = direction === "rtl";
-  const fillColor = schemeTokens.ramps.neutral.step3;
+  const fillColor = TonalFillResolver.resolve(schemeTokens);
+  // The sweep is a brighter band: the surface itself on light themes, a stronger fill on dark ones.
   const shimmerHighlight =
-    scheme === "dark" ? schemeTokens.ramps.neutral.step5 : schemeTokens.ramps.neutral.step1;
+    scheme === "dark"
+      ? TonalFillResolver.resolve(schemeTokens, "strong")
+      : BackdropColorResolver.resolve(schemeTokens);
   const shimmerStyle: PrimitiveStyle = useMemo(
     () =>
       isMotionReduced
@@ -80,7 +88,7 @@ export function Skeleton(props: SkeletonProps): ReactElement {
 
     const base: PrimitiveStyle = {
       display: "block",
-      width: props.width ?? defaultWidth,
+      ...FittedWidthStyleResolver.resolveGiven(props.width ?? defaultWidth),
       height: props.height ?? defaultHeight,
       borderRadius: shapeRadius,
       ...shimmerStyle,
@@ -111,7 +119,7 @@ export function Skeleton(props: SkeletonProps): ReactElement {
 
   // An exposed placeholder is an empty div to assistive tech unless it says what it stands for.
   const exposedRole = state.isHidden ? undefined : "status";
-  const exposedLabel = state.isHidden ? undefined : "Loading";
+  const exposedLabel = state.isHidden ? undefined : trimEllipsis(messages.loading);
   const exposedBusy = state.isHidden ? undefined : true;
 
   if (state.variant === "text") {
@@ -127,7 +135,7 @@ export function Skeleton(props: SkeletonProps): ReactElement {
           display: "flex",
           flexDirection: "column",
           gap: tokens.spacing["2"] ?? 8,
-          width: props.width ?? "100%",
+          ...FittedWidthStyleResolver.resolveGiven(props.width ?? "100%"),
           pointerEvents: "none",
           ...props.style,
         }}
@@ -138,7 +146,8 @@ export function Skeleton(props: SkeletonProps): ReactElement {
             key={row.key}
             style={{
               display: "block",
-              width: row.width,
+              // A single line has the width that its box already has.
+              width: lineDescriptors.length === 1 ? "100%" : row.width,
               height: props.height ?? 14,
               borderRadius: tokens.radii.xs,
               ...shimmerStyle,

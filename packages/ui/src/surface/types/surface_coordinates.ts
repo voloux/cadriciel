@@ -12,6 +12,20 @@ export interface SurfaceCoordinates {
   readonly focused?: boolean | undefined;
   readonly invalid?: boolean | undefined;
   readonly selected?: boolean | undefined;
+  /** `false` for one part of a larger surface that casts the shadow for all of its parts. */
+  readonly elevated?: boolean | undefined;
+  /**
+   * Opaque color behind the surface. The gap of the focus ring shows it, and the highlight of a
+   * plain (`ghost`) part stands out from it.
+   */
+  readonly backdrop?: string | undefined;
+  /**
+   * Marks a small part such as a button. Its neutral or brand soft fill moves away from `backdrop`
+   * when it would disappear there, unless a border or a shadow already draws the part's shape.
+   */
+  readonly distinct?: boolean | undefined;
+  /** Hides content that scrolls behind the surface. Glass blurs it instead. */
+  readonly opaque?: boolean | undefined;
   readonly scheme: "light" | "dark";
   readonly reducedTransparency?: boolean | undefined;
   readonly pointerAngle?: number | undefined;

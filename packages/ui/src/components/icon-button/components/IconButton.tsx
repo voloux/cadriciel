@@ -1,6 +1,6 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { InputModalityController, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
@@ -8,27 +8,37 @@ import {
   SurfaceFrame,
   useLiveAnnouncer,
   useVolouxConfig,
-  useVolouxTokens,
+  useVolouxContext,
 } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
-import { ComponentTokenOverrideResolver, IconSlot } from "../../../shared/index.js";
-import { ButtonGroupContext } from "../../button-group/index.js";
+import {
+  AnchoredPanel,
+  BoxStyleResolver,
+  ButtonFillResolver,
+  ComponentTokenOverrideResolver,
+  HintController,
+  IconSlot,
+} from "../../../shared/index.js";
+import { ButtonGroupContext, ButtonGroupItemStyleResolver } from "../../button-group/index.js";
 import { IconButtonController } from "../controllers/icon_button_controller.js";
 import { IconButtonRadiusStyleResolver } from "../styles/icon_button_radius_style_resolver.js";
 
 import type { ReactElement } from "react";
 
 import type { InteractionState } from "@voloux/ui/core";
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { BoxPointerEvent, PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { IconButtonProps } from "../types/icon_button_props.js";
+import type { IconButtonTooltipRequest } from "../types/icon_button_tooltip_request.js";
 
 export function IconButton(props: IconButtonProps): ReactElement {
   const config = useVolouxConfig();
-  const tokens = useVolouxTokens();
+  const { tokens, activeTokens } = useVolouxContext();
   const { messages } = useVolouxMessages();
   const { announce } = useLiveAnnouncer();
   const group = useContext(ButtonGroupContext);
@@ -40,12 +50,12 @@ export function IconButton(props: IconButtonProps): ReactElement {
   const size = props.size ?? group?.size ?? "md";
   const emphasis = props.emphasis ?? group?.emphasis ?? config.defaults.button.emphasis;
   const tone = props.tone ?? group?.tone ?? "neutral";
+  const hasExplicitTone = props.tone !== undefined || group?.tone !== undefined;
   const shape = props.shape ?? "rounded";
   const isActive = props.active === true;
   const isDisabled = props.disabled === true || group?.disabled === true;
   const isLoading = props.loading === true;
   const isEffectivelyDisabled = isDisabled || isLoading;
-  const isAttached = group?.attached === true;
   const isFocusableWhenDisabled =
     props.accessibleDisabled === true || props.focusableWhenDisabled === true;
 
@@ -65,7 +75,10 @@ export function IconButton(props: IconButtonProps): ReactElement {
     },
   );
 
-  const { hovered, pressed, focused } = interactionState;
+  const { hovered, pressed, focused, focusVisible } = interactionState;
+  // Hovering and the keyboard ask for the tooltip. A press puts its text away, but a new text
+  // answers the press, for example with "Copied".
+  const [tooltipRequest, setTooltipRequest] = useState<IconButtonTooltipRequest | null>(null);
 
   const dimension = tokens.controlHeights[size];
   // Without an explicit `shape` prop the brand-wide button shape applies, so pill and
@@ -77,12 +90,12 @@ export function IconButton(props: IconButtonProps): ReactElement {
     shape,
     borderRadiusCap: config.geometry.borderRadiusCap,
   });
-  if (isAttached || (props.shape === undefined && configShape === "sharp")) {
+  if (props.shape === undefined && configShape === "sharp") {
     radius = 0;
   } else if (props.shape === undefined && configShape === "pill") {
     radius = tokens.radii.full;
   }
-  if (!isAttached && props.shape === undefined) {
+  if (props.shape === undefined) {
     radius = ComponentTokenOverrideResolver.parseRadiusToken(
       config.defaults.tokens.buttonRadius,
       radius,
@@ -91,13 +104,45 @@ export function IconButton(props: IconButtonProps): ReactElement {
   const minTouchTarget = config.geometry.touchTargetMin;
   const hitSlop = Math.max(0, Math.ceil((minTouchTarget - dimension) / 2));
 
+  const surfaceState = controller.resolveSurfaceState();
+  const configuredFill = useMemo(
+    () =>
+      ButtonFillResolver.resolve({
+        tokens,
+        schemeTokens: activeTokens,
+        emphasis,
+        tone,
+        hasExplicitTone,
+        state: surfaceState,
+      }),
+    [tokens, activeTokens, emphasis, tone, hasExplicitTone, surfaceState],
+  );
+  const isRaised = isActive || hovered || focused || pressed;
+  const joint = useMemo(
+    () =>
+      ButtonGroupItemStyleResolver.resolve({
+        group,
+        tokens,
+        schemeTokens: activeTokens,
+        emphasis,
+        tone,
+        radius,
+        height: dimension,
+        fill: configuredFill,
+        isActive: isRaised,
+      }),
+    [group, tokens, activeTokens, emphasis, tone, radius, dimension, configuredFill, isRaised],
+  );
+  const { isJoined } = joint;
+
+  // A joined button that scaled, lifted, or followed the pointer would tear the bar apart.
   const pressMotion = usePressMotion({
     pressed,
     hovered,
     disabled: isEffectivelyDisabled,
-    pressScale: config.interaction.press.scale,
+    pressScale: isJoined ? 1 : config.interaction.press.scale,
     pressOpacity: config.interaction.press.opacity,
-    hoverLift: config.interaction.hover.lift,
+    hoverLift: isJoined ? 0 : config.interaction.hover.lift,
     reducedMotion,
   });
 
@@ -107,11 +152,9 @@ export function IconButton(props: IconButtonProps): ReactElement {
   );
   const magnetic = useMagneticHover(
     config.interaction.hover.magnetism,
-    isEffectivelyDisabled,
+    isEffectivelyDisabled || isJoined,
     reducedMotion,
   );
-
-  const surfaceState = controller.resolveSurfaceState();
 
   const { onPress } = props;
 
@@ -133,28 +176,56 @@ export function IconButton(props: IconButtonProps): ReactElement {
     controller.handlePressOut();
   }, [controller]);
 
-  const handleHoverIn = useCallback((): void => {
-    controller.handleHoverIn();
-  }, [controller]);
+  const handleHoverIn = useCallback(
+    (event: object): void => {
+      controller.handleHoverIn();
+      setTooltipRequest(HintController.mayShowOnHover(event) ? {} : null);
+    },
+    [controller],
+  );
 
   const handleHoverOut = useCallback((): void => {
     controller.handleHoverOut();
     magnetic.onPointerLeave();
+    setTooltipRequest(null);
   }, [controller, magnetic]);
 
   const handleFocus = useCallback((): void => {
     controller.handleFocus(shouldShowFocusRing());
+    if (InputModalityController.shouldShowFocusVisible()) {
+      setTooltipRequest({});
+    }
   }, [controller, shouldShowFocusRing]);
 
   const handleBlur = useCallback((): void => {
     controller.handleBlur();
+    setTooltipRequest(null);
   }, [controller]);
 
+  const { tooltip } = props;
+  const handleUse = useCallback(
+    (event: object): void => {
+      if (HintController.isUsed(event)) {
+        const opensPanel = HintController.opensPanel(event);
+        setTooltipRequest((request) =>
+          request === null || opensPanel ? null : { answeredText: tooltip },
+        );
+      }
+    },
+    [tooltip],
+  );
+
+  const { triggerRipple } = ripple;
+  const handlePointerDown = useCallback(
+    (event: BoxPointerEvent): void => {
+      triggerRipple(event);
+      handleUse(event);
+    },
+    [handleUse, triggerRipple],
+  );
+
+  const box = useMemo(() => BoxStyleResolver.split(props.style), [props.style]);
   const surfaceStyle: PrimitiveStyle = useMemo(() => {
-    const tokenButtonBg =
-      emphasis !== "ghost" && emphasis !== "outline"
-        ? ComponentTokenOverrideResolver.resolveColorToken(config.defaults.tokens.buttonBg)
-        : undefined;
     const base: PrimitiveStyle = {
       position: "relative",
       overflow: "hidden",
@@ -164,19 +235,43 @@ export function IconButton(props: IconButtonProps): ReactElement {
       width: dimension,
       height: dimension,
       boxSizing: "border-box",
-      ...(tokenButtonBg !== undefined ? { backgroundColor: tokenButtonBg } : {}),
+      ...joint.cornerStyle,
+      ...configuredFill,
     };
 
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [config.defaults.tokens.buttonBg, dimension, emphasis, props.style]);
+    return { ...base, ...box.fill, ...box.surface };
+  }, [dimension, joint.cornerStyle, configuredFill, box]);
 
   const showTooltip =
-    props.tooltip !== undefined && props.tooltip.length > 0 && (hovered || focused);
+    tooltip !== undefined &&
+    tooltip.length > 0 &&
+    tooltipRequest !== null &&
+    tooltipRequest.answeredText !== tooltip &&
+    (hovered || focused);
+  useEffect(
+    () =>
+      showTooltip
+        ? HintController.watchEscape(
+            () => null,
+            () => {
+              setTooltipRequest(null);
+            },
+          )
+        : undefined,
+    [showTooltip],
+  );
+  const containerRef = useRef<unknown>(null);
+  const tooltipPosition = useAnchoredPanel({
+    anchorRef: containerRef,
+    open: showTooltip,
+    inert: true,
+    side: "top",
+    align: "center",
+    offset: tokens.spacing["1.5"] ?? 6,
+    zIndex: config.layout.zIndex.tooltip,
+  });
 
-  const iconSize = IconButtonController.resolveIconSize(size);
+  const iconSize = TextScaleResolver.resolve(tokens, IconButtonController.resolveIconSize(size));
   const rawIcon = isActive && props.activeIcon !== undefined ? props.activeIcon : props.icon;
   const renderedIcon = isLoading ? (
     <TextPrimitive
@@ -198,18 +293,30 @@ export function IconButton(props: IconButtonProps): ReactElement {
   const ariaDisabled = isEffectivelyDisabled && !nativeDisabled;
 
   return (
-    <Box style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
+    <Box
+      ref={containerRef}
+      style={{
+        position: "relative",
+        display: "inline-flex",
+        alignItems: "center",
+        ...joint.containerStyle,
+        // In a crowded or wide row or button group, only the buttons with a label change their size.
+        flexGrow: 0,
+        flexShrink: 0,
+        ...box.outer,
+      }}
+    >
       <Box
-        onPointerDown={ripple.triggerRipple}
+        onPointerDown={handlePointerDown}
         onPointerEnter={handleHoverIn}
         onPointerLeave={handleHoverOut}
         onPointerMove={magnetic.onPointerMove}
-        style={{ display: "inline-flex" }}
+        style={{ display: "inline-flex", ...box.fill }}
       >
         <MotionView
           opacity={pressMotion.opacity}
           scale={pressMotion.scale}
-          style={{ display: "inline-flex" }}
+          style={{ display: "inline-flex", ...box.fill }}
           tier="micro"
           translateX={magnetic.offsetX}
           translateY={pressMotion.translateY + magnetic.offsetY}
@@ -226,12 +333,14 @@ export function IconButton(props: IconButtonProps): ReactElement {
             id={props.id}
             onBlur={handleBlur}
             onFocus={handleFocus}
+            onKeyDown={handleUse}
             onPress={handlePress}
             onPressIn={handlePressIn}
             onPressOut={handlePressOut}
             ref={props.ref}
             style={{
               display: "inline-flex",
+              ...box.fill,
               padding: 0,
               margin: 0,
               borderWidth: 0,
@@ -245,14 +354,20 @@ export function IconButton(props: IconButtonProps): ReactElement {
           >
             <SurfaceFrame
               as="span"
+              distinct
+              elevated={!isJoined}
+              focused={focusVisible}
               emphasis={emphasis}
-              radius={radius}
+              radius={joint.radius}
               state={surfaceState}
               style={surfaceStyle}
               suppressTransform
               tier="raised"
               tone={tone}
             >
+              {joint.separatorStyle !== undefined ? (
+                <Box ariaHidden as="span" style={joint.separatorStyle} />
+              ) : null}
               {ripple.ripples.map((wave) => (
                 <TextPrimitive
                   as="span"
@@ -292,23 +407,12 @@ export function IconButton(props: IconButtonProps): ReactElement {
         </MotionView>
       </Box>
       {showTooltip ? (
-        <Box
-          id={tooltipId}
-          role="tooltip"
-          style={{
-            position: "absolute",
-            bottom: "100%",
-            left: "50%",
-            transform: "translateX(-50%)",
-            marginBottom: tokens.spacing["1.5"] ?? 6,
-            zIndex: config.layout.zIndex.tooltip,
-            pointerEvents: "none",
-          }}
-        >
+        <AnchoredPanel passive position={tooltipPosition}>
           <Box
+            id={tooltipId}
+            role="tooltip"
             style={{
-              display: "inline-flex",
-              transformOrigin: "bottom center",
+              transformOrigin: tooltipPosition.transformOrigin,
               animation: reducedMotion
                 ? undefined
                 : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) both",
@@ -320,7 +424,6 @@ export function IconButton(props: IconButtonProps): ReactElement {
               style={{
                 paddingInline: tokens.spacing["2"] ?? 8,
                 paddingBlock: tokens.spacing["1"] ?? 4,
-                whiteSpace: "nowrap",
               }}
               tier="floating"
               tone="neutral"
@@ -336,7 +439,7 @@ export function IconButton(props: IconButtonProps): ReactElement {
               </TextPrimitive>
             </SurfaceFrame>
           </Box>
-        </Box>
+        </AnchoredPanel>
       ) : null}
     </Box>
   );

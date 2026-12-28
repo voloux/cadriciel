@@ -103,6 +103,30 @@ await describe("@voloux/ui package element test and documentation completeness",
     );
   });
 
+  await it("uses only language features that React Native and Safari 16 have", () => {
+    const missing =
+      /\.(?:toSorted|formatToParts|formatRange|fromAsync|groupBy|withResolvers)\(|structuredClone\(|\(\?<[!=]/u;
+    const offenders = readdirSync(srcRoot, { recursive: true, encoding: "utf8" }).filter(
+      (path) =>
+        /\.tsx?$/u.test(path) &&
+        !path.includes("tests") &&
+        missing.test(readFileSync(join(srcRoot, path), "utf8")),
+    );
+    assert.deepEqual(offenders, []);
+  });
+
+  await it("lets the icons inside components follow the text size", () => {
+    // Named sizes and resolved ones follow it, numbers stay as they are.
+    const fixedSize = /<(?:Icon|IconSlot|Spinner|StructuralIcon)\s[^>]*?\bsize=\{\d/u;
+    const offenders = readdirSync(srcRoot, { recursive: true, encoding: "utf8" }).filter(
+      (path) =>
+        path.endsWith(".tsx") &&
+        !path.includes("tests") &&
+        fixedSize.test(readFileSync(join(srcRoot, path), "utf8")),
+    );
+    assert.deepEqual(offenders, []);
+  });
+
   await it("declares sideEffects: false and granular subpath exports in package.json", () => {
     const pkgPath = resolve(testsDir, "..", "package.json");
     const raw: unknown = JSON.parse(readFileSync(pkgPath, "utf8"));

@@ -1,5 +1,10 @@
 import { BaseView } from "@voloux/ui/core";
-import { MotionCssVarsView } from "@voloux/ui/tokens";
+import {
+  ComponentTokenCssVarsView,
+  FocusRingCssVarsView,
+  MotionCssVarsView,
+  TonalFillResolver,
+} from "@voloux/ui/tokens";
 
 import type { CSSProperties } from "react";
 
@@ -57,13 +62,18 @@ export class ScopedCssVarsView extends BaseView<ScopedCssVarsInput, CSSPropertie
     const bodyFamily = familyByRole[typography.roles.body];
     const headingFamily = familyByRole[typography.roles.heading];
     const uiFamily = familyByRole[typography.roles.ui];
+    const quoteFamily = familyByRole[typography.roles.quote];
     const densityFactor = ScopedCssVarsView.#DENSITY_FACTORS[tokens.config.geometry.density];
-    const compTokens = tokens.config.defaults.tokens;
     const vars: Record<string, string> = {
       ...MotionCssVarsView.render(tokens),
       "--vx-canvas": activeTokens.canvas,
       "--vx-surface": activeTokens.surface,
       "--vx-surface-recessed": activeTokens.surfaceRecessed,
+      ...TonalFillResolver.buildCssVars(
+        activeTokens,
+        activeTokens.canvas,
+        tokens.config.color.contrast,
+      ),
       "--vx-fg": activeTokens.foreground,
       "--vx-fg-muted": activeTokens.foregroundMuted,
       "--vx-brand": activeTokens.ramps.brand.step9,
@@ -73,6 +83,7 @@ export class ScopedCssVarsView extends BaseView<ScopedCssVarsInput, CSSPropertie
       "--vx-focus-ring": activeTokens.focusRing,
       "--vx-focus-ring-width": `${tokens.config.interaction.focusRing.width}px`,
       "--vx-focus-ring-offset": `${tokens.config.interaction.focusRing.offset}px`,
+      ...FocusRingCssVarsView.render(tokens),
       "--vx-scrim": activeTokens.scrim,
       "--vx-surface-elevated": "var(--vx-surface)",
       "--vx-ink-primary": "var(--vx-fg)",
@@ -89,6 +100,7 @@ export class ScopedCssVarsView extends BaseView<ScopedCssVarsInput, CSSPropertie
       "--vx-font-body": bodyFamily,
       "--vx-font-heading": headingFamily,
       "--vx-font-ui": uiFamily,
+      "--vx-font-quote": quoteFamily,
       "--vx-font-base": `${typography.baseSize}px`,
       "--vx-max-font-scale": String(typography.maxFontScale),
       "--vx-glass-blur": reducedTransparency ? "0px" : `${surface.translucency.blur}px`,
@@ -96,27 +108,7 @@ export class ScopedCssVarsView extends BaseView<ScopedCssVarsInput, CSSPropertie
       "--vx-glass-saturation": reducedTransparency ? "1" : String(surface.translucency.saturation),
       "--vx-border-width": `${surface.border.width}px`,
       "--vx-radius-md": `${tokens.radii.md}px`,
-      ...(compTokens.buttonBg !== undefined ? { "--vx-comp-button-bg": compTokens.buttonBg } : {}),
-      ...(compTokens.buttonRadius !== undefined
-        ? { "--vx-comp-button-radius": compTokens.buttonRadius }
-        : {}),
-      ...(compTokens.cardBg !== undefined ? { "--vx-comp-card-bg": compTokens.cardBg } : {}),
-      ...(compTokens.cardRadius !== undefined
-        ? { "--vx-comp-card-radius": compTokens.cardRadius }
-        : {}),
-      ...(compTokens.inputBg !== undefined ? { "--vx-comp-input-bg": compTokens.inputBg } : {}),
-      ...(compTokens.inputRadius !== undefined
-        ? { "--vx-comp-input-radius": compTokens.inputRadius }
-        : {}),
-      ...(compTokens.modalRadius !== undefined
-        ? { "--vx-comp-modal-radius": compTokens.modalRadius }
-        : {}),
-      ...(compTokens.popoverRadius !== undefined
-        ? { "--vx-comp-popover-radius": compTokens.popoverRadius }
-        : {}),
-      ...(compTokens.toastRadius !== undefined
-        ? { "--vx-comp-toast-radius": compTokens.toastRadius }
-        : {}),
+      ...ComponentTokenCssVarsView.render(tokens),
     };
     const base: CSSProperties = {
       colorScheme: scheme,
@@ -127,6 +119,7 @@ export class ScopedCssVarsView extends BaseView<ScopedCssVarsInput, CSSPropertie
       accentColor: activeTokens.ramps.brand.step9,
       fontFamily: bodyFamily,
       fontSize: typography.baseSize,
+      fontWeight: typography.weights.regular,
       fontVariantNumeric: typography.tabularNumerals ? "tabular-nums" : "normal",
       fontOpticalSizing: typography.opticalSizing ? "auto" : "none",
       ...(scheme === "dark"

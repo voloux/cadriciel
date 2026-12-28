@@ -45,5 +45,6 @@ _Source: `packages/ui/src/components/bottom-sheet/types/bottom_sheet_props.ts`._
 
 - **Architecture and state:** Separates state in `BottomSheetModel` and behavior in `BottomSheetController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.sheet`, `config.interaction.gestures`, `config.layout.safeArea`, `config.layout.zIndex`, `config.motion.reducedMotion`, `config.typography.fontFamily` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="dialog"`.
+- **Layout:** Stays inside the window. Longer content scrolls below the title. `width`, `minWidth`, `maxWidth`, and margins in `style` size the sheet, every other style shapes its panel.
+- **Accessibility and keyboard support:** Automatically exposes `role="dialog"`. Text that scrolls takes the focus, so that the arrow keys reach all of it.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

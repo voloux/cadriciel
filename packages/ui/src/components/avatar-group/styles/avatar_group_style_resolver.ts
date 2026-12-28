@@ -1,4 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { BackdropColorResolver } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { avatarSizeMap, resolveAvatarRadius } from "../../avatar/index.js";
@@ -44,7 +46,7 @@ export class AvatarGroupStyleResolver extends BaseStyleResolver<
       borderRadius: badgeRadius,
       borderWidth: 2,
       borderStyle: "solid",
-      borderColor: schemeTokens.canvas,
+      borderColor: BackdropColorResolver.resolve(schemeTokens),
       boxSizing: "content-box",
       zIndex: itemZIndex,
       transform: fanTransform,
@@ -78,8 +80,8 @@ export class AvatarGroupStyleResolver extends BaseStyleResolver<
         borderRadius: badgeRadius,
         borderWidth: 2,
         borderStyle: "solid",
-        borderColor: schemeTokens.canvas,
-        backgroundColor: schemeTokens.ramps.neutral.step4,
+        borderColor: BackdropColorResolver.resolve(schemeTokens),
+        backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
         color: schemeTokens.foreground,
         display: "inline-flex",
         alignItems: "center",
@@ -97,16 +99,13 @@ export class AvatarGroupStyleResolver extends BaseStyleResolver<
         lineHeight: 1,
       },
       popoverStyle: {
-        position: "absolute",
-        top: metrics.dimension + (tokens.spacing["2"] ?? 8),
-        insetInlineStart: 0,
         minWidth: 220,
-        zIndex: config.layout.zIndex.popover,
+        boxSizing: "border-box",
         padding: tokens.spacing["3"] ?? 12,
         display: "flex",
         flexDirection: "column",
         gap: tokens.spacing["2"] ?? 8,
-        transformOrigin: config.layout.direction === "rtl" ? "top right" : "top left",
+        overflowY: "auto",
         animation: state.reducedMotion
           ? undefined
           : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",

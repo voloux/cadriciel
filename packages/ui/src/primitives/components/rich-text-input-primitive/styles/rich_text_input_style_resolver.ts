@@ -1,3 +1,5 @@
+import { TextInputPrimitiveController } from "../../text-input-primitive/controllers/text_input_primitive_controller.js";
+
 import type { CSSProperties } from "react";
 
 import type { RichTextBlockType, RichTextMark, RichTextSourceSegment } from "@voloux/ui/core";
@@ -7,6 +9,7 @@ import type { RichTextInputTheme } from "../types/rich_text_input_theme.js";
 /** Resolves rich text surface styles for every block, leaf, marker, and source segment. */
 export class RichTextInputStyleResolver {
   static readonly MARKER_WIDTH = 24;
+  static readonly #BLOCK_TEXT_SIZE = "var(--vx-rich-text-size, inherit)";
 
   static rootStyle(
     theme: RichTextInputTheme,
@@ -31,8 +34,29 @@ export class RichTextInputStyleResolver {
       overflowWrap: "break-word",
       wordBreak: "break-word",
       cursor: editable ? "text" : "default",
+      // Safari does not let people type where the text of a container cannot be selected.
+      userSelect: "text",
+      WebkitUserSelect: "text",
       caretColor: theme.linkColor,
       tabSize: 4,
+    };
+  }
+
+  /**
+   * Keeps browsers from zooming into small text. They only look at the size of the root, so the
+   * blocks inside keep the size of the theme.
+   */
+  static resolveRootTextSize(style: CSSProperties): CSSProperties {
+    const { fontSize } = style;
+    if (fontSize === undefined) {
+      return style;
+    }
+    const blockSize =
+      typeof fontSize === "number" ? { "--vx-rich-text-size": `${String(fontSize)}px` } : {};
+    return {
+      ...style,
+      ...blockSize,
+      fontSize: TextInputPrimitiveController.resolveWebTextSize(fontSize),
     };
   }
 
@@ -103,6 +127,7 @@ export class RichTextInputStyleResolver {
         alignItems: "flex-start",
         marginTop: isFirst ? 0 : Math.round(theme.blockSpacing / 3),
         paddingInlineStart: indent * theme.listIndent,
+        fontSize: RichTextInputStyleResolver.#BLOCK_TEXT_SIZE,
       };
     }
     if (type === "divider") {
@@ -117,7 +142,11 @@ export class RichTextInputStyleResolver {
     if (type === "code") {
       return { marginTop: spacing, marginBottom: 0 };
     }
-    return { marginTop: spacing, marginBottom: 0 };
+    return {
+      marginTop: spacing,
+      marginBottom: 0,
+      fontSize: RichTextInputStyleResolver.#BLOCK_TEXT_SIZE,
+    };
   }
 
   static contentStyle(
@@ -169,7 +198,7 @@ export class RichTextInputStyleResolver {
           lineHeight: 1.55,
           backgroundColor: theme.codeBlockBackground,
           color: theme.codeColor,
-          borderWidth: 1,
+          borderWidth: theme.borderWidth ?? 1,
           borderStyle: "solid",
           borderColor: theme.codeBlockBorder,
           borderRadius: theme.radius,
@@ -191,7 +220,12 @@ export class RichTextInputStyleResolver {
   }
 
   static dividerLineStyle(theme: RichTextInputTheme): CSSProperties {
-    return { height: 1, borderWidth: 0, margin: 0, backgroundColor: theme.dividerColor };
+    return {
+      height: theme.borderWidth ?? 1,
+      borderWidth: 0,
+      margin: 0,
+      backgroundColor: theme.dividerColor,
+    };
   }
 
   static markerStyle(theme: RichTextInputTheme): CSSProperties {
@@ -218,8 +252,9 @@ export class RichTextInputStyleResolver {
       height: size,
       marginTop: Math.max(0, Math.round((theme.lineHeight - size) / 2)),
       marginInlineEnd: RichTextInputStyleResolver.MARKER_WIDTH - size,
-      borderRadius: Math.max(3, Math.round(theme.radius / 2)),
-      borderWidth: 1.5,
+      // Never so round that it looks like a radio button.
+      borderRadius: Math.min(theme.radius, Math.round(size * 0.25)),
+      borderWidth: Math.min(Math.max(1.5, theme.borderWidth ?? 1), size * 0.15),
       borderStyle: "solid",
       borderColor: checked ? theme.checkboxCheckedBackground : theme.checkboxBorderColor,
       backgroundColor: checked ? theme.checkboxCheckedBackground : "transparent",

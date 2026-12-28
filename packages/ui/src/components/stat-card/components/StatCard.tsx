@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useAnimatedNumber, useReducedMotion, useSupportsCssMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -10,11 +10,26 @@ import {
   TextPrimitive,
   VectorCanvas,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BoxStyleResolver,
+  ComponentTokenOverrideResolver,
+  DomInteractionController,
+  FontWeightStyleResolver,
+  PaintStyleResolver,
+  PillRadiusResolver,
+  PressTarget,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { Text } from "../../text/index.js";
 import { SPARKLINE_HEIGHT } from "../constants/sparkline_height.js";
 import { StatCardController } from "../controllers/stat_card_controller.js";
@@ -28,8 +43,8 @@ import type { ReactElement } from "react";
 import type { BoundingRect } from "@voloux/ui/core";
 import type { PrimitiveStyle, VectorPathCommand } from "@voloux/ui/primitives";
 
+import type { ContentPressEvent } from "../../card/index.js";
 import type { SparklinePointerEvent } from "../types/sparkline_pointer_event.js";
-import type { StatCardKeyEvent } from "../types/stat_card_key_event.js";
 import type { StatCardProps } from "../types/stat_card_props.js";
 import type { StatCardState } from "../types/stat_card_state.js";
 
@@ -53,8 +68,11 @@ export function StatCard(props: StatCardProps): ReactElement {
 
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
-  const schemeTokens = tokens[scheme];
+  const { emphasis, tier } = config.defaults.card;
+  const given = useMemo(() => PaintStyleResolver.split(style), [style]);
+  const fill =
+    given.fill ?? ComponentTokenOverrideResolver.resolveColorToken(config.defaults.tokens.cardBg);
+  const { activeTokens: schemeTokens } = useSurfaceContent({ tier, emphasis, fill });
   const tactile = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const supportsCssMotion = useSupportsCssMotion();
@@ -114,6 +132,9 @@ export function StatCard(props: StatCardProps): ReactElement {
     geometry !== null && state.hoveredPointIndex !== null
       ? (geometry.points[state.hoveredPointIndex] ?? null)
       : null;
+  const pointRefs = useRef<unknown[]>([]);
+  // Tab enters the sparkline at its latest value.
+  const activePointIndex = activePoint?.index ?? pointCount - 1;
 
   const lineCap = config.icons.lineCap;
   const lineJoin = lineCap === "square" ? "miter" : "round";
@@ -195,23 +216,30 @@ export function StatCard(props: StatCardProps): ReactElement {
     controller.handleCardPress(onPress, tactile.trigger);
   }, [controller, onPress, tactile.trigger]);
 
-  const handleCardKeyDown = useCallback(
-    (event: StatCardKeyEvent): void => {
-      controller.handleCardKeyDown(event, onPress, tactile.trigger);
+  const handleCardClick = useCallback(
+    (event: ContentPressEvent): void => {
+      controller.handleCardClick(event, onPress, tactile.trigger);
     },
     [controller, onPress, tactile.trigger],
   );
 
-  const cardStyle = useMemo(() => {
-    const tokenCardBg = ComponentTokenOverrideResolver.resolveColorToken(
-      config.defaults.tokens.cardBg,
-    );
-    return StatCardStyleResolver.resolveCardStyle({
-      interactive: onPress !== undefined,
-      tokens,
-      style: tokenCardBg !== undefined ? { backgroundColor: tokenCardBg, ...style } : style,
-    });
-  }, [config.defaults.tokens.cardBg, onPress, tokens, style]);
+  const handleCardPointerDown = useCallback(
+    (event: ContentPressEvent): void => {
+      controller.handleCardPointerDown(event);
+    },
+    [controller],
+  );
+
+  const box = useMemo(() => BoxStyleResolver.split(style), [style]);
+  const cardStyle = useMemo(
+    () =>
+      StatCardStyleResolver.resolveCardStyle({
+        interactive: onPress !== undefined,
+        tokens,
+        style: box.surface,
+      }),
+    [onPress, tokens, box],
+  );
 
   let sparklineCursor: PrimitiveStyle["cursor"];
   if (scrubbingEnabled) {
@@ -222,38 +250,45 @@ export function StatCard(props: StatCardProps): ReactElement {
     <Box
       ariaLabel={ariaLabel ?? label}
       as="article"
+      dataAttributes={onPress !== undefined ? NestedEventGuard.PRESS_AREA : undefined}
       id={id}
-      onBlur={
-        onPress !== undefined
-          ? () => {
-              controller.handleCardBlur();
-            }
-          : undefined
-      }
-      onClick={onPress !== undefined ? handleCardPress : undefined}
-      onFocus={
-        onPress !== undefined
-          ? (...args: readonly unknown[]) => {
-              controller.handleCardFocus(args[0], focusModality.shouldShowFocusRing());
-            }
-          : undefined
-      }
-      onKeyDown={onPress !== undefined ? handleCardKeyDown : undefined}
+      onClick={onPress !== undefined ? handleCardClick : undefined}
+      onPointerDown={onPress !== undefined ? handleCardPointerDown : undefined}
       ref={ref}
-      role={onPress !== undefined ? "button" : undefined}
-      style={{ width: "100%", outlineStyle: onPress !== undefined ? "none" : undefined }}
-      tabIndex={onPress !== undefined ? 0 : undefined}
+      // The card fills the height of its row, so cards side by side end on one line.
+      style={{
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        ...BoxStyleResolver.resolveFullWidth(box.outer),
+        ...box.outer,
+      }}
       testId={testId}
     >
+      {onPress !== undefined ? (
+        <PressTarget
+          ariaLabel={ariaLabel ?? `${label}: ${String(value)}`}
+          onBlur={() => {
+            controller.handleCardBlur();
+          }}
+          onFocus={() => {
+            controller.handleCardFocus(focusModality.shouldShowFocusRing());
+          }}
+          onPress={handleCardPress}
+          ref={controller.setButton}
+          testId={testId !== undefined ? `${testId}-interactive` : undefined}
+        />
+      ) : null}
       <SurfaceFrame
-        emphasis={config.defaults.card.emphasis}
+        emphasis={emphasis}
+        fill={fill}
         focused={state.cardFocused}
         radius={ComponentTokenOverrideResolver.parseRadiusToken(
           config.defaults.tokens.cardRadius,
           tokens.radii[config.defaults.card.radius],
         )}
         style={cardStyle}
-        tier={config.defaults.card.tier}
+        tier={tier}
         tilt={tilt}
         tone="neutral"
       >
@@ -274,6 +309,7 @@ export function StatCard(props: StatCardProps): ReactElement {
               lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
               fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
               color: schemeTokens.foregroundMuted,
+              ...UiLabelStyleResolver.resolve(config),
             }}
             testId={testId !== undefined ? `${testId}-label` : undefined}
           >
@@ -283,9 +319,15 @@ export function StatCard(props: StatCardProps): ReactElement {
           {activePoint !== null ? (
             <SurfaceFrame
               as="span"
+              distinct
               emphasis="soft"
               radius={tokens.radii.sm}
-              style={{ display: "inline-flex", alignItems: "center", paddingInline: 6, height: 20 }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                paddingInline: tokens.spacing["1.5"] ?? 6,
+                height: TextScaleResolver.resolveRoom(tokens, 20),
+              }}
               tier="base"
               tone={strokeTone}
             >
@@ -329,14 +371,15 @@ export function StatCard(props: StatCardProps): ReactElement {
           {delta !== undefined ? (
             <SurfaceFrame
               as="span"
+              distinct
               emphasis="soft"
-              radius={tokens.radii.full}
+              radius={PillRadiusResolver.resolveBadge(tokens)}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 4,
-                paddingInline: 8,
-                height: 22,
+                gap: tokens.spacing["1"] ?? 4,
+                paddingInline: tokens.spacing["2"] ?? 8,
+                height: TextScaleResolver.resolveRoom(tokens, 22),
               }}
               tier="base"
               tone={deltaTone}
@@ -345,7 +388,7 @@ export function StatCard(props: StatCardProps): ReactElement {
                 <Icon
                   color={schemeTokens.ramps[deltaTone].step11}
                   name={deltaTrendIcon}
-                  size={12}
+                  size="xs"
                 />
               ) : null}
               <Text
@@ -354,7 +397,9 @@ export function StatCard(props: StatCardProps): ReactElement {
                 tone={deltaTone}
                 weight="semibold"
               >
-                {delta}
+                <TextPrimitive as="span" dir="auto">
+                  {delta}
+                </TextPrimitive>
               </Text>
             </SurfaceFrame>
           ) : null}
@@ -457,6 +502,17 @@ export function StatCard(props: StatCardProps): ReactElement {
               ) : null}
               <Box
                 dir="ltr"
+                onKeyDown={(event) => {
+                  const next = StatCardController.resolvePointIndexForKey(
+                    event.key,
+                    activePointIndex,
+                    geometry.points.length,
+                  );
+                  if (next !== null) {
+                    event.preventDefault();
+                    DomInteractionController.focusDomElement(pointRefs.current[next]);
+                  }
+                }}
                 style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "row" }}
               >
                 {geometry.points.map((point) => (
@@ -473,6 +529,9 @@ export function StatCard(props: StatCardProps): ReactElement {
                     onPress={() => {
                       controller.setHoveredPointIndex(point.index);
                     }}
+                    ref={(element) => {
+                      pointRefs.current[point.index] = element;
+                    }}
                     style={{
                       flex: 1,
                       height: "100%",
@@ -481,6 +540,7 @@ export function StatCard(props: StatCardProps): ReactElement {
                       borderWidth: 0,
                       backgroundColor: "transparent",
                     }}
+                    tabIndex={point.index === activePointIndex ? 0 : -1}
                     testId={
                       testId !== undefined ? `${testId}-point-${String(point.index)}` : undefined
                     }

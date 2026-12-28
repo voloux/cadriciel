@@ -156,4 +156,30 @@ await describe("ChatThread", async () => {
     assert.equal(controller.getState().hoveredMessageId, null);
     assert.equal(typeof ChatThreadStyleResolver.resolve, "function");
   });
+
+  await it("keeps message actions between the bubble and the middle of the thread", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(ChatThread, {
+          currentUserId: "me",
+          messages: [
+            { id: "m1", senderId: "bo", senderName: "Bo", body: "Hi", timestamp: "09:00" },
+            { id: "m2", senderId: "me", senderName: "Me", body: "Hello", timestamp: "09:01" },
+          ],
+          onReply: () => undefined,
+          testId: "thread",
+        }),
+      ),
+    );
+    try {
+      const directions = ["m1", "m2"].map(
+        (id) => view.getByTestId(`thread-reply-${id}`).parentElement?.style.flexDirection,
+      );
+      assert.deepEqual(directions, ["row", "row-reverse"]);
+    } finally {
+      view.unmount();
+    }
+  });
 });

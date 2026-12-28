@@ -19,16 +19,18 @@ export class SafeAreaPrimitiveController extends BaseController<
   static resolveWebStyle(
     edges: readonly SafeAreaEdge[] | undefined,
     style: PrimitiveStyle | undefined,
+    direction?: "ltr" | "rtl",
   ): PrimitiveStyle {
-    return SafeAreaPrimitiveModel.resolveWebStyle(edges, style);
+    return SafeAreaPrimitiveModel.resolveWebStyle(edges, style, direction);
   }
 
   static resolveElectronStyle(
     edges: readonly SafeAreaEdge[] | undefined,
     titleBarInsets: ElectronWindowInsets,
     style: PrimitiveStyle | undefined,
+    direction?: "ltr" | "rtl",
   ): PrimitiveStyle {
-    return SafeAreaPrimitiveModel.resolveElectronStyle(edges, titleBarInsets, style);
+    return SafeAreaPrimitiveModel.resolveElectronStyle(edges, titleBarInsets, style, direction);
   }
 
   static shouldUseNativeSafeAreaView(edges: readonly SafeAreaEdge[] | undefined): boolean {

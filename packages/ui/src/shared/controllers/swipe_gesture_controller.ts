@@ -1,8 +1,10 @@
 import { GesturePhysicsController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "./dom_interaction_controller.js";
 
 import type { HapticEvent } from "@voloux/ui/motion";
+import type { SwipeDirection } from "@voloux/ui/primitives";
 
 import type { SwipePointerEvent } from "../types/swipe_pointer_event.js";
 import type { SwipeTrackingState } from "../types/swipe_tracking_state.js";
@@ -16,6 +18,55 @@ export class SwipeGestureController {
       return timeStamp;
     }
     return Date.now();
+  }
+
+  /** The directions in which a finger moves something along the axis. */
+  static resolveDirections(options: {
+    readonly axis: "horizontal" | "vertical";
+    readonly dirSign: -1 | 1;
+    readonly allowPositive: boolean;
+    readonly allowNegative: boolean;
+  }): readonly SwipeDirection[] {
+    const [start, end]: readonly [SwipeDirection, SwipeDirection] =
+      options.axis === "horizontal" ? ["left", "right"] : ["up", "down"];
+    const [negative, positive] = options.dirSign === 1 ? [start, end] : [end, start];
+    return [
+      ...(options.allowNegative ? [negative] : []),
+      ...(options.allowPositive ? [positive] : []),
+    ];
+  }
+
+  /** The CSS `touch-action` that leaves drags along the axis to the page. */
+  static resolveTouchAction(axis: "horizontal" | "vertical"): string {
+    return axis === "horizontal" ? "pan-y pinch-zoom" : "pan-x pinch-zoom";
+  }
+
+  /**
+   * Whether the browser scrolls something inside of the element instead. Content that is at its end
+   * keeps a finger that moves on, unless that is a swipe.
+   */
+  static #isScroll(
+    event: SwipePointerEvent,
+    rawSigned: number,
+    config: {
+      readonly axis: "horizontal" | "vertical";
+      readonly dirSign: -1 | 1;
+      readonly allowPositive: boolean;
+      readonly allowNegative: boolean;
+    },
+  ): boolean {
+    const isPositive = rawSigned > 0;
+    const resolve = (allowPositive: boolean): readonly SwipeDirection[] =>
+      SwipeGestureController.resolveDirections({
+        axis: config.axis,
+        dirSign: config.dirSign,
+        allowPositive,
+        allowNegative: !allowPositive,
+      });
+    const isSwipe = isPositive ? config.allowPositive : config.allowNegative;
+    return [...resolve(isPositive), ...(isSwipe ? [] : resolve(!isPositive))].some((direction) =>
+      DragOwnershipController.scrollsInside(event, direction),
+    );
   }
 
   stopReleaseWatch(): void {
@@ -43,7 +94,7 @@ export class SwipeGestureController {
       readonly getOnSwipeCancel: () => (() => void) | undefined;
     },
   ): void {
-    if (!config.enabled) {
+    if (!config.enabled || !DragOwnershipController.take(event, config.axis)) {
       return;
     }
 
@@ -104,6 +155,14 @@ export class SwipeGestureController {
       return;
     }
 
+    if (
+      !tracking.pointerCaptured &&
+      (DragOwnershipController.isReleased(event) || DragOwnershipController.isCapturedInside(event))
+    ) {
+      this.dispose();
+      return;
+    }
+
     const dx = event.clientX - tracking.startX;
     const dy = event.clientY - tracking.startY;
     const nextLock = GesturePhysicsController.resolveAxisLock({
@@ -117,13 +176,17 @@ export class SwipeGestureController {
       return;
     }
 
+    const rawDelta = config.axis === "horizontal" ? dx : dy;
+    const rawSigned = rawDelta * config.dirSign;
+
     if (!tracking.pointerCaptured) {
+      if (SwipeGestureController.#isScroll(event, rawSigned, config)) {
+        this.dispose();
+        return;
+      }
       tracking.pointerCaptured = true;
       DomInteractionController.safeSetPointerCapture(event.currentTarget, tracking.pointerId);
     }
-
-    const rawDelta = config.axis === "horizontal" ? dx : dy;
-    const rawSigned = rawDelta * config.dirSign;
 
     let dampedSigned = rawSigned;
     if (rawSigned > 0 && !config.allowPositive) {

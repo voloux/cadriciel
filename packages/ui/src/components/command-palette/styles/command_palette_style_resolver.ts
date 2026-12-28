@@ -1,10 +1,19 @@
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  FontWeightStyleResolver,
+  PanelSizeStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { SchemeTokenSet } from "@voloux/ui/tokens";
 
+import type { PanelStyles } from "../../../shared/index.js";
+
 export class CommandPaletteStyleResolver {
+  /** Closer to the top of a low window, such as a phone on its side. */
+  static readonly TOP = "min(72px, 10dvh)";
+
   static resolveBackdropStyle(options: {
     readonly config: ResolvedVolouxConfig;
     readonly schemeTokens: SchemeTokenSet;
@@ -17,31 +26,41 @@ export class CommandPaletteStyleResolver {
     });
   }
 
-  static resolveDialogStyle(options: {
+  static resolvePanelStyles(options: {
     readonly fontFamily: string;
     readonly isMotionReduced: boolean;
     readonly isExiting: boolean;
+    /** Room below the panel, with the one that the keyboard takes. */
+    readonly bottom: number;
     readonly style?: PrimitiveStyle | undefined;
-  }): PrimitiveStyle {
-    let dialogAnimation: string | undefined;
+  }): PanelStyles {
+    let animation: string | undefined;
     if (!options.isMotionReduced) {
-      dialogAnimation = options.isExiting
+      animation = options.isExiting
         ? "vx-scale-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
         : "vx-scale-in var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)";
     }
-    const base: PrimitiveStyle = {
-      width: "100%",
-      maxWidth: 560,
-      display: "flex",
-      flexDirection: "column",
-      overflow: "hidden",
-      fontFamily: options.fontFamily,
-      animation: dialogAnimation,
+    const { frame, panel } = PanelSizeStyleResolver.split({
+      style: options.style,
+      own: {
+        width: "100%",
+        maxWidth: 560,
+        maxHeight: `calc(100dvh - ${CommandPaletteStyleResolver.TOP} - ${String(options.bottom)}px)`,
+      },
+    });
+    return {
+      frame,
+      panel: {
+        display: "flex",
+        flexDirection: "column",
+        flexShrink: 1,
+        width: "100%",
+        overflow: "hidden",
+        fontFamily: options.fontFamily,
+        animation,
+        ...panel,
+      },
     };
-    if (options.style !== undefined) {
-      return { ...base, ...options.style };
-    }
-    return base;
   }
 
   static resolveScrimAnimation(isMotionReduced: boolean, isExiting: boolean): string | undefined {

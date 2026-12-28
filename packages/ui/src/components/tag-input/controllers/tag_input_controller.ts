@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, NodeBoundsReader } from "@voloux/ui/core";
 
 import { TagInputModel } from "../models/tag_input_model.js";
 import { splitTagCandidates } from "../utils/split_tag_candidates.js";
@@ -23,37 +23,30 @@ export class TagInputController extends BaseController<TagInputState, TagInputMo
     );
   }
 
-  static resolveDropIndexFromX(
-    clientX: number,
-    fallbackIndex: number,
-    tagCount: number,
-    chipNodes: ReadonlyMap<number, unknown>,
+  /** The index that a dragged tag gets when it is dropped at a point. Tags flow in lines. */
+  static resolveDropIndex(
+    point: { readonly clientX: number; readonly clientY: number },
+    context: {
+      readonly fromIndex: number;
+      readonly tagCount: number;
+      readonly chipNodes: ReadonlyMap<number, unknown>;
+      readonly isRtl: boolean;
+    },
   ): number {
-    let target = tagCount - 1;
-    for (let i = 0; i < tagCount; i += 1) {
-      const node = chipNodes.get(i);
-      if (TagInputController.#isMeasurableChipNode(node)) {
-        const rect = node.getBoundingClientRect();
-        if (clientX < rect.left + rect.width / 2) {
-          target = i;
+    let nextIndex = context.tagCount;
+    for (let index = 0; index < context.tagCount; index += 1) {
+      const bounds = NodeBoundsReader.read(context.chipNodes.get(index));
+      if (bounds !== null) {
+        const { left, top, width, height } = bounds;
+        const middle = left + width / 2;
+        const isBeforeMiddle = context.isRtl ? point.clientX > middle : point.clientX < middle;
+        if (point.clientY < top || (point.clientY <= top + height && isBeforeMiddle)) {
+          nextIndex = index;
           break;
         }
       }
     }
-    return Number.isFinite(target) ? target : fallbackIndex;
-  }
-
-  static #isMeasurableChipNode(
-    value: unknown,
-  ): value is {
-    readonly getBoundingClientRect: () => { readonly left: number; readonly width: number };
-  } {
-    return (
-      typeof value === "object" &&
-      value !== null &&
-      "getBoundingClientRect" in value &&
-      typeof value.getBoundingClientRect === "function"
-    );
+    return nextIndex > context.fromIndex ? nextIndex - 1 : nextIndex;
   }
 
   syncOptions(options: TagInputSyncOptions): void {
@@ -198,6 +191,14 @@ export class TagInputController extends BaseController<TagInputState, TagInputMo
         : { changed: false, rejected: false };
     this.model.setDraft(parsed.remainder);
     return feedback;
+  }
+
+  /** Splits a text that an input method has finished. Firefox reports a last change after this. */
+  handleCompositionEnd(data: string): TagActionFeedback {
+    const { draft } = this.getState();
+    return draft.includes(data)
+      ? this.handleTextChange(draft)
+      : { changed: false, rejected: false };
   }
 
   handleKeyDown(event: TagKeyEvent): TagActionFeedback {

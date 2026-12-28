@@ -31,6 +31,18 @@ await describe("@voloux/ui/core/formatting", async () => {
     assert.equal(native.accessibilityRole, "adjustable");
     assert.equal(native.accessibilityLabel, "Volume");
     assert.equal(native.accessibilityValue?.now, 42);
+
+    // Native screen readers only stop at a view that says it is one element. A container must not
+    // say so, or its content is out of reach.
+    assert.equal(native.accessible, true);
+    const meter = AccessibilityMapper.mapAriaToNativeAccessibility({ role: "meter" });
+    assert.deepEqual([meter.accessible, meter.accessibilityRole], [true, "progressbar"]);
+    for (const role of ["dialog", "group", "list", "toolbar", undefined]) {
+      assert.equal(
+        AccessibilityMapper.mapAriaToNativeAccessibility({ role }).accessible,
+        undefined,
+      );
+    }
   });
 
   await it("formats currency minor units including zero-decimal currencies and normalizes E.164 phones", () => {
@@ -143,6 +155,8 @@ await describe("@voloux/ui/core/formatting", async () => {
     assert.equal(scale.domain[0], 0);
     assert.ok(scale.domain[1] >= 87);
     assert.equal(scale.mapValue(scale.domain[1]), 100);
+    const tiny = ChartScaleEngine.computeChartScales({ values: [0, 3e-7], range: [0, 9] });
+    assert.deepEqual(tiny.ticks, [0, 1e-7, 2e-7, 3e-7]);
 
     const path = StrokeSmoother.smoothBezierStroke([
       { x: 0, y: 0 },
@@ -150,6 +164,44 @@ await describe("@voloux/ui/core/formatting", async () => {
       { x: 100, y: 0 },
     ]);
     assert.ok(path.startsWith("M 0 0 C "));
+  });
+
+  await it("reads and writes numbers with the signs and digits of every language", () => {
+    const { normalizeUnicodeDigits, parseNumber, formatNumber } = LocaleNumberParser;
+    for (const numberingSystem of ["arab", "beng", "deva", "fullwide", "mymr", "nkoo", "thai"]) {
+      const digits = new Intl.NumberFormat("en", { numberingSystem, useGrouping: false });
+      assert.equal(normalizeUnicodeDigits(digits.format(9_876_543_210)), "9876543210");
+    }
+    for (const locale of ["en-US", "de-DE", "de-CH", "fr-FR", "sv-SE", "ar-EG", "fa-IR", "bn-BD"]) {
+      for (const value of [-12_345.6, 1_234_567.89, 1234, 0.5]) {
+        assert.equal(parseNumber(formatNumber(value, locale), locale), value, locale);
+      }
+    }
+    assert.deepEqual(LocaleNumberParser.getLocaleSymbols("he-IL"), {
+      decimal: ".",
+      group: ",",
+      minus: "-",
+    });
+
+    // A sign that groups thousands in a language is a decimal sign wherever it cannot do so.
+    assert.equal(parseNumber("1.234", "de-DE"), 1234);
+    assert.equal(parseNumber("1.5", "de-DE"), 1.5);
+    assert.equal(parseNumber("1.234", "fr-FR"), 1.234);
+    assert.equal(parseNumber("1,234", "en-US"), 1234);
+    assert.equal(parseNumber("0,500", "en-US"), 0.5);
+    assert.equal(parseNumber("1.234.567", "en-US"), 1_234_567);
+    assert.equal(parseNumber("Rs. 1,250.50", "en-IN"), 1250.5);
+    assert.equal(formatNumber(-0, "en-US"), "0");
+  });
+
+  await it("knows the smallest units of currencies, and shows codes that are none", () => {
+    assert.equal(CurrencyFormatter.resolveMinorUnitExponent("USD"), 2);
+    assert.equal(CurrencyFormatter.resolveMinorUnitExponent("JPY"), 0);
+    assert.equal(CurrencyFormatter.resolveMinorUnitExponent("KWD"), 3);
+    assert.equal(
+      CurrencyFormatter.formatCurrencyMinorUnits({ minorUnits: 125_050, currency: "USDT" }),
+      "1,250.50\u00A0USDT",
+    );
   });
 
   await it("parses locale numbers, segments Unicode graphemes/words, and sanitizes URLs", () => {

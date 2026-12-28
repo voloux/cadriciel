@@ -10,7 +10,8 @@ export class DiffViewerModel extends BaseModel<DiffViewerState> {
   static readonly MIN_SPLIT_PERCENT = 25;
   static readonly MAX_SPLIT_PERCENT = 75;
   static readonly DEFAULT_SPLIT_PERCENT = 50;
-  static readonly SPLIT_PX_PER_PERCENT = 6;
+  /** Used until the real width has been measured. */
+  static readonly DEFAULT_SPLIT_SPAN = 600;
 
   constructor(options: DiffViewerOptions = {}) {
     super({
@@ -20,18 +21,17 @@ export class DiffViewerModel extends BaseModel<DiffViewerState> {
       hoveredRowKey: null,
       focusedCommentRowKey: null,
       splitPercent: DiffViewerModel.DEFAULT_SPLIT_PERCENT,
+      splitSpan: DiffViewerModel.DEFAULT_SPLIT_SPAN,
+      isSplitSpanMeasured: false,
       activeHunkIndex: null,
       commentDragRange: null,
     });
   }
 
-  static clampSplitPercentFromPx(px: number): number {
+  static clampSplitPercentFromPx(px: number, span: number): number {
     return Math.max(
       DiffViewerModel.MIN_SPLIT_PERCENT,
-      Math.min(
-        DiffViewerModel.MAX_SPLIT_PERCENT,
-        Math.round(px / DiffViewerModel.SPLIT_PX_PER_PERCENT),
-      ),
+      Math.min(DiffViewerModel.MAX_SPLIT_PERCENT, (px / span) * 100),
     );
   }
 
@@ -111,9 +111,22 @@ export class DiffViewerModel extends BaseModel<DiffViewerState> {
     this.setState({ ...current, focusedCommentRowKey: null });
   }
 
-  setSplitPercentFromPx(px: number): number {
-    const nextPercent = DiffViewerModel.clampSplitPercentFromPx(px);
+  setSplitSpan(span: number): void {
     const current = this.getState();
+    if (span > 0) {
+      this.setState({ ...current, splitSpan: span, isSplitSpanMeasured: true });
+    }
+  }
+
+  /** Whether two columns fit, which is assumed until the width is known. */
+  hasRoomForSplit(minimumSpan: number): boolean {
+    const { splitSpan, isSplitSpanMeasured } = this.getState();
+    return !isSplitSpanMeasured || splitSpan >= minimumSpan;
+  }
+
+  setSplitPercentFromPx(px: number): number {
+    const current = this.getState();
+    const nextPercent = DiffViewerModel.clampSplitPercentFromPx(px, current.splitSpan);
     if (current.splitPercent !== nextPercent) {
       this.setState({ ...current, splitPercent: nextPercent });
     }

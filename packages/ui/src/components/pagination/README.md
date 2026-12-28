@@ -26,9 +26,9 @@ export function Example() {
 | `totalPages`       | `number`                                                        | Required       | Configures total pages behavior                                          |
 | `onPageChange`     | `((page: number) => void)`                                      | `undefined`    | Callback invoked on page change                                          |
 | `tone`             | `SemanticTone`                                                  | `"brand"`      | Semantic color ramp applied to background, border, and foreground tokens |
-| `siblingCount`     | `number`                                                        | `undefined`    | Configures sibling count behavior                                        |
-| `boundaryCount`    | `number`                                                        | `undefined`    | Configures boundary count behavior                                       |
-| `compact`          | `boolean`                                                       | `undefined`    | Configures compact behavior                                              |
+| `siblingCount`     | `number`                                                        | `1`            | Pages shown on both sides of the current one, where there is room        |
+| `boundaryCount`    | `number`                                                        | `1`            | Pages shown at the start and at the end, where there is room             |
+| `compact`          | `boolean`                                                       | `false`        | Shows "5 / 10" instead of the page buttons, whatever the room            |
 | `showJumpInput`    | `boolean`                                                       | `undefined`    | Controls visibility of the jump input                                    |
 | `pageSize`         | `number`                                                        | `undefined`    | Configures page size behavior                                            |
 | `pageSizeOptions`  | `readonly number[]`                                             | `[]`           | Configures page size options behavior                                    |
@@ -45,6 +45,7 @@ _Source: `packages/ui/src/components/pagination/types/pagination_props.ts`._
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `PaginationModel`, behavior in `PaginationController`, and style resolution in `PaginationStyleResolver` under unidirectional `MVC` layer rules.
+- **Narrow containers:** Shows fewer pages where the ones asked for do not fit, and "5 / 10" where not even five entries do. The arrows keep their place while paging, because the row always has room for the longest page numbers.
 - **Configuration integration:** Reads `config.defaults.input`, `config.interaction.haptics`, `config.interaction.hover`, `config.interaction.press`, `config.motion.reducedMotion`, `config.typography.fontFamily` from the active `VolouxProvider` context.
 - **Accessibility and keyboard support:** Automatically exposes `role="group"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

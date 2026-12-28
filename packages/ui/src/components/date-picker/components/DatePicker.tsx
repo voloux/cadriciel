@@ -1,8 +1,8 @@
-import { useCallback, useContext, useId, useMemo, useRef } from "react";
+import { useCallback, useContext, useId, useLayoutEffect, useMemo, useRef } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { InputModalityController, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
-import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
+import { useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   Icon,
@@ -13,16 +13,32 @@ import {
 import {
   SurfaceFrame,
   useColorScheme,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation/index.js";
-import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { Calendar } from "../../calendar/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import {
+  AnchoredPanel,
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
+  DomInteractionController,
+  FieldPressController,
+  FieldReachStyleResolver,
+  InputSurfaceStyleResolver,
+  MinimumWidth,
+  PaintStyleResolver,
+  PillRadiusResolver,
+  literalTextInput,
+} from "../../../shared/index.js";
+import { Calendar, CalendarStyleResolver } from "../../calendar/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { DatePickerController } from "../controllers/date_picker_controller.js";
 import { DatePickerStyleResolver } from "../styles/date_picker_style_resolver.js";
 import { DatePickerActionButton } from "./DatePickerActionButton.js";
@@ -54,7 +70,9 @@ export function DatePicker(props: DatePickerProps): ReactElement {
 
   const popoverId = useId();
   const containerRef = useRef<unknown>(null);
+  const inputRef = useRef<unknown>(null);
   const triggerRef = useRef<unknown>(null);
+  const returnFocusRef = useRef<unknown>(null);
   const isRtl = direction === "rtl";
 
   const modelOptions = {
@@ -64,6 +82,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
     maxDate: props.maxDate,
     disabledDates: props.disabledDates,
     todayDate: props.todayDate,
+    timeZone: resolvedTimeZone,
   };
 
   const [_temporalSnapshot, controller] = useMvcController<TemporalState, DatePickerController>(
@@ -78,6 +97,15 @@ export function DatePicker(props: DatePickerProps): ReactElement {
 
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isInvalid = formField?.invalid === true;
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill =
+    given.fill ?? InputSurfaceStyleResolver.resolveFill(config, config.defaults.input.emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis: config.defaults.input.emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const isReadOnly = props.readOnly === true;
   const tone = props.tone ?? "brand";
   const displayValue = state.draftText ?? state.selectedIso ?? "";
@@ -86,24 +114,43 @@ export function DatePicker(props: DatePickerProps): ReactElement {
     controller.closeOverlay();
   }, [controller]);
 
-  useOutsidePress(containerRef, closeOverlay, state.open);
+  const dismissOverlay = useCallback((): void => {
+    controller.dismissOverlay();
+  }, [controller]);
 
-  const { onChange, minDate, maxDate, todayDate } = props;
+  useOutsidePress(containerRef, dismissOverlay, state.open);
 
-  const floatingPosition = useFloatingPosition({
-    open: state.open && !isNativeSheet,
-    anchorRect: state.anchorRect,
-    floatingRect: { x: 0, y: 0, width: 296, height: 340 },
-    placement: "bottom-start",
+  const { minDate, maxDate, todayDate } = props;
+  const onChange = useFormFieldChange(props.onChange);
+  useFormFieldValue(state.selectedIso, state.inputFocused);
+
+  // The calendar takes the focus when it opens. Afterwards it goes back to the text that was being
+  // typed, or to the button: in the text field, a finger would get the on-screen keyboard.
+  useLayoutEffect(() => {
+    if (state.open) {
+      const isTyping =
+        controller.getState().inputFocused && InputModalityController.isKeyboardActive();
+      returnFocusRef.current = isTyping
+        ? DomInteractionController.getActiveElement(containerRef.current)
+        : triggerRef.current;
+    }
+  }, [controller, state.open]);
+
+  const panelPosition = useAnchoredPanel({
+    anchorRef: containerRef,
+    open: state.open,
+    inert: popoverPresence.phase === "exiting",
+    sheet: isNativeSheet,
+    align: "start",
     offset: tokens.spacing["1.5"] ?? 6,
+    zIndex: config.layout.zIndex.popover,
   });
-  const openUpward = floatingPosition.placement.startsWith("top");
 
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const wrapperStyle = useMemo(
-    () => DatePickerStyleResolver.resolveWrapperStyle(uiFontFamily, props.style),
-    [uiFontFamily, props.style],
+    () => DatePickerStyleResolver.resolveWrapperStyle(tokens, uiFontFamily, given.outer),
+    [tokens, uiFontFamily, given.outer],
   );
 
   const prefix = props.testId !== undefined ? `${props.testId}-` : undefined;
@@ -120,7 +167,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
   const isBorderless =
     config.defaults.input.borderless && !isInvalid && !state.inputFocused && !state.open;
   const weights = DatePickerStyleResolver.resolveFontWeights(config);
-  const focusRingShadow = DatePickerStyleResolver.resolveFocusRingShadow(config, schemeTokens);
+  const focusRingShadow = DatePickerStyleResolver.resolveFocusRingShadow(config, fieldTokens);
   const popoverAnimation = DatePickerStyleResolver.resolvePopoverAnimation({
     reducedMotion,
     phase: popoverPresence.phase,
@@ -131,23 +178,28 @@ export function DatePicker(props: DatePickerProps): ReactElement {
     <Box id={props.id} ref={containerRef} style={wrapperStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={config.defaults.input.emphasis}
+        fill={fieldFill}
         radius={inputRadius}
+        ref={FieldPressController.observe}
         state={frameState}
-        style={DatePickerStyleResolver.resolveInputSurfaceStyle({
-          config,
-          tokens,
-          schemeTokens,
-          frameState,
-          isInvalid,
-          isBorderless,
-        })}
+        style={{
+          ...DatePickerStyleResolver.resolveInputSurfaceStyle({
+            config,
+            tokens,
+            schemeTokens,
+            frameState,
+            isInvalid,
+            isBorderless,
+          }),
+          ...given.paint,
+        }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}
       >
         {isSegmented ? (
           <DatePickerSegmentedInput
-            activeBg={schemeTokens.ramps[tone].step3}
-            activeColor={schemeTokens.ramps[tone].step11}
+            activeBg={TonalFillResolver.resolve(fieldTokens, "subtle", tone)}
+            activeColor={fieldTokens.ramps[tone].step11}
             ariaDescribedBy={formField?.describedBy}
             ariaErrorMessage={isInvalid ? formField.errorId : undefined}
             ariaInvalid={isInvalid ? true : undefined}
@@ -158,43 +210,44 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             fontFamily={uiFontFamily}
             fontSize={tokens.typography.sm.fontSize}
             id={formField?.fieldId}
-            isRtl={isRtl}
             locale={resolvedLocale}
-            mutedColor={schemeTokens.foregroundMuted}
-            onCloseRequest={() => {
-              controller.closeOverlay();
+            mutedColor={fieldTokens.foregroundMuted}
+            onBlur={(event) => {
+              controller.handleSegmentsBlur(event, onChange);
+              formField?.notifyBlur();
             }}
-            onCommitDate={(isoDate) => {
-              controller.commitDate(isoDate, onChange);
-              formField?.notifyChange();
+            onFocus={() => {
+              controller.setInputFocused(true);
             }}
-            onFocusChange={(focused) => {
-              controller.setInputFocused(focused);
-              if (!focused) {
-                formField?.notifyBlur();
-              }
+            onSegmentKeyDown={(segment, event, moveFocus) => {
+              controller.handleSegmentKeyDown(segment, event, {
+                disabled: isDisabled,
+                readOnly: isReadOnly,
+                isRtl,
+                moveFocus,
+                onChange,
+              });
             }}
-            onOpenRequest={() => {
-              controller.openOverlay(containerRef.current);
-            }}
-            readOnly={isReadOnly}
+            parts={controller.getParts()}
             testId={prefix !== undefined ? `${prefix}input` : undefined}
-            textColor={schemeTokens.foreground}
-            value={state.selectedIso}
+            textColor={fieldTokens.foreground}
           />
         ) : (
           <TextInputPrimitive
-            ariaControls={popoverId}
+            {...literalTextInput}
+            ariaControls={popoverPresence.isMounted ? popoverId : undefined}
             ariaDescribedBy={formField?.describedBy}
             ariaErrorMessage={isInvalid ? formField.errorId : undefined}
             ariaExpanded={state.open}
+            ariaHasPopup="dialog"
             ariaInvalid={isInvalid ? true : undefined}
             ariaLabel={props.ariaLabel ?? (formField?.labelId !== undefined ? undefined : "Date")}
             ariaRequired={formField?.required === true ? true : undefined}
             disabled={isDisabled}
+            enterKeyHint="done"
             id={formField?.fieldId}
             onBlur={() => {
-              controller.blurInput();
+              controller.blurInput(inputRef.current);
               formField?.notifyBlur();
             }}
             onChangeText={(nextText) => {
@@ -203,30 +256,33 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                 readOnly: isReadOnly,
                 onChange,
               });
-              formField?.notifyChange();
             }}
             onFocus={() => {
               controller.setInputFocused(true);
             }}
             onKeyDown={(event) => {
-              controller.handleKeyDown(event, {
-                disabled: isDisabled,
-                readOnly: isReadOnly,
-                containerNode: containerRef.current,
-              });
+              controller.handleKeyDown(event, { disabled: isDisabled, readOnly: isReadOnly });
             }}
             placeholder={props.placeholder ?? "YYYY-MM-DD"}
             readOnly={isReadOnly}
+            ref={inputRef}
+            role="combobox"
             style={{
               flex: 1,
+              // The field decides on the width, not the input's own size.
+              width: 0,
               borderWidth: 0,
               backgroundColor: "transparent",
-              color: schemeTokens.foreground,
+              color: fieldTokens.foreground,
               fontFamily: uiFontFamily,
               fontSize: tokens.typography.sm.fontSize,
               fontVariantNumeric: "tabular-nums",
               outline: "none",
               minWidth: 0,
+              ...FieldReachStyleResolver.resolve({
+                start: DatePickerStyleResolver.resolveInputPadding(tokens),
+                own: 2,
+              }),
             }}
             testId={prefix !== undefined ? `${prefix}input` : undefined}
             value={displayValue}
@@ -234,7 +290,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
         )}
 
         <PressablePrimitive
-          ariaControls={popoverId}
+          ariaControls={popoverPresence.isMounted ? popoverId : undefined}
           ariaExpanded={state.open}
           ariaHasPopup="dialog"
           ariaLabel="Toggle calendar"
@@ -254,17 +310,13 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             controller.setTriggerHovered(false);
           }}
           onKeyDown={(event) => {
-            controller.handleTriggerKeyDown(event, {
-              disabled: isDisabled,
-              readOnly: isReadOnly,
-              containerNode: containerRef.current,
-            });
+            controller.handleTriggerKeyDown(event, { disabled: isDisabled, readOnly: isReadOnly });
           }}
           onPress={() => {
             controller.handleToggle({
               disabled: isDisabled,
               readOnly: isReadOnly,
-              containerNode: containerRef.current,
+              triggerNode: triggerRef.current,
               onHaptic: haptics.trigger,
             });
           }}
@@ -273,57 +325,33 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
-            width: 28,
-            height: 28,
-            borderRadius: tokens.radii.sm,
+            width: TextScaleResolver.resolveRoom(tokens, 28),
+            height: TextScaleResolver.resolveRoom(tokens, 28),
+            borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
             borderWidth: 0,
             backgroundColor: state.triggerHovered
-              ? schemeTokens.ramps.neutral.step3
+              ? TonalFillResolver.resolve(fieldTokens)
               : "transparent",
             boxShadow: state.triggerFocused ? focusRingShadow : undefined,
             outline: "none",
             cursor: isDisabled || isReadOnly ? "not-allowed" : "pointer",
             color:
               state.triggerHovered || state.triggerFocused
-                ? schemeTokens.foreground
-                : schemeTokens.foregroundMuted,
+                ? fieldTokens.foreground
+                : fieldTokens.foregroundMuted,
           }}
           testId={prefix !== undefined ? `${prefix}trigger` : undefined}
           type="button"
         >
-          <Icon name="calendar3" size={16} />
+          <Icon name="calendar3" size="md" />
         </PressablePrimitive>
       </SurfaceFrame>
 
       {popoverPresence.isMounted ? (
-        <MotionView
-          style={
-            isNativeSheet
-              ? {
-                  position: "fixed",
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  zIndex: config.layout.zIndex.modal,
-                  padding: tokens.spacing["3"] ?? 12,
-                  boxSizing: "border-box",
-                  pointerEvents: popoverPresence.phase === "exiting" ? "none" : undefined,
-                }
-              : {
-                  position: "absolute",
-                  ...(openUpward
-                    ? { bottom: "100%", marginBottom: tokens.spacing["1.5"] ?? 6 }
-                    : { top: "100%", marginTop: tokens.spacing["1.5"] ?? 6 }),
-                  insetInlineStart: 0,
-                  zIndex: config.layout.zIndex.popover,
-                  pointerEvents: popoverPresence.phase === "exiting" ? "none" : undefined,
-                }
-          }
-          tier="micro"
-        >
+        <AnchoredPanel onRequestClose={closeOverlay} position={panelPosition}>
           <Box
             onKeyDown={(event) => {
-              controller.handlePopoverKeyDown(event, triggerRef.current);
+              controller.handlePopoverKeyDown(event, returnFocusRef.current);
             }}
           >
             <SurfaceFrame
@@ -331,13 +359,19 @@ export function DatePicker(props: DatePickerProps): ReactElement {
               emphasis="soft"
               id={popoverId}
               padding={tokens.spacing["2"] ?? 8}
-              radius={tokens.radii.lg}
+              radius={ComponentTokenOverrideResolver.resolveRadius(
+                tokens,
+                "popoverRadius",
+                tokens.radii.lg,
+              )}
               role="dialog"
               style={{
                 display: "flex",
                 flexDirection: "column",
                 gap: tokens.spacing["2"] ?? 8,
-                transformOrigin: `${openUpward ? "bottom" : "top"} ${isRtl ? "right" : "left"}`,
+                maxHeight: panelPosition.maxHeight,
+                overflowY: "auto",
+                transformOrigin: panelPosition.transformOrigin,
                 animation: popoverAnimation,
               }}
               testID={prefix !== undefined ? `${prefix}popover` : undefined}
@@ -351,9 +385,13 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                     flexDirection: "row",
                     flexWrap: "wrap",
                     gap: tokens.spacing["1.5"] ?? 6,
+                    // The calendar sets the width of the panel, except in a sheet.
+                    maxWidth: isNativeSheet
+                      ? undefined
+                      : CalendarStyleResolver.resolveMonthWidth(tokens),
                     paddingBottom: tokens.spacing["1.5"] ?? 6,
                     borderWidth: 0,
-                    borderBottomWidth: 1,
+                    borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
                     borderStyle: "solid",
                     borderBottomColor: schemeTokens.borderSubtle,
                   }}
@@ -364,13 +402,14 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                     return (
                       <DatePickerActionButton
                         ariaPressed={isPresetSelected}
+                        disabled={controller.isDateDisabled(preset.value)}
                         key={`${preset.label}-${preset.value}`}
                         label={preset.label}
                         onPress={() => {
                           controller.handleSelectDate(preset.value, {
                             disabled: isDisabled,
                             readOnly: isReadOnly,
-                            triggerNode: triggerRef.current,
+                            returnNode: returnFocusRef.current,
                             onChange,
                             onHaptic: haptics.trigger,
                           });
@@ -383,14 +422,16 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                           alignItems: "center",
                           paddingInline: tokens.spacing["2"] ?? 8,
                           paddingBlock: tokens.spacing["1"] ?? 4,
-                          borderRadius: tokens.radii.full,
-                          borderWidth: 1,
-                          borderStyle: "solid",
-                          borderColor: isPresetSelected
-                            ? schemeTokens.ramps[tone].step7
-                            : schemeTokens.borderSubtle,
+                          borderRadius: PillRadiusResolver.resolveChip(tokens),
+                          ...BorderStyleResolver.resolve(
+                            tokens,
+                            schemeTokens,
+                            isPresetSelected
+                              ? schemeTokens.ramps[tone].step7
+                              : schemeTokens.borderSubtle,
+                          ),
                           backgroundColor: isPresetSelected
-                            ? schemeTokens.ramps[tone].step3
+                            ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
                             : schemeTokens.canvas,
                           color: isPresetSelected
                             ? schemeTokens.ramps[tone].step11
@@ -411,6 +452,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
               ) : null}
 
               <Calendar
+                autoFocus={state.open}
                 calendar={resolvedCalendar}
                 disabledDates={props.disabledDates}
                 embedded
@@ -426,12 +468,12 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                   controller.handleSelectDate(isoDate, {
                     disabled: isDisabled,
                     readOnly: isReadOnly,
-                    triggerNode: triggerRef.current,
+                    returnNode: returnFocusRef.current,
                     onChange,
                     onHaptic: haptics.trigger,
                   });
-                  formField?.notifyChange();
                 }}
+                style={isNativeSheet ? { width: "100%" } : undefined}
                 testId={prefix !== undefined ? `${prefix}calendar` : undefined}
                 timeZone={resolvedTimeZone}
                 todayDate={todayDate}
@@ -448,18 +490,19 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                   justifyContent: "space-between",
                   paddingTop: tokens.spacing["1.5"] ?? 6,
                   borderWidth: 0,
-                  borderTopWidth: 1,
+                  borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
                   borderStyle: "solid",
                   borderTopColor: schemeTokens.borderSubtle,
                 }}
               >
                 <DatePickerActionButton
+                  disabled={controller.isDateDisabled(state.todayIso)}
                   label={messages.today}
                   onPress={() => {
                     controller.handleToday({
                       disabled: isDisabled,
                       readOnly: isReadOnly,
-                      triggerNode: triggerRef.current,
+                      returnNode: returnFocusRef.current,
                       onChange,
                       onHaptic: haptics.trigger,
                     });
@@ -470,9 +513,9 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                   style={{
                     paddingInline: tokens.spacing["2"] ?? 8,
                     paddingBlock: tokens.spacing["1"] ?? 4,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
-                    backgroundColor: schemeTokens.ramps[tone].step3,
+                    backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", tone),
                     color: schemeTokens.ramps[tone].step11,
                     fontSize: tokens.typography.xs.fontSize,
                     fontWeight: weights.medium,
@@ -487,7 +530,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                     controller.handleClear({
                       disabled: isDisabled,
                       readOnly: isReadOnly,
-                      triggerNode: triggerRef.current,
+                      returnNode: returnFocusRef.current,
                       onChange,
                       onHaptic: haptics.trigger,
                     });
@@ -498,7 +541,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                   style={{
                     paddingInline: tokens.spacing["2"] ?? 8,
                     paddingBlock: tokens.spacing["1"] ?? 4,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     backgroundColor: "transparent",
                     color: schemeTokens.foregroundMuted,
@@ -511,8 +554,9 @@ export function DatePicker(props: DatePickerProps): ReactElement {
               </Box>
             </SurfaceFrame>
           </Box>
-        </MotionView>
+        </AnchoredPanel>
       ) : null}
+      <MinimumWidth width={DatePickerStyleResolver.resolveWidth(tokens)} />
     </Box>
   );
 }

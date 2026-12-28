@@ -1,6 +1,6 @@
-import { useCallback, useContext } from "react";
+import { useCallback, useContext, useMemo, useRef } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, MeasuredView, TextPrimitive } from "@voloux/ui/primitives";
 import {
@@ -10,12 +10,13 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FontWeightStyleResolver, MinimumWidth } from "../../../shared/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { RangeSliderController } from "../controllers/range_slider_controller.js";
 
 import type { ReactElement } from "react";
@@ -39,6 +40,8 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
   const tactile = useTactileFeedback();
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const isRtl = direction === "rtl";
+  const startThumbRef = useRef<unknown>(null);
+  const endThumbRef = useRef<unknown>(null);
 
   const min = props.min ?? 0;
   const max = props.max ?? 100;
@@ -50,6 +53,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
   const defaultLow = props.defaultValue?.[0] ?? min;
   const defaultHigh = props.defaultValue?.[1] ?? max;
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<RangeSliderState, RangeSliderController>(
     () =>
       new RangeSliderController({
@@ -70,12 +74,14 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
         step,
         minGap,
         disabled: isDisabled,
-        onChange: props.onChange,
+        onChange,
       });
     },
   );
 
   const { low, high, lowPercent, highPercent, mergedTooltips } = state;
+  const shownRange = useMemo(() => [low, high], [low, high]);
+  useFormFieldValue(shownRange, state.activeThumb !== null || state.isPanning);
 
   const startThumbDoubleTap = useDoubleTap({
     enabled: !isDisabled,
@@ -114,9 +120,13 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
 
   const handleThumbKeyDown = useCallback(
     (thumbIndex: 0 | 1, event: RangeKeyEvent): void => {
+      // A key shows the ring of a thumb that a press has focused.
+      if (!isDisabled && shouldShowFocusRing()) {
+        controller.handleThumbFocus(thumbIndex, true);
+      }
       controller.handleThumbKeyDown(thumbIndex, event, isRtl, tactile.trigger);
     },
-    [controller, isRtl, tactile.trigger],
+    [controller, isDisabled, isRtl, shouldShowFocusRing, tactile.trigger],
   );
 
   const handleTrackPointerDown = useCallback(
@@ -124,6 +134,13 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
       controller.handleTrackPointerDown(event, isRtl, tactile.trigger);
     },
     [controller, isRtl, tactile.trigger],
+  );
+
+  const handleTrackMouseDown = useCallback(
+    (event: { readonly preventDefault: () => void }): void => {
+      controller.handleTrackMouseDown(event, [startThumbRef.current, endThumbRef.current]);
+    },
+    [controller],
   );
 
   const handleTrackPointerMove = useCallback(
@@ -202,6 +219,11 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
     rangeBarCursor = "grabbing";
   }
 
+  const tooltipRoom = Math.max(
+    28,
+    tokens.typography.xs.lineHeight + 2 * (tokens.spacing["1"] ?? 4) + 4,
+  );
+
   return (
     <Box
       ariaDescribedBy={formField?.describedBy}
@@ -215,9 +237,9 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
         display: "flex",
         flexDirection: "column",
         width: "100%",
-        paddingTop: showTooltips ? 28 : 8,
+        paddingTop: showTooltips ? tooltipRoom : 8,
         paddingBottom: 8,
-        opacity: isDisabled ? 0.5 : 1,
+        opacity: isDisabled ? config.interaction.disabledOpacity : 1,
         fontFamily,
         userSelect: "none",
         ...props.style,
@@ -226,7 +248,9 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
     >
       <MeasuredView onMeasure={handleMeasure} style={{ position: "relative", width: "100%" }}>
         <Box
+          dataAttributes={NestedEventGuard.PRESS_AREA}
           onLostPointerCapture={handleTrackPointerUp}
+          onMouseDown={handleTrackMouseDown}
           onPointerCancel={handleTrackPointerUp}
           onPointerDown={handleTrackPointerDown}
           onPointerMove={handleTrackPointerMove}
@@ -252,7 +276,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
               overflow: "hidden",
               boxSizing: "border-box",
               borderWidth: 0,
-              backgroundColor: schemeTokens.ramps.neutral.step4,
+              backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
             }}
             suppressTransform
             tier="recessed"
@@ -280,104 +304,6 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
             />
           </SurfaceFrame>
 
-          {showTooltips && mergedTooltips ? (
-            <Box
-              style={{
-                position: "absolute",
-                left: `${String((visualLowPercent + visualHighPercent) / 2)}%`,
-                bottom: 24,
-                transform: "translateX(-50%)",
-                paddingBlock: 2,
-                paddingInline: 8,
-                borderRadius: tokens.radii.sm,
-                backgroundColor: schemeTokens.foreground,
-                color: schemeTokens.canvas,
-                pointerEvents: "none",
-                transition: tooltipTransition,
-                animation: tooltipAnimation,
-              }}
-              testId={props.testId !== undefined ? `${props.testId}-merged-tooltip` : undefined}
-            >
-              <TextPrimitive
-                as="span"
-                style={{
-                  fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: tooltipWeight,
-                  fontVariantNumeric: "tabular-nums",
-                  color: schemeTokens.canvas,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {`${formattedLow} – ${formattedHigh}`}
-              </TextPrimitive>
-            </Box>
-          ) : null}
-
-          {showTooltips && !mergedTooltips ? (
-            <>
-              <Box
-                style={{
-                  position: "absolute",
-                  left: `${String(visualLowPercent)}%`,
-                  bottom: 24,
-                  transform: "translateX(-50%)",
-                  paddingBlock: 2,
-                  paddingInline: 6,
-                  borderRadius: tokens.radii.sm,
-                  backgroundColor: schemeTokens.foreground,
-                  color: schemeTokens.canvas,
-                  pointerEvents: "none",
-                  transition: tooltipTransition,
-                  animation: tooltipAnimation,
-                }}
-                testId={props.testId !== undefined ? `${props.testId}-tooltip-start` : undefined}
-              >
-                <TextPrimitive
-                  as="span"
-                  style={{
-                    fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: tooltipWeight,
-                    fontVariantNumeric: "tabular-nums",
-                    color: schemeTokens.canvas,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {formattedLow}
-                </TextPrimitive>
-              </Box>
-              <Box
-                style={{
-                  position: "absolute",
-                  left: `${String(visualHighPercent)}%`,
-                  bottom: 24,
-                  transform: "translateX(-50%)",
-                  paddingBlock: 2,
-                  paddingInline: 6,
-                  borderRadius: tokens.radii.sm,
-                  backgroundColor: schemeTokens.foreground,
-                  color: schemeTokens.canvas,
-                  pointerEvents: "none",
-                  transition: tooltipTransition,
-                  animation: tooltipAnimation,
-                }}
-                testId={props.testId !== undefined ? `${props.testId}-tooltip-end` : undefined}
-              >
-                <TextPrimitive
-                  as="span"
-                  style={{
-                    fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: tooltipWeight,
-                    fontVariantNumeric: "tabular-nums",
-                    color: schemeTokens.canvas,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {formattedHigh}
-                </TextPrimitive>
-              </Box>
-            </>
-          ) : null}
-
           <Box
             ariaDisabled={isDisabled}
             ariaLabel={props.ariaLabelStart ?? "Minimum value"}
@@ -387,6 +313,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
             ariaValueText={formattedLow}
             onBlur={() => {
               controller.handleThumbBlur();
+              formField?.notifyBlur();
             }}
             onClick={(event) => {
               event.stopPropagation();
@@ -408,6 +335,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
             onPointerLeave={() => {
               controller.handleThumbHoverOut(0);
             }}
+            ref={startThumbRef}
             role="slider"
             style={{
               position: "absolute",
@@ -439,6 +367,8 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
                 height: "100%",
                 boxSizing: "border-box",
                 pointerEvents: "none",
+                // The whole slider is already faded when disabled.
+                opacity: 1,
               }}
               suppressTransform
               tier="raised"
@@ -455,6 +385,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
             ariaValueText={formattedHigh}
             onBlur={() => {
               controller.handleThumbBlur();
+              formField?.notifyBlur();
             }}
             onClick={(event) => {
               event.stopPropagation();
@@ -476,6 +407,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
             onPointerLeave={() => {
               controller.handleThumbHoverOut(1);
             }}
+            ref={endThumbRef}
             role="slider"
             style={{
               position: "absolute",
@@ -507,14 +439,122 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
                 height: "100%",
                 boxSizing: "border-box",
                 pointerEvents: "none",
+                // The whole slider is already faded when disabled.
+                opacity: 1,
               }}
               suppressTransform
               tier="raised"
               tone={tone}
             />
           </Box>
+
+          {/* Drawn after the thumbs, so that no shadow of theirs falls on the values. */}
+          {showTooltips && mergedTooltips ? (
+            <Box
+              style={{
+                position: "absolute",
+                left: `${String((visualLowPercent + visualHighPercent) / 2)}%`,
+                bottom: 24,
+                transform: "translateX(-50%)",
+                display: "flex",
+                paddingBlock: tokens.spacing["1"] ?? 4,
+                paddingInline: tokens.spacing["2"] ?? 8,
+                borderRadius: tokens.radii.sm,
+                backgroundColor: schemeTokens.foreground,
+                color: schemeTokens.canvas,
+                pointerEvents: "none",
+                transition: tooltipTransition,
+                animation: tooltipAnimation,
+              }}
+              testId={props.testId !== undefined ? `${props.testId}-merged-tooltip` : undefined}
+            >
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontSize: tokens.typography.xs.fontSize,
+                  lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                  fontWeight: tooltipWeight,
+                  fontVariantNumeric: "tabular-nums",
+                  color: schemeTokens.canvas,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {`${formattedLow} – ${formattedHigh}`}
+              </TextPrimitive>
+            </Box>
+          ) : null}
+
+          {showTooltips && !mergedTooltips ? (
+            <>
+              <Box
+                style={{
+                  position: "absolute",
+                  left: `${String(visualLowPercent)}%`,
+                  bottom: 24,
+                  transform: "translateX(-50%)",
+                  display: "flex",
+                  paddingBlock: tokens.spacing["1"] ?? 4,
+                  paddingInline: tokens.spacing["1.5"] ?? 6,
+                  borderRadius: tokens.radii.sm,
+                  backgroundColor: schemeTokens.foreground,
+                  color: schemeTokens.canvas,
+                  pointerEvents: "none",
+                  transition: tooltipTransition,
+                  animation: tooltipAnimation,
+                }}
+                testId={props.testId !== undefined ? `${props.testId}-tooltip-start` : undefined}
+              >
+                <TextPrimitive
+                  as="span"
+                  style={{
+                    fontSize: tokens.typography.xs.fontSize,
+                    lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                    fontWeight: tooltipWeight,
+                    fontVariantNumeric: "tabular-nums",
+                    color: schemeTokens.canvas,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {formattedLow}
+                </TextPrimitive>
+              </Box>
+              <Box
+                style={{
+                  position: "absolute",
+                  left: `${String(visualHighPercent)}%`,
+                  bottom: 24,
+                  transform: "translateX(-50%)",
+                  display: "flex",
+                  paddingBlock: tokens.spacing["1"] ?? 4,
+                  paddingInline: tokens.spacing["1.5"] ?? 6,
+                  borderRadius: tokens.radii.sm,
+                  backgroundColor: schemeTokens.foreground,
+                  color: schemeTokens.canvas,
+                  pointerEvents: "none",
+                  transition: tooltipTransition,
+                  animation: tooltipAnimation,
+                }}
+                testId={props.testId !== undefined ? `${props.testId}-tooltip-end` : undefined}
+              >
+                <TextPrimitive
+                  as="span"
+                  style={{
+                    fontSize: tokens.typography.xs.fontSize,
+                    lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                    fontWeight: tooltipWeight,
+                    fontVariantNumeric: "tabular-nums",
+                    color: schemeTokens.canvas,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {formattedHigh}
+                </TextPrimitive>
+              </Box>
+            </>
+          ) : null}
         </Box>
       </MeasuredView>
+      <MinimumWidth width={160} />
     </Box>
   );
 }

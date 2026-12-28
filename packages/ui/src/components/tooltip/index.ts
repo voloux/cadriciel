@@ -9,7 +9,6 @@ export { TooltipModel } from "./models/tooltip_model.js";
 export { TooltipOriginStyleResolver } from "./styles/tooltip_origin_style_resolver.js";
 
 export type { TooltipGroupProps } from "./types/tooltip_group_props.js";
-export type { TooltipKeyEvent } from "./types/tooltip_key_event.js";
 export type { TooltipOriginInput } from "./types/tooltip_origin_input.js";
 export type { TooltipProps } from "./types/tooltip_props.js";
 export type { TooltipSyncOptions } from "./types/tooltip_sync_options.js";

@@ -82,6 +82,7 @@ export {
   LiveAnnouncerContext,
   LiveAnnouncerRegion,
   ScopedCssVarsView,
+  SurfaceContentController,
   SurfaceRecipeController,
   SurfaceRecipeModel,
   ThemeController,
@@ -95,6 +96,7 @@ export {
   useLiveAnnouncer,
   usePrefersContrast,
   useResolvedDirection,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
@@ -115,6 +117,7 @@ export {
 export { Icon } from "./components/icon/index.js";
 
 export { useDoubleTap } from "./hooks/use-double-tap/index.js";
+export { useFocusRecovery } from "./hooks/use-focus-recovery/index.js";
 export { useKeyboardShortcut } from "./hooks/use-keyboard-shortcut/index.js";
 export { useLongPress } from "./hooks/use-long-press/index.js";
 export { usePinchPanZoom } from "./hooks/use-pinch-pan-zoom/index.js";
@@ -174,7 +177,11 @@ export {
   FormFieldError,
   FormFieldLabel,
   FormFieldRoot,
+  FormFieldValidationController,
+  FormFieldValidationModel,
   FormFieldValidity,
+  useFormFieldChange,
+  useFormFieldValue,
   MarkdownInput,
   NumberInput,
   OtpInput,
@@ -335,4 +342,5 @@ export type {
   ContrastAuditEntry,
   SemanticTone,
   TonalRamp,
+  TonalRampOptions,
 } from "@voloux/ui/tokens";

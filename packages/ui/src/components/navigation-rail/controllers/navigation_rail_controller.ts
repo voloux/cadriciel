@@ -1,4 +1,4 @@
-import { BaseController, RovingFocusController } from "@voloux/ui/core";
+import { BaseController, RovingFocusController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { NavigationRailModel } from "../models/navigation_rail_model.js";
@@ -81,7 +81,7 @@ export class NavigationRailController extends BaseController<
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (!NavigationRailController.#isVerticalKey(event.key)) {
+    if (!NavigationRailController.#isVerticalKey(event.key) || isBrowserShortcut(event)) {
       return;
     }
     const items = this.model.getItems();

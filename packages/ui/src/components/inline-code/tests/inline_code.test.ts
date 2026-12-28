@@ -4,7 +4,9 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { ConfigController } from "@voloux/ui/config";
 import { VolouxProvider } from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
   InlineCode,
@@ -12,6 +14,8 @@ import {
   InlineCodeModel,
   InlineCodeStyleResolver,
 } from "../../../../dist/components/inline-code/index.js";
+
+import type { InlineCodeStyles } from "../../../../dist/components/inline-code/index.js";
 
 await describe("InlineCode", async () => {
   await it("renders recessed monospaced inline code chip", () => {
@@ -88,5 +92,45 @@ await describe("InlineCode", async () => {
     assert.equal(controller.getState().hovered, true);
     assert.equal(controller.getState().pressed, true);
     assert.equal(typeof InlineCodeStyleResolver.resolve, "function");
+  });
+
+  await it("styles its text, its chip, and its place in the layout separately", () => {
+    const config = ConfigController.resolve({ preset: "elevated" });
+    const resolve = (text: string, copyable = false): InlineCodeStyles =>
+      InlineCodeStyleResolver.resolve({
+        tokens: TokenCompilerController.compile(config),
+        config,
+        scheme: "light",
+        state: new InlineCodeModel({
+          copyable,
+          childrenText: text,
+          systemReducedMotion: false,
+          configReducedMotion: "system",
+        }).getState(),
+        style: { color: "red", fontSize: 20, backgroundColor: "gold", marginTop: 4 },
+        text,
+      });
+
+    const plain = resolve("npm i");
+    assert.deepEqual([plain.codeStyle.color, plain.codeStyle.fontSize], ["red", 20]);
+    assert.equal(plain.codeStyle.backgroundColor, undefined);
+    assert.deepEqual([plain.chipStyle.backgroundColor, plain.chipStyle.marginTop], ["gold", 4]);
+    const copyable = resolve("npm i", true);
+    assert.deepEqual(
+      [copyable.buttonStyle.marginTop, copyable.chipStyle.marginTop],
+      [4, undefined],
+    );
+
+    // Short code stays in one piece beside long text, in a chip and in a button.
+    assert.equal(plain.chipStyle.flexShrink, 0);
+    assert.equal(copyable.buttonStyle.flexShrink, 0);
+    assert.equal(resolve("pnpm --filter ui run build").chipStyle.flexShrink, undefined);
+
+    // Short words stay in one piece. A path may break anywhere, but not after every letter.
+    assert.equal(plain.codeStyle.overflowWrap, "break-word");
+    assert.equal(plain.chipStyle.minWidth, undefined);
+    const path = resolve("packages/ui/src/components/index.ts");
+    assert.equal(path.codeStyle.overflowWrap, "anywhere");
+    assert.ok(Number(path.chipStyle.minWidth) >= 96);
   });
 });

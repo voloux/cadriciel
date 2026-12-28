@@ -15,6 +15,8 @@ import {
   buildFocusableMenuMap,
 } from "../../../../dist/components/dropdown-menu/index.js";
 
+import type { ReactElement } from "react";
+
 const SAMPLE_ITEMS = [
   { id: "hdr-file", type: "header" as const, label: "File" },
   { id: "new", label: "New Document", shortcut: "⌘N" },
@@ -32,10 +34,59 @@ const SAMPLE_ITEMS = [
   { id: "delete", label: "Delete", tone: "danger" as const },
 ];
 
+/** A menu with some of the sample items, in a new array each time. */
+const viewMenu = (ids: readonly string[]): ReactElement =>
+  createElement(
+    VolouxProvider,
+    null,
+    createElement(DropdownMenu, {
+      trigger: createElement("span", null, "View"),
+      items: SAMPLE_ITEMS.filter(({ id }) => ids.includes(id)),
+      testId: "view",
+    }),
+  );
+
+/** An element of the page, also inside of a portal. */
+const getById = (testId: string): HTMLElement => {
+  const element = document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+  assert.ok(element !== null, testId);
+  return element;
+};
+
+const fileMenu = (open: boolean): ReactElement =>
+  createElement(
+    VolouxProvider,
+    null,
+    createElement(DropdownMenu, {
+      items: SAMPLE_ITEMS,
+      open,
+      testId: "file",
+      trigger: createElement("span", null, "File"),
+    }),
+  );
+
+/** How the panel of `fileMenu` and that of its submenu move. */
+const readPanelAnimations = (): readonly string[] =>
+  ["file-menu", "file-menu-submenu-export"].map(
+    (testId) => getById(testId).parentElement?.style.animation.split(" ")[0] ?? "",
+  );
+
 const pressKeyOnFocused = (key: string): void => {
   const focused = document.activeElement;
   assert.ok(focused instanceof HTMLElement);
   DomTestController.dispatchKey(focused, key);
+};
+
+const focusedId = (): string | null | undefined =>
+  document.activeElement?.getAttribute("data-testid")?.replace("view-menu-item-", "");
+
+/** Whether a press on an element leaves the focus where it is. */
+const keepsFocus = (target: Element | null | undefined): boolean => {
+  const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  act(() => {
+    target?.dispatchEvent(event);
+  });
+  return event.defaultPrevented;
 };
 
 await describe("DropdownMenu", async () => {
@@ -163,6 +214,52 @@ await describe("DropdownMenu", async () => {
     }
   });
 
+  await it("draws submenus beside the panel, which scrolls and would cut them off", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(DropdownMenu, {
+          trigger: "Menu",
+          items: SAMPLE_ITEMS,
+          defaultOpen: true,
+          testId: "deep",
+        }),
+      ),
+    );
+    try {
+      const menu = document.body.querySelector<HTMLElement>('[data-testid="deep-menu"]');
+      assert.ok(menu !== null);
+      DomTestController.dispatchKey(menu, "e");
+      DomTestController.dispatchKey(menu, "ArrowRight");
+      const submenu = document.body.querySelector<HTMLElement>(
+        '[data-testid="deep-menu-submenu-export"]',
+      );
+      assert.ok(submenu !== null);
+      assert.ok(!menu.contains(submenu));
+      // Still a part of the same popup, so that a press on it does not close the menu.
+      assert.ok(menu.closest('[data-vx-portal="true"]')?.contains(submenu) === true);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("takes its open submenus along when it goes away", () => {
+    const tree = DomTestController.renderWeb(fileMenu(true));
+    // Test pages take no time for animations otherwise.
+    Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Chrome/134" });
+    try {
+      act(() => {
+        getById("file-menu-item-export").click();
+      });
+      assert.deepEqual(readPanelAnimations(), ["vx-scale-in", "vx-scale-in"]);
+      tree.rerender(fileMenu(false));
+      assert.deepEqual(readPanelAnimations(), ["vx-scale-out", "vx-scale-out"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("renders trigger in SSR", () => {
     const html = DomTestController.renderSsr(
       createElement(
@@ -229,6 +326,65 @@ await describe("DropdownMenu", async () => {
       assert.deepEqual(selected, ["exit"]);
       assert.equal(trigger.getAttribute("aria-expanded"), "false");
       assert.equal(document.activeElement, trigger);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("gives the focus back to its trigger after every kind of item", () => {
+    const tree = DomTestController.renderWeb(viewMenu(["new", "autosave", "theme-dark"]));
+    try {
+      const trigger = getById("view-trigger");
+      for (const id of ["new", "autosave", "theme-dark"]) {
+        act(() => {
+          trigger.focus();
+          trigger.click();
+        });
+        act(() => {
+          getById(`view-menu-item-${id}`).click();
+        });
+        assert.equal(trigger.getAttribute("aria-expanded"), "false");
+        assert.ok(document.activeElement === trigger, id);
+      }
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the keyboard on its item when the space around the items is pressed", () => {
+    const tree = DomTestController.renderWeb(viewMenu(["new", "delete"]));
+    try {
+      act(() => {
+        getById("view").querySelector("button")?.click();
+      });
+      assert.equal(focusedId(), "new");
+      assert.equal(keepsFocus(getById("view-menu").parentElement), true);
+      assert.equal(keepsFocus(getById("view-menu-item-delete")), false, "an item gets the focus");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the keyboard on its item while the app changes the items", () => {
+    const tree = DomTestController.renderWeb(viewMenu(["new", "autosave", "delete"]));
+    try {
+      act(() => {
+        getById("view-trigger").click();
+      });
+      pressKeyOnFocused("ArrowDown");
+      assert.equal(focusedId(), "autosave");
+
+      tree.rerender(viewMenu(["new", "autosave", "delete"]));
+      pressKeyOnFocused("ArrowDown");
+      assert.equal(focusedId(), "delete");
+
+      tree.rerender(viewMenu(["new", "autosave", "theme-dark", "delete"]));
+      assert.equal(getById("view-menu-item-delete").getAttribute("tabindex"), "0");
+      pressKeyOnFocused("ArrowUp");
+      assert.equal(focusedId(), "theme-dark");
+
+      tree.rerender(viewMenu(["new", "autosave", "delete"]));
+      assert.equal(focusedId(), "delete", "the next item, when its own one is gone");
     } finally {
       tree.unmount();
     }

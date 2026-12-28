@@ -46,5 +46,6 @@ _Source: `packages/ui/src/components/tree-view/types/tree_view_props.ts`._
 
 - **Architecture and state:** Separates state in `TreeViewModel`, behavior in `TreeViewController`, style resolution in `TreeViewStyleResolver`, and output serialization in `TreeView` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.interaction.dragAndDrop`, `config.interaction.focusRing`, `config.interaction.gestures`, `config.motion.layoutTransitions`, `config.motion.reducedMotion`, `config.typography.fontFamily` from the active `VolouxProvider` context.
+- **Moving nodes:** A closed branch opens when a node is held over it, or moved into it with Alt and an arrow key. With `expandedIds`, `onExpandedChange` asks the app to open it.
 - **Accessibility and keyboard support:** Automatically exposes `role="group"`, `role="status"`, `role="tree"`, `role="treeitem"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

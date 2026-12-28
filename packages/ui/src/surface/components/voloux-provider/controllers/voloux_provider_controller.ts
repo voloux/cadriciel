@@ -18,7 +18,6 @@ export class VolouxProviderController extends BaseController<
   static readonly #RUNTIME_CSS_BODY: string = [
     RuntimeCssView.render(),
     '[data-vx-tilting="true"] { transition: transform 40ms linear, background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-base) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard), backdrop-filter var(--vx-motion-duration-base) var(--vx-motion-ease-standard) !important; }',
-    "@media (prefers-reduced-motion: reduce) { [data-vx-preset] *, [data-vx-preset] *::before, [data-vx-preset] *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }",
   ].join("\n");
 
   static readonly #RUNTIME_CSS_CACHE = new Map<string, string>();

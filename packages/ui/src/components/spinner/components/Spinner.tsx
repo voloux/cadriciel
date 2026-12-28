@@ -1,10 +1,13 @@
 import { useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useAnimationPaused, useReducedMotion } from "@voloux/ui/motion";
 import { Box, VectorCanvas } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { trimEllipsis } from "../../../shared/index.js";
 import { SpinnerController } from "../controllers/spinner_controller.js";
 
 import type { ReactElement } from "react";
@@ -18,6 +21,7 @@ export function Spinner(props: SpinnerProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { messages } = useVolouxMessages();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const rootRef = useRef<unknown>(null);
@@ -28,11 +32,12 @@ export function Spinner(props: SpinnerProps): ReactElement {
   const size = props.size ?? "md";
   const tone = props.tone ?? "brand";
   const ramp = schemeTokens.ramps[tone];
+  const trackColor = TonalFillResolver.resolve(schemeTokens, "medium", tone);
 
   const [state] = useMvcController<SpinnerState, SpinnerController>(
-    () => new SpinnerController({ variant, size }),
+    () => new SpinnerController({ variant, size, tokens }),
     (instance) => {
-      instance.syncOptions({ variant, size });
+      instance.syncOptions({ variant, size, tokens });
     },
   );
 
@@ -64,7 +69,7 @@ export function Spinner(props: SpinnerProps): ReactElement {
     return [
       {
         d: `M ${c.toFixed(2)} ${topY.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 1 1 ${(c - 0.01).toFixed(2)} ${topY.toFixed(2)}`,
-        stroke: ramp.step4,
+        stroke: trackColor,
         strokeWidth,
         strokeLinecap: lineCap,
         opacity: 0.65,
@@ -91,11 +96,11 @@ export function Spinner(props: SpinnerProps): ReactElement {
         opacity: 1,
       },
     ];
-  }, [dimension, ramp.step4, ramp.step9, lineCap]);
+  }, [dimension, trackColor, ramp.step9, lineCap]);
 
   return (
     <Box
-      ariaLabel={props.ariaLabel ?? "Loading"}
+      ariaLabel={props.ariaLabel ?? trimEllipsis(messages.loading)}
       ariaLive="polite"
       id={props.id}
       ref={rootRef}

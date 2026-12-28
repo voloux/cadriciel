@@ -13,6 +13,29 @@ import {
   defaultBottomSheetDetents,
 } from "../../../../dist/components/bottom-sheet/index.js";
 
+import type { ReactElement } from "react";
+
+const draggedSheet = (open: boolean, onDetentChange?: (index: number) => void): ReactElement =>
+  createElement(
+    VolouxProvider,
+    null,
+    createElement(BottomSheet, { open, title: "Details", testId: "dragged", onDetentChange }),
+  );
+
+/** Finds the handle of the sheet, and reads how far the sheet is moved from its place. */
+function readDraggedSheet(): { readonly handle: HTMLElement; readonly moved: string } {
+  const handle = document.querySelector('[data-testid="dragged-handle"]');
+  const sheet = document.querySelector('[data-testid="dragged"]');
+  assert.ok(handle instanceof HTMLElement && sheet?.parentElement instanceof HTMLElement);
+  return { handle, moved: sheet.parentElement.style.transform };
+}
+
+function dragTo(handle: HTMLElement, type: string, clientY: number): void {
+  act(() => {
+    handle.dispatchEvent(new PointerEvent(type, { bubbles: true, clientY, pointerId: 1 }));
+  });
+}
+
 await describe("BottomSheet", async () => {
   await it("renders detents, applies backdrop blur from config, and cycles detents via keyboard and grab handle", () => {
     const detentChanges: number[] = [];
@@ -76,6 +99,41 @@ await describe("BottomSheet", async () => {
 
       DomTestController.dispatchKey(handle, "ArrowDown");
       assert.deepEqual(openChanges, [false]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("tells the app how it was closed", () => {
+    const reasons: Array<string | undefined> = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(BottomSheet, {
+          open: true,
+          onOpenChange: (_open, details) => {
+            reasons.push(details?.reason);
+          },
+          detents: [0.5],
+          title: "Details",
+          testId: "sheet",
+        }),
+      ),
+    );
+    try {
+      const handle = document.querySelector('[data-testid="sheet-handle"]');
+      const backdrop = document.querySelector('[data-testid="sheet-backdrop"]');
+      assert.ok(handle instanceof HTMLElement && backdrop instanceof HTMLElement);
+      DomTestController.dispatchPointer(handle, "pointerdown");
+      DomTestController.dispatchPointer(handle, "pointerup");
+      DomTestController.dispatchKey(handle, "ArrowDown");
+      DomTestController.dispatchPointer(backdrop, "pointerdown");
+      act(() => {
+        backdrop.click();
+      });
+      DomTestController.dispatchKey(handle, "Escape");
+      assert.deepEqual(reasons, ["close-button", "outside-press", "escape-key"]);
     } finally {
       tree.unmount();
     }
@@ -152,11 +210,12 @@ await describe("BottomSheet", async () => {
       const handle = document.querySelector('[data-testid="drag-sheet-handle"]');
       assert.ok(handle instanceof HTMLElement);
 
+      // Far enough to reach the next detent however slowly the events come.
       for (const [type, clientY] of [
-        ["pointerdown", 400],
-        ["pointermove", 380],
-        ["pointermove", 360],
-        ["pointerup", 360],
+        ["pointerdown", 600],
+        ["pointermove", 500],
+        ["pointermove", 400],
+        ["pointerup", 400],
       ] as const) {
         act(() => {
           handle.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientY }));
@@ -175,6 +234,34 @@ await describe("BottomSheet", async () => {
         handle.click();
       });
       assert.equal(detentChanges.length, changesAfterDrag + 1);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("opens at its place after the app closed it in the middle of a drag", () => {
+    const detentChanges: number[] = [];
+    const sheet = (open: boolean): ReactElement =>
+      draggedSheet(open, (index) => {
+        detentChanges.push(index);
+      });
+    const tree = DomTestController.renderWeb(sheet(true));
+    try {
+      const { handle, moved: atRest } = readDraggedSheet();
+      dragTo(handle, "pointerdown", 300);
+      dragTo(handle, "pointermove", 360);
+      assert.notEqual(readDraggedSheet().moved, atRest);
+
+      tree.rerender(sheet(false));
+      tree.rerender(sheet(true));
+      const { handle: nextHandle, moved } = readDraggedSheet();
+      assert.equal(moved, atRest);
+      dragTo(nextHandle, "pointermove", 380);
+      assert.equal(readDraggedSheet().moved, atRest, "no longer follows the pointer");
+      act(() => {
+        nextHandle.click();
+      });
+      assert.equal(detentChanges.length, 1, "the handle can be pressed");
     } finally {
       tree.unmount();
     }

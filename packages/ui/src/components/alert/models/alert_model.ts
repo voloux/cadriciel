@@ -18,11 +18,13 @@ export class AlertModel extends BaseModel<AlertState> {
     this.setState({ ...state, detailsOpen: !state.detailsOpen });
   }
 
-  dismiss(): void {
+  dismiss(): boolean {
     const state = this.getState();
-    if (!state.dismissed) {
-      this.setState({ ...state, dismissed: true });
+    if (state.dismissed) {
+      return false;
     }
+    this.setState({ ...state, dismissed: true });
+    return true;
   }
 
   setDismissHovered(dismissHovered: boolean): void {

@@ -3,12 +3,20 @@ import { useContext, useEffect, useMemo, useRef } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { BorderStyleResolver, PillRadiusResolver, getUniqueKeys } from "../../../shared/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { formatTimeSegment } from "../../time-picker/index.js";
 import { defaultDurationPresets } from "../constants/default_duration_presets.js";
 import { DurationPickerController } from "../controllers/duration_picker_controller.js";
@@ -33,7 +41,7 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
   const reducedMotion = useReducedMotion();
   const tactile = useTactileFeedback();
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
 
   const minSeconds = Math.max(0, props.minSeconds ?? 0);
   const maxSeconds = props.maxSeconds;
@@ -44,6 +52,7 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
   const emphasis = config.defaults.input.emphasis;
   const tone = props.tone ?? "brand";
   const presets = props.presets ?? defaultDurationPresets;
+  const presetKeys = getUniqueKeys(presets.map((preset) => preset.label));
 
   const segmentRefs = useRef<Partial<Record<DurationSegment, unknown>>>({});
 
@@ -62,7 +71,8 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
   );
   const state = controller.getState();
 
-  const { onChange } = props;
+  useFormFieldValue(state.totalSeconds);
+  const onChange = useFormFieldChange(props.onChange);
   const actionContextRef = useRef({ disabled: isDisabled, onChange, onHaptic: tactile.trigger });
   useEffect(() => {
     actionContextRef.current = { disabled: isDisabled, onChange, onHaptic: tactile.trigger };
@@ -126,7 +136,7 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
 
   const prefix = props.testId !== undefined ? `${props.testId}-` : undefined;
   const stepButtonStyle = DurationPickerStyleResolver.resolveStepButtonStyle(tokens, schemeTokens);
-  const stepHoverBg = schemeTokens.ramps.neutral.step3;
+  const stepHoverBg = TonalFillResolver.resolve(schemeTokens);
   const stepHoverColor = schemeTokens.foreground;
   const weights = DurationPickerStyleResolver.resolveFontWeights(config);
   const unitSuffixStyle: PrimitiveStyle = {
@@ -146,6 +156,8 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
 
   return (
     <SurfaceFrame
+      ariaDescribedBy={formField?.describedBy}
+      ariaInvalid={isInvalid ? true : undefined}
       ariaLabel={formField?.labelId !== undefined ? undefined : "Duration picker"}
       ariaLabelledBy={formField?.labelId}
       emphasis={emphasis}
@@ -169,7 +181,14 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
           fontFamily: config.typography.fontFamily.mono.join(", "),
         }}
       >
-        <Box style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: tokens.spacing["0.5"] ?? 2,
+          }}
+        >
           <DurationStepButton
             ariaLabel="Add 1 hour"
             disabled={isDisabled}
@@ -275,7 +294,14 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
           />
         </Box>
 
-        <Box style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: tokens.spacing["0.5"] ?? 2,
+          }}
+        >
           <DurationStepButton
             ariaLabel="Add 1 minute"
             disabled={isDisabled}
@@ -383,7 +409,14 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
         </Box>
 
         {showSeconds ? (
-          <Box style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+          <Box
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: tokens.spacing["0.5"] ?? 2,
+            }}
+          >
             <DurationStepButton
               ariaLabel="Add 1 second"
               disabled={isDisabled}
@@ -510,13 +543,13 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
           }}
           testId={prefix !== undefined ? `${prefix}presets` : undefined}
         >
-          {presets.map((preset) => {
+          {presets.map((preset, index) => {
             const isSelected = state.totalSeconds === preset.seconds;
             return (
               <DurationPresetButton
                 disabled={isDisabled}
                 isSelected={isSelected}
-                key={preset.label}
+                key={presetKeys[index]}
                 label={preset.label}
                 onPress={() => {
                   controller.commitSeconds(preset.seconds, actionContextRef.current);
@@ -527,13 +560,15 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
                 style={{
                   paddingInline: tokens.spacing["2"] ?? 8,
                   paddingBlock: tokens.spacing["1"] ?? 4,
-                  borderRadius: tokens.radii.full,
-                  borderWidth: 1,
-                  borderStyle: "solid",
-                  borderColor: isSelected
-                    ? schemeTokens.ramps[tone].step9
-                    : schemeTokens.borderSubtle,
-                  backgroundColor: isSelected ? schemeTokens.ramps[tone].step3 : "transparent",
+                  borderRadius: PillRadiusResolver.resolveChip(tokens),
+                  ...BorderStyleResolver.resolve(
+                    tokens,
+                    schemeTokens,
+                    isSelected ? schemeTokens.ramps[tone].step9 : schemeTokens.borderSubtle,
+                  ),
+                  backgroundColor: isSelected
+                    ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
+                    : "transparent",
                   color: isSelected ? schemeTokens.ramps[tone].step11 : schemeTokens.foreground,
                   fontSize: tokens.typography.xs.fontSize,
                   fontWeight: isSelected ? weights.semibold : weights.regular,

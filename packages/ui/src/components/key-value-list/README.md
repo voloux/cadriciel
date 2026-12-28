@@ -22,7 +22,7 @@ export function Example() {
 | Name        | Type                                     | Default     | Description                                                              |
 | ----------- | ---------------------------------------- | ----------- | ------------------------------------------------------------------------ |
 | `items`     | `readonly KeyValueItem[]`                | Required    | Collection of data items rendered by the component                       |
-| `columns`   | `1 \| 2 \| 3 \| 4`                       | `undefined` | Column definitions configuring headers, widths, and cell rendering       |
+| `columns`   | `1 \| 2 \| 3 \| 4`                       | `1`         | Number of columns the pairs are spread over                              |
 | `dividers`  | `boolean`                                | `undefined` | Configures dividers behavior                                             |
 | `onCopy`    | `((key: string, value: string) => void)` | `undefined` | Callback invoked on copy                                                 |
 | `ariaLabel` | `string`                                 | `undefined` | Accessible label exposed to assistive technologies                       |

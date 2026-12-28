@@ -47,5 +47,5 @@ _Source: `packages/ui/src/components/icon-button/types/icon_button_props.ts`._
 
 - **Architecture and state:** Separates state in `IconButtonModel`, behavior in `IconButtonController`, and style resolution in `IconButtonRadiusStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.button`, `config.defaults.tokens`, `config.geometry.borderRadiusCap`, `config.geometry.touchTargetMin`, `config.interaction.focusRing`, `config.interaction.haptics` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="tooltip"`.
+- **Accessibility and keyboard support:** Automatically exposes `role="tooltip"`. The `tooltip` opens on hovering and with the focus of the keyboard. A press or Escape closes it, and a new text, such as "Copied", shows it again.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

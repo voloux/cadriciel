@@ -8,6 +8,7 @@ import {
   FocusScopePrimitive,
   Icon,
   PortalPrimitive,
+  SafeAreaPrimitive,
   TextPrimitive,
   useKeyboardHeight,
 } from "@voloux/ui/primitives";
@@ -19,20 +20,30 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  AdaptivePresentationController,
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  HeadingTextStyleResolver,
+  PanelContent,
+  PanelSizeStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { DrawerController } from "../controllers/drawer_controller.js";
 import { DrawerLayoutStyleResolver } from "../styles/drawer_layout_style_resolver.js";
 
 import type { ReactElement } from "react";
 
 import type { DisclosureState } from "@voloux/ui/core";
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { PrimitiveStyle, SafeAreaEdge } from "@voloux/ui/primitives";
 
 import type { DrawerPointerEvent } from "../types/drawer_pointer_event.js";
 import type { DrawerProps } from "../types/drawer_props.js";
@@ -106,15 +117,10 @@ export function Drawer(props: DrawerProps): ReactElement | null {
   );
 
   const isHorizontalDrawer = layout.physicalSide === "left" || layout.physicalSide === "right";
-  const defaultDimension = useMemo((): number => {
-    if (isHorizontalDrawer && typeof layout.width === "number") {
-      return layout.width;
-    }
-    if (!isHorizontalDrawer && typeof layout.height === "number") {
-      return layout.height;
-    }
-    return 380;
-  }, [isHorizontalDrawer, layout.height, layout.width]);
+  const dimensions = isHorizontalDrawer
+    ? [props.style?.width, layout.width]
+    : [props.style?.height, layout.height];
+  const defaultDimension = dimensions.find((dimension) => typeof dimension === "number") ?? 380;
 
   const minSize = props.minSize ?? 220;
   const maxSize = props.maxSize ?? 720;
@@ -150,7 +156,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
     minSize,
     maxSize,
     invertDelta: resizeInvertDelta,
-    enabled: resizable,
+    enabled: resizable && isOpen,
     onSizeChange: handleDimensionChange,
   });
 
@@ -173,7 +179,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
     allowPositive: dismissSignedDir === 1,
     allowNegative: dismissSignedDir === -1,
     onSwipeCommit: () => {
-      handleClose();
+      controller.requestClose(triggerCloseTactile, "swipe-dismiss");
     },
   });
 
@@ -194,57 +200,10 @@ export function Drawer(props: DrawerProps): ReactElement | null {
       controller.handlePanelPointerDown();
       event.stopPropagation();
       if (swipeToDismiss) {
-        swipe.handlers.onPointerDown({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
+        swipe.handlers.onPointerDown(event);
       }
     },
     [controller, swipe.handlers, swipeToDismiss],
-  );
-
-  const handlePanelPointerMove = useCallback(
-    (event: DrawerPointerEvent): void => {
-      if (swipeToDismiss) {
-        swipe.handlers.onPointerMove({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }
-    },
-    [swipe.handlers, swipeToDismiss],
-  );
-
-  const handlePanelPointerUp = useCallback(
-    (event: DrawerPointerEvent): void => {
-      if (swipeToDismiss) {
-        swipe.handlers.onPointerUp({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }
-    },
-    [swipe.handlers, swipeToDismiss],
-  );
-
-  const handlePanelPointerCancel = useCallback(
-    (event: DrawerPointerEvent): void => {
-      if (swipeToDismiss) {
-        swipe.handlers.onPointerCancel({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }
-    },
-    [swipe.handlers, swipeToDismiss],
   );
 
   const handlePanelClick = useCallback(
@@ -255,34 +214,26 @@ export function Drawer(props: DrawerProps): ReactElement | null {
     [controller],
   );
 
-  const panelStyle: PrimitiveStyle = useMemo(() => {
-    let edgeBorder: PrimitiveStyle;
-    if (layout.physicalSide === "left") {
-      edgeBorder = {
-        borderRightWidth: 1,
-        borderRightStyle: "solid",
-        borderRightColor: schemeTokens.borderSubtle,
-      };
-    } else if (layout.physicalSide === "right") {
-      edgeBorder = {
-        borderLeftWidth: 1,
-        borderLeftStyle: "solid",
-        borderLeftColor: schemeTokens.borderSubtle,
-      };
-    } else if (layout.physicalSide === "top") {
-      edgeBorder = {
-        borderBottomWidth: 1,
-        borderBottomStyle: "solid",
-        borderBottomColor: schemeTokens.borderSubtle,
-      };
-    } else {
-      edgeBorder = {
-        borderTopWidth: 1,
-        borderTopStyle: "solid",
-        borderTopColor: schemeTokens.borderSubtle,
-      };
-    }
-
+  const { frame: frameStyle, panel: panelStyle } = useMemo(() => {
+    const dimension = isHorizontalDrawer ? "width" : "height";
+    const { frame, panel } = PanelSizeStyleResolver.split({
+      // The visitor's own size counts most.
+      style:
+        resizable && customSize !== null
+          ? { ...props.style, [dimension]: customSize }
+          : props.style,
+      own: {
+        width: layout.width,
+        maxWidth: "100%",
+        height: layout.height,
+        maxHeight: keyboardHeight > 0 ? `calc(100dvh - ${String(keyboardHeight)}px)` : "100dvh",
+      },
+      isFrameHigh: true,
+    });
+    // The line runs along the edge that faces the page.
+    const edge = ({ left: "Right", right: "Left", top: "Bottom", bottom: "Top" } as const)[
+      layout.physicalSide
+    ];
     const base: PrimitiveStyle = {
       width: "100%",
       height: "100%",
@@ -290,15 +241,24 @@ export function Drawer(props: DrawerProps): ReactElement | null {
       flexDirection: "column",
       gap: tokens.spacing["4"] ?? 16,
       overflow: "hidden",
-      borderWidth: 0,
-      ...edgeBorder,
+      ...BorderStyleResolver.resolveEdge(
+        edge,
+        BorderStyleResolver.resolveWidth(tokens),
+        BorderStyleResolver.resolveColor(tokens, schemeTokens, schemeTokens.borderSubtle),
+      ),
       boxSizing: "border-box",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [layout.physicalSide, schemeTokens.borderSubtle, tokens.spacing, props.style]);
+    return { frame, panel: { ...base, ...panel } };
+  }, [
+    customSize,
+    isHorizontalDrawer,
+    keyboardHeight,
+    layout,
+    props.style,
+    resizable,
+    schemeTokens,
+    tokens,
+  ]);
 
   const shouldBlurBackdrop = props.backdropBlur ?? config.defaults.sheet.backdropBlur;
   const backdropBlurStyle = useMemo(
@@ -310,9 +270,6 @@ export function Drawer(props: DrawerProps): ReactElement | null {
       }),
     [schemeTokens.scrim, shouldBlurBackdrop, reducedTransparency],
   );
-
-  const resolvedWidth = isHorizontalDrawer && resizable ? currentDimension : layout.width;
-  const resolvedHeight = !isHorizontalDrawer && resizable ? currentDimension : layout.height;
 
   const swipeTransform = useMemo((): string | undefined => {
     if (!swipe.isSwiping && swipe.offsetPx === 0) {
@@ -380,21 +337,33 @@ export function Drawer(props: DrawerProps): ReactElement | null {
 
   let backdropAnimation: string | undefined;
   if (!isMotionReduced) {
-    backdropAnimation = isExiting
-      ? "vx-fade-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
-      : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)";
+    backdropAnimation = SurfaceEffectsResolver.resolveBackdropAnimation({
+      backdropBlur: shouldBlurBackdrop,
+      isExiting,
+      reducedTransparency,
+      scheme,
+      tokens,
+    });
   }
 
-  let panelTouchAction: "pan-y" | "pan-x" | undefined;
-  if (swipeToDismiss) {
-    panelTouchAction = isHorizontalDrawer ? "pan-y" : "pan-x";
+  const hasHeader = props.title !== undefined || showCloseButton;
+  const panelPadding = tokens.spacing["5"] ?? 20;
+  const { surface: surfaceStyle, parts: partsStyle } =
+    DrawerLayoutStyleResolver.splitPanel(panelStyle);
+  let safeAreaEdges: readonly SafeAreaEdge[] | undefined = [];
+  if (config.layout.safeArea !== "none") {
+    // React Native measures by itself which edges a panel touches.
+    safeAreaEdges =
+      AdaptivePresentationController.getClientPlatformKindSnapshot() === "native"
+        ? undefined
+        : DrawerLayoutStyleResolver.resolveSafeAreaEdges(layout.physicalSide, size);
   }
 
   return (
     <PortalPrimitive
       disabled={props.portalDisabled}
       layer={config.layout.zIndex.modal}
-      onRequestClose={handleEscape}
+      onRequestClose={isOpen ? handleEscape : undefined}
       visible={presence.isMounted}
     >
       <Box
@@ -423,17 +392,9 @@ export function Drawer(props: DrawerProps): ReactElement | null {
           autoFocus
           finalFocusRef={props.finalFocusRef}
           initialFocusRef={props.initialFocusRef}
-          onEscapeKeyDown={handleEscape}
+          onEscapeKeyDown={isOpen ? handleEscape : undefined}
           restoreFocus
-          style={{
-            position: "relative",
-            width: resolvedWidth,
-            maxWidth: "100vw",
-            height: resolvedHeight,
-            maxHeight: keyboardHeight > 0 ? `calc(100dvh - ${String(keyboardHeight)}px)` : "100dvh",
-            display: "flex",
-            outline: "none",
-          }}
+          style={{ position: "relative", display: "flex", outline: "none", ...frameStyle }}
           testId={props.testId !== undefined ? `${props.testId}-focus-scope` : undefined}
           trapped
         >
@@ -444,18 +405,18 @@ export function Drawer(props: DrawerProps): ReactElement | null {
             dataAttributes={presence.dataAttributes}
             id={props.id}
             onClick={handlePanelClick}
-            onLostPointerCapture={handlePanelPointerCancel}
-            onPointerCancel={handlePanelPointerCancel}
+            onLostPointerCapture={swipeToDismiss ? swipe.handlers.onLostPointerCapture : undefined}
+            onPointerCancel={swipeToDismiss ? swipe.handlers.onPointerCancel : undefined}
             onPointerDown={handlePanelPointerDown}
-            onPointerMove={handlePanelPointerMove}
-            onPointerUp={handlePanelPointerUp}
+            onPointerMove={swipeToDismiss ? swipe.handlers.onPointerMove : undefined}
+            onPointerUp={swipeToDismiss ? swipe.handlers.onPointerUp : undefined}
             ref={panelRef}
             role="dialog"
             style={{
               position: "relative",
               width: "100%",
               height: "100%",
-              touchAction: panelTouchAction,
+              touchAction: swipe.touchAction,
               transform: swipeTransform,
               transition:
                 swipe.isSwiping || isMotionReduced
@@ -465,11 +426,12 @@ export function Drawer(props: DrawerProps): ReactElement | null {
                 ? undefined
                 : DrawerController.resolveSlideAnimation(layout.physicalSide, isExiting),
             }}
+            swipeDirections={swipe.swipeDirections}
             testId={props.testId}
           >
             {resizable ? (
               <Box
-                ariaLabel="Resize drawer"
+                ariaLabel={messages.resizeDrawer}
                 ariaOrientation={isHorizontalDrawer ? "vertical" : "horizontal"}
                 ariaValueMax={maxSize}
                 ariaValueMin={minSize}
@@ -497,6 +459,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
                 onPointerDown={(event) => {
                   event.stopPropagation();
                   resize.handlers.onPointerDown({
+                    button: event.button,
                     pointerId: event.pointerId ?? 0,
                     clientX: event.clientX,
                     clientY: event.clientY,
@@ -571,129 +534,125 @@ export function Drawer(props: DrawerProps): ReactElement | null {
             ) : null}
             <SurfaceFrame
               emphasis="soft"
-              padding={tokens.spacing["5"] ?? 20}
+              padding={panelPadding}
               radius={0}
-              style={panelStyle}
+              style={surfaceStyle}
               tier="overlay"
               tone="neutral"
             >
-              {props.title !== undefined || showCloseButton ? (
-                <Box
-                  style={{
-                    display: "flex",
-                    flexDirection: "row",
-                    alignItems: "flex-start",
-                    justifyContent: "space-between",
-                    gap: tokens.spacing["3"] ?? 12,
-                    flexShrink: 0,
-                  }}
-                >
+              <SafeAreaPrimitive edges={safeAreaEdges} style={partsStyle}>
+                {hasHeader ? (
                   <Box
                     style={{
                       display: "flex",
-                      flexDirection: "column",
-                      gap: tokens.spacing["1"] ?? 4,
-                      flex: 1,
+                      flexDirection: "row",
+                      alignItems: "flex-start",
+                      justifyContent: "space-between",
+                      gap: tokens.spacing["3"] ?? 12,
+                      flexShrink: 0,
                     }}
                   >
-                    {props.title !== undefined ? (
-                      <TextPrimitive
-                        as="h2"
-                        id={titleId}
+                    <Box
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: tokens.spacing["1"] ?? 4,
+                        flex: 1,
+                      }}
+                    >
+                      {props.title !== undefined ? (
+                        <TextPrimitive
+                          as="h2"
+                          id={titleId}
+                          style={{
+                            margin: 0,
+                            ...HeadingTextStyleResolver.resolve(config, tokens.typography.lg),
+                            fontWeight: FontWeightStyleResolver.resolve(
+                              config.typography.weights.semibold,
+                            ),
+                            color: schemeTokens.foreground,
+                          }}
+                        >
+                          {props.title}
+                        </TextPrimitive>
+                      ) : null}
+                      {props.description !== undefined ? (
+                        <TextPrimitive
+                          as="p"
+                          id={descriptionId}
+                          style={{
+                            margin: 0,
+                            fontFamily:
+                              config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                            fontSize: tokens.typography.sm.fontSize,
+                            lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+                            color: schemeTokens.foregroundMuted,
+                            textWrap: config.typography.textWrapBody,
+                          }}
+                        >
+                          {props.description}
+                        </TextPrimitive>
+                      ) : null}
+                    </Box>
+                    {showCloseButton ? (
+                      <InteractiveSurface
+                        accessibilityLabel={messages.close}
+                        accessibilityRole="button"
+                        emphasis="ghost"
+                        expandHitTarget
+                        onPress={handleClose}
+                        radius={ButtonRadiusResolver.resolve(tokens, "sm")}
                         style={{
-                          margin: 0,
-                          fontFamily:
-                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                          fontSize: tokens.typography.lg.fontSize,
-                          lineHeight: `${String(tokens.typography.lg.lineHeight)}px`,
-                          fontWeight: FontWeightStyleResolver.resolve(
-                            config.typography.weights.semibold,
-                          ),
-                          color: schemeTokens.foreground,
-                          textWrap: config.typography.textWrapHeadings,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          width: TextScaleResolver.resolveRoom(tokens, 32),
+                          height: TextScaleResolver.resolveRoom(tokens, 32),
+                          padding: 0,
+                          flexShrink: 0,
                         }}
+                        testID={props.testId !== undefined ? `${props.testId}-close` : undefined}
+                        tier="base"
+                        tone="neutral"
                       >
-                        {props.title}
-                      </TextPrimitive>
-                    ) : null}
-                    {props.description !== undefined ? (
-                      <TextPrimitive
-                        as="p"
-                        id={descriptionId}
-                        style={{
-                          margin: 0,
-                          fontFamily:
-                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                          fontSize: tokens.typography.sm.fontSize,
-                          lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                          color: schemeTokens.foregroundMuted,
-                          textWrap: config.typography.textWrapBody,
-                        }}
-                      >
-                        {props.description}
-                      </TextPrimitive>
+                        <TextPrimitive
+                          as="span"
+                          style={{ display: "inline-flex", alignItems: "center" }}
+                        >
+                          <Icon color={schemeTokens.foregroundMuted} name="x-lg" size="md" />
+                        </TextPrimitive>
+                      </InteractiveSurface>
                     ) : null}
                   </Box>
-                  {showCloseButton ? (
-                    <InteractiveSurface
-                      accessibilityLabel={messages.close}
-                      accessibilityRole="button"
-                      emphasis="ghost"
-                      expandHitTarget
-                      onPress={handleClose}
-                      radius={tokens.radii.sm}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        width: 32,
-                        height: 32,
-                        padding: 0,
-                        flexShrink: 0,
-                      }}
-                      testID={props.testId !== undefined ? `${props.testId}-close` : undefined}
-                      tier="base"
-                      tone="neutral"
-                    >
-                      <TextPrimitive
-                        as="span"
-                        style={{ display: "inline-flex", alignItems: "center" }}
-                      >
-                        <Icon color={schemeTokens.foregroundMuted} name="x-lg" size={16} />
-                      </TextPrimitive>
-                    </InteractiveSurface>
-                  ) : null}
-                </Box>
-              ) : null}
+                ) : null}
 
-              {props.children !== undefined ? (
-                <Box
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    flex: 1,
-                    minHeight: 0,
-                    overflowY: "auto",
-                  }}
-                >
-                  {props.children}
-                </Box>
-              ) : null}
+                {props.children !== undefined ? (
+                  <PanelContent
+                    ariaLabelledBy={props.title !== undefined ? titleId : undefined}
+                    hasFooter={props.footer !== undefined}
+                    hasHeader={hasHeader}
+                    panelStyle={{ padding: panelPadding, ...panelStyle }}
+                  >
+                    {props.children}
+                  </PanelContent>
+                ) : null}
 
-              {props.footer !== undefined ? (
-                <Box
-                  style={{
-                    display: "flex",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "flex-end",
-                    gap: tokens.spacing["2"] ?? 8,
-                    flexShrink: 0,
-                  }}
-                >
-                  {props.footer}
-                </Box>
-              ) : null}
+                {props.footer !== undefined ? (
+                  <Box
+                    style={{
+                      display: "flex",
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      justifyContent: "flex-end",
+                      gap: tokens.spacing["2"] ?? 8,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {props.footer}
+                  </Box>
+                ) : null}
+              </SafeAreaPrimitive>
             </SurfaceFrame>
           </Box>
         </FocusScopePrimitive>

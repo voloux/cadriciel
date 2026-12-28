@@ -1,6 +1,7 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, ReleaseClickController } from "../../../shared/index.js";
 import { RatingModel } from "../models/rating_model.js";
 
 import type { RatingFillState } from "../types/rating_fill_state.js";
@@ -14,8 +15,8 @@ export class RatingController extends BaseController<RatingState, RatingModel> {
   #onChange: ((value: number) => void) | undefined;
   #commitTimer: ReturnType<typeof setTimeout> | null = null;
   #pointerTargetValue: number | null = null;
-  #suppressNextStarPress = false;
   #scrubSession: RatingScrubSession | null = null;
+  readonly #releaseClick = new ReleaseClickController();
 
   constructor(
     modelOrOptions?:
@@ -78,8 +79,12 @@ export class RatingController extends BaseController<RatingState, RatingModel> {
   }
 
   handleRootPointerDown(event: RatingPointerEvent, scrubEnabled: boolean): void {
-    this.#suppressNextStarPress = false;
-    if (!scrubEnabled || event.clientX === undefined) {
+    this.#releaseClick.end();
+    if (
+      !scrubEnabled ||
+      event.clientX === undefined ||
+      DragOwnershipController.isSecondaryPress(event)
+    ) {
       return;
     }
     this.#scrubSession = {
@@ -131,7 +136,8 @@ export class RatingController extends BaseController<RatingState, RatingModel> {
     }
     if (session.activated) {
       DomInteractionController.safeReleasePointerCapture(event.currentTarget, session.pointerId);
-      this.#suppressNextStarPress = true;
+      this.#releaseClick.expect(event);
+      this.#pointerTargetValue = null;
       this.model.setHoverValue(null);
     }
     this.#scrubSession = null;
@@ -139,7 +145,7 @@ export class RatingController extends BaseController<RatingState, RatingModel> {
 
   handleKeyDown(event: RatingKeyEvent, isRtl: boolean, onTactile?: () => void): void {
     const state = this.model.getState();
-    if (!this.model.isInteractive()) {
+    if (!this.model.isInteractive() || isBrowserShortcut(event)) {
       return;
     }
     const horizontalDelta = isRtl ? -state.step : state.step;
@@ -193,13 +199,8 @@ export class RatingController extends BaseController<RatingState, RatingModel> {
     this.model.setHoverValue(target);
   }
 
-  handleStarKeyDown(): void {
-    this.#suppressNextStarPress = false;
-  }
-
   handleStarPress(starNumber: number, onTactile?: () => void): void {
-    if (this.#suppressNextStarPress) {
-      this.#suppressNextStarPress = false;
+    if (this.#releaseClick.consumeClick()) {
       return;
     }
     if (!this.model.isInteractive()) {
@@ -240,12 +241,17 @@ export class RatingController extends BaseController<RatingState, RatingModel> {
     this.model.setHoverValue(null);
   }
 
-  handleStarHoverIn(starNumber: number): void {
-    this.model.setHoverValueIfEmpty(starNumber);
+  /** A finger does not hover. */
+  handleStarPointerEnter(event: RatingPointerEvent, starNumber: number): void {
+    if (event.pointerType !== "touch") {
+      this.model.setHoverValueIfEmpty(starNumber);
+    }
   }
 
-  handleStarHoverOut(starNumber: number): void {
-    this.model.clearHoverForStar(starNumber);
+  handleStarPointerLeave(event: RatingPointerEvent, starNumber: number): void {
+    if (event.pointerType !== "touch") {
+      this.model.clearHoverForStar(starNumber);
+    }
   }
 
   #resolveScrubValueFromRoot(event: RatingPointerEvent, isRtl: boolean): number | null {
@@ -273,6 +279,6 @@ export class RatingController extends BaseController<RatingState, RatingModel> {
     }
     this.#scrubSession = null;
     this.#pointerTargetValue = null;
-    this.#suppressNextStarPress = false;
+    this.#releaseClick.end();
   }
 }

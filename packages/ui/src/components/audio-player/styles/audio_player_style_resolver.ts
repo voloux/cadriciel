@@ -1,6 +1,13 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { BackdropColorResolver } from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -24,6 +31,8 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
     const baseContainerStyle: PrimitiveStyle = {
       display: "flex",
       flexDirection: state.variant === "compact" ? "row" : "column",
+      // The waveform moves below the controls before it gets too short to use.
+      flexWrap: state.variant === "compact" ? "wrap" : undefined,
       alignItems: state.variant === "compact" ? "center" : "stretch",
       gap: tokens.spacing["3"] ?? 12,
       padding: tokens.spacing["3"] ?? 12,
@@ -57,17 +66,26 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
       topRowStyle: {
         display: "flex",
         flexDirection: "row",
+        // The volume and speed controls move below a title that needs the whole row.
+        flexWrap: "wrap",
         alignItems: "center",
         justifyContent: "space-between",
         gap: tokens.spacing["3"] ?? 12,
       },
-      leftGroupStyle: { display: "flex", flexDirection: "row", alignItems: "center", gap: 10 },
+      leftGroupStyle: {
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "center",
+        gap: tokens.spacing["2.5"] ?? 10,
+        flexGrow: 1,
+        minWidth: 0,
+      },
       motionWrapStyle: { display: "inline-flex", flexShrink: 0 },
       playButtonStyle: {
-        width: 36,
-        height: 36,
-        borderRadius: tokens.radii.full,
-        borderWidth: 0,
+        width: TextScaleResolver.resolveRoom(tokens, 36),
+        height: TextScaleResolver.resolveRoom(tokens, 36),
+        borderRadius: ButtonRadiusResolver.resolveRound(tokens),
+        ...BorderStyleResolver.resolveSolid(tokens, schemeTokens),
         backgroundColor: schemeTokens.ramps.brand.step9,
         color: schemeTokens.ramps.brand.onSolid,
         display: "inline-flex",
@@ -82,7 +100,7 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
         justifyContent: "center",
         transform: state.playing ? undefined : "translateX(1px)",
       },
-      metaColumnStyle: { display: "flex", flexDirection: "column" },
+      metaColumnStyle: { display: "flex", flexDirection: "column", minWidth: 0 },
       titleStyle: {
         fontFamily: uiFontFamily,
         fontSize: tokens.typography.sm.fontSize,
@@ -94,13 +112,23 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         color: schemeTokens.foregroundMuted,
       },
-      rightGroupStyle: { display: "flex", flexDirection: "row", alignItems: "center", gap: 8 },
+      rightGroupStyle: {
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "center",
+        // At full volume the thumb reaches past the end of its track.
+        gap: tokens.spacing["3"] ?? 12,
+        flexShrink: 0,
+        marginInlineStart: "auto",
+      },
       muteButtonStyle: {
-        width: 28,
-        height: 28,
-        borderRadius: tokens.radii.sm,
+        width: TextScaleResolver.resolveRoom(tokens, 28),
+        height: TextScaleResolver.resolveRoom(tokens, 28),
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
-        backgroundColor: state.muteHovered ? schemeTokens.ramps.neutral.step4 : "transparent",
+        backgroundColor: state.muteHovered
+          ? TonalFillResolver.resolve(schemeTokens)
+          : "transparent",
         color: schemeTokens.foreground,
         display: "inline-flex",
         alignItems: "center",
@@ -127,7 +155,7 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
         width: "100%",
         height: 4,
         borderRadius: tokens.radii.full,
-        backgroundColor: schemeTokens.ramps.neutral.step5,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens, "strong"),
         overflow: "hidden",
       },
       volumeFillStyle: {
@@ -146,18 +174,18 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
         backgroundColor: schemeTokens.ramps.brand.step9,
         borderWidth: 1.5,
         borderStyle: "solid",
-        borderColor: schemeTokens.canvas,
+        borderColor: BackdropColorResolver.resolve(schemeTokens),
         transform: state.isRtl ? "translate(50%, -50%)" : "translate(-50%, -50%)",
         pointerEvents: "none",
       },
       rateButtonStyle: {
         paddingInline: tokens.spacing["2"] ?? 8,
-        height: 28,
-        borderRadius: tokens.radii.sm,
+        height: TextScaleResolver.resolveRoom(tokens, 28),
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor: state.rateHovered
-          ? schemeTokens.ramps.neutral.step4
-          : schemeTokens.ramps.neutral.step3,
+          ? TonalFillResolver.resolve(schemeTokens, "medium")
+          : TonalFillResolver.resolve(schemeTokens),
         color: schemeTokens.foreground,
         display: "inline-flex",
         alignItems: "center",
@@ -186,9 +214,19 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
         flexDirection: "row",
         alignItems: "center",
         gap: tokens.spacing["3"] ?? 12,
-        flex: 1,
+        ...(state.variant === "compact"
+          ? { flexGrow: 1, flexShrink: 1, flexBasis: TextScaleResolver.resolveRoom(tokens, 200) }
+          : { flex: 1 }),
+        minWidth: 0,
       },
-      measuredWrapStyle: { flex: 1, minWidth: 0, display: "flex", alignItems: "center" },
+      measuredWrapStyle: {
+        flex: 1,
+        minWidth: 0,
+        display: "grid",
+        // The waveform is as wide as this box was measured, so it must not hold the box open.
+        gridTemplateColumns: "minmax(0, 1fr)",
+        alignItems: "center",
+      },
       waveformSliderStyle: {
         position: "relative",
         display: "flex",

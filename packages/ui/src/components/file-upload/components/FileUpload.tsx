@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { ElectronAdapterContext, useMvcController } from "@voloux/ui/core";
 import { MotionView, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -9,21 +9,30 @@ import {
   PressablePrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FontWeightStyleResolver, PaintStyleResolver } from "../../../shared/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { FileUploadController } from "../controllers/file_upload_controller.js";
+import { createFileCandidate } from "../utils/create_file_candidate.js";
 import { FileUploadRow } from "./FileUploadRow.js";
 
 import type { ReactElement } from "react";
 
+import type { PickedFileInfo } from "@voloux/ui/primitives";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
-import type { FileUploadCandidate } from "../types/file_upload_candidate.js";
 import type { FileUploadProps } from "../types/file_upload_props.js";
 import type { FileUploadState } from "../types/file_upload_state.js";
 
@@ -35,10 +44,12 @@ export function FileUpload(props: FileUploadProps): ReactElement {
   const reducedMotion = useReducedMotion();
   const tactile = useTactileFeedback();
   const formField = useContext(FormFieldContext);
+  const electronAdapter = useContext(ElectronAdapterContext);
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const rootNodeRef = useRef<unknown>(null);
   const rowNodesRef = useRef<Map<number, unknown>>(new Map());
+  useFocusRecovery(rootNodeRef);
 
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isAtMax = props.maxFiles !== undefined && props.files.length >= props.maxFiles;
@@ -51,6 +62,11 @@ export function FileUpload(props: FileUploadProps): ReactElement {
     props.files.length > 1;
   const dropPreviewStyle = config.interaction.dragAndDrop.dropPreviewStyle;
 
+  const handleFilesAdded = useFormFieldChange(props.onFilesAdded);
+  const handleFilesReordered = useFormFieldChange(props.onReorderFiles);
+  const handleFileRemoved = useFormFieldChange(props.onRemoveFile);
+  useFormFieldValue(props.files);
+
   const [state, controller] = useMvcController<FileUploadState, FileUploadController>(
     () => new FileUploadController(),
     (instance) => {
@@ -62,10 +78,11 @@ export function FileUpload(props: FileUploadProps): ReactElement {
         multiple: props.multiple,
         dropzoneDisabled,
         canReorder,
-        onFilesAdded: props.onFilesAdded,
+        electronAdapter,
+        onFilesAdded: props.onFilesAdded === undefined ? undefined : handleFilesAdded,
         onFilesRejected: props.onFilesRejected,
-        onReorderFiles: props.onReorderFiles,
-        onRemoveFile: props.onRemoveFile,
+        onReorderFiles: props.onReorderFiles === undefined ? undefined : handleFilesReordered,
+        onRemoveFile: handleFileRemoved,
         onRetryFile: props.onRetryFile,
       });
     },
@@ -123,8 +140,9 @@ export function FileUpload(props: FileUploadProps): ReactElement {
   );
 
   const handleFilesSelected = useCallback(
-    (pickedFiles: readonly FileUploadCandidate[]): void => {
-      controller.handleFilesSelected(pickedFiles, tactile.trigger);
+    (pickedFiles: readonly PickedFileInfo[]): void => {
+      const candidates = pickedFiles.map((picked) => createFileCandidate(picked));
+      controller.handleFilesSelected(candidates, tactile.trigger);
     },
     [controller, tactile.trigger],
   );
@@ -145,6 +163,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
     [controller, tactile.trigger],
   );
 
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
   let dropzoneState: SurfaceInteractionState = "rest";
   if (dropzoneDisabled) {
     dropzoneState = "disabled";
@@ -163,6 +182,13 @@ export function FileUpload(props: FileUploadProps): ReactElement {
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const dropzoneBorderWidth = Math.max(1, config.surface.border.width);
+  const { activeTokens: dropzoneTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis: "outline",
+    tone: dropzoneTone,
+    fill: given.fill,
+  });
+
   let dropzoneBorderColor = schemeTokens.borderStrong;
   if (derivedValidationError !== undefined) {
     dropzoneBorderColor = schemeTokens.ramps.danger.step8;
@@ -182,7 +208,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
         gap: tokens.spacing["2.5"] ?? 10,
         width: "100%",
         fontFamily,
-        ...props.style,
+        ...given.outer,
       }}
       testId={props.testId}
     >
@@ -205,7 +231,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
             ariaLabel={props.dropzoneLabel ?? "Upload files"}
             ariaRequired={formField?.required === true ? true : undefined}
             disabled={dropzoneDisabled}
-            id={props.id ?? formField?.fieldId}
+            id={formField?.fieldId}
             onBlur={() => {
               controller.setDropzoneFocused(false);
             }}
@@ -242,6 +268,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
               <SurfaceFrame
                 as="span"
                 emphasis="outline"
+                fill={given.fill}
                 focused={state.dropzoneFocused}
                 radius={tokens.radii.lg}
                 state={dropzoneState}
@@ -256,24 +283,28 @@ export function FileUpload(props: FileUploadProps): ReactElement {
                   borderWidth: dropzoneBorderWidth,
                   borderStyle: "dashed",
                   borderColor: dropzoneBorderColor,
-                  backgroundColor: state.dragOver ? schemeTokens.ramps.brand.step2 : undefined,
+                  backgroundColor: state.dragOver
+                    ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+                    : undefined,
                   transition: reducedMotion
                     ? undefined
                     : "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
                   animation: shakeAnimation,
                   boxSizing: "border-box",
                   width: "100%",
+                  ...given.paint,
                 }}
                 tier="recessed"
                 tone={dropzoneTone}
               >
-                <Icon color={schemeTokens.foregroundMuted} name="cloud-arrow-up" size={20} />
+                <Icon color={dropzoneTokens.foregroundMuted} name="cloud-arrow-up" size="lg" />
                 <TextPrimitive
                   as="span"
                   style={{
                     fontSize: tokens.typography.sm.fontSize,
                     fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                    color: schemeTokens.foreground,
+                    color: dropzoneTokens.foreground,
+                    textAlign: "center",
                   }}
                 >
                   {props.dropzoneLabel ?? "Drop files here or click to browse"}
@@ -283,7 +314,8 @@ export function FileUpload(props: FileUploadProps): ReactElement {
                   style={{
                     fontSize: tokens.typography.xs.fontSize,
                     fontVariantNumeric: "tabular-nums",
-                    color: schemeTokens.foregroundMuted,
+                    color: dropzoneTokens.foregroundMuted,
+                    textAlign: "center",
                   }}
                 >
                   {helperSummary}
@@ -311,7 +343,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
           }}
           testId={props.testId !== undefined ? `${props.testId}-error` : undefined}
         >
-          <Icon color={schemeTokens.ramps.danger.step11} name="exclamation-circle" size={14} />
+          <Icon color={schemeTokens.ramps.danger.step11} name="exclamation-circle" size="sm" />
           <TextPrimitive
             as="span"
             style={{
@@ -371,7 +403,11 @@ export function FileUpload(props: FileUploadProps): ReactElement {
                   });
                 }}
                 onDragStartAttempt={(event) => {
-                  controller.handleDragStartAttempt(idx, event);
+                  controller.handleDragStartAttempt(idx, event, {
+                    longPressDelayMs: config.interaction.gestures.longPressDelayMs,
+                    touchLongPressToDrag: config.interaction.dragAndDrop.touchLongPressToDrag,
+                    onTactile: tactile.trigger,
+                  });
                 }}
                 onKeyboardReorder={(direction) => {
                   controller.handleKeyboardReorder(idx, item.id, direction, tactile.trigger);

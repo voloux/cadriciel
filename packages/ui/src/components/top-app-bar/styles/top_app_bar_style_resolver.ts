@@ -1,9 +1,9 @@
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { BorderStyleResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { SurfaceEmphasis, SurfaceTier } from "@voloux/ui/surface";
-import type { SchemeTokenSet } from "@voloux/ui/tokens";
+import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
 
 export class TopAppBarStyleResolver {
   static resolveSurfaceProps(
@@ -22,33 +22,41 @@ export class TopAppBarStyleResolver {
 
   static resolveHeaderStyle(options: {
     readonly isSticky: boolean;
-    readonly isScrolled: boolean;
-    readonly isMotionReduced: boolean;
     readonly config: ResolvedVolouxConfig;
-    readonly schemeTokens: SchemeTokenSet;
-    readonly style?: PrimitiveStyle | undefined;
+    readonly style: PrimitiveStyle;
   }): PrimitiveStyle {
-    const transitionValue = !options.isMotionReduced
-      ? "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-base) var(--vx-motion-ease-standard), backdrop-filter var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
-      : undefined;
-
-    const base: PrimitiveStyle = {
-      position: options.isSticky ? "sticky" : "relative",
-      top: options.isSticky ? 0 : undefined,
-      zIndex: options.isSticky ? options.config.layout.zIndex.sticky : undefined,
+    const { isSticky, config, style } = options;
+    return {
+      position: isSticky ? "sticky" : "relative",
+      top: isSticky ? 0 : undefined,
+      zIndex: isSticky ? config.layout.zIndex.sticky : undefined,
       width: "100%",
       boxSizing: "border-box",
-      borderWidth: 0,
-      borderBottomWidth: options.isScrolled ? 1 : 0,
-      borderStyle: options.isScrolled ? "solid" : undefined,
-      borderBottomColor: options.isScrolled ? options.schemeTokens.borderSubtle : "transparent",
-      transition: transitionValue,
+      ...style,
     };
+  }
 
-    if (options.style !== undefined) {
-      return { ...base, ...options.style };
-    }
-    return base;
+  /**
+   * Only the edge towards the page has a line. It always takes its room, so no scrolling moves the
+   * page.
+   */
+  static resolveBarStyle(options: {
+    readonly isScrolled: boolean;
+    readonly tokens: CompiledTokenSet;
+    readonly schemeTokens: SchemeTokenSet;
+  }): PrimitiveStyle {
+    const { isScrolled, tokens, schemeTokens } = options;
+    return {
+      width: "100%",
+      boxSizing: "border-box",
+      ...BorderStyleResolver.resolveEdge(
+        "Bottom",
+        BorderStyleResolver.resolveWidth(tokens),
+        isScrolled
+          ? BorderStyleResolver.resolveColor(tokens, schemeTokens, schemeTokens.borderSubtle)
+          : "transparent",
+      ),
+    };
   }
 
   static resolveFontWeights(config: ResolvedVolouxConfig): {

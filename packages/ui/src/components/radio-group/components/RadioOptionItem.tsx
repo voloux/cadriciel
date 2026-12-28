@@ -1,8 +1,15 @@
-import { MotionView, usePressMotion } from "@voloux/ui/motion";
-import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { useId } from "react";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { MotionView, usePressMotion } from "@voloux/ui/motion";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
+
+import {
+  BorderStyleResolver,
+  ComponentTokenOverrideResolver,
+  FirstLineStyleResolver,
+  LabeledControl,
+} from "../../../shared/index.js";
 
 import type { ReactElement } from "react";
 
@@ -39,6 +46,7 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
     setItemRef,
   } = itemProps;
 
+  const descriptionId = useId();
   const pressMotion = usePressMotion({
     pressed: isPressed,
     hovered: isHovered,
@@ -60,8 +68,8 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
     itemSurfaceState = "hover";
   }
 
+  const radioSize = TextScaleResolver.resolve(tokens, 20);
   const cardPadding = tokens.spacing["3"] ?? 12;
-  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const radioDot = (
     <MotionView
@@ -70,7 +78,7 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
       style={{
         display: "inline-flex",
         flexShrink: 0,
-        marginTop: option.description !== undefined ? 2 : 0,
+        ...FirstLineStyleResolver.resolveShape(tokens.typography.md.lineHeight, radioSize),
       }}
       tier="micro"
     >
@@ -84,13 +92,18 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
           display: "inline-flex",
           alignItems: "center",
           justifyContent: "center",
-          width: 20,
-          height: 20,
+          width: radioSize,
+          height: radioSize,
           boxSizing: "border-box",
-          borderColor: isSelected ? undefined : schemeTokens.ramps.neutral.step7,
+          borderWidth: BorderStyleResolver.capFrameWidth(tokens, radioSize),
+          borderColor: isSelected
+            ? undefined
+            : BorderStyleResolver.resolveControlColor(tokens, schemeTokens),
+          // The whole option is already faded when disabled.
+          opacity: isItemDisabled ? 1 : undefined,
           transition: reducedMotion
             ? undefined
-            : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+            : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
         }}
         suppressTransform
         tier={isSelected ? "raised" : "recessed"}
@@ -100,8 +113,8 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
           opacity={isSelected ? 1 : 0}
           scale={isSelected ? 1 : 0}
           style={{
-            width: 8,
-            height: 8,
+            width: TextScaleResolver.resolve(tokens, 8),
+            height: TextScaleResolver.resolve(tokens, 8),
             borderRadius: tokens.radii.full,
             backgroundColor: schemeTokens.ramps[tone].onSolid,
           }}
@@ -111,43 +124,15 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
     </MotionView>
   );
 
-  const labelContent = (
-    <Box
-      as="span"
-      style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["0.5"] ?? 2 }}
-    >
-      <TextPrimitive
-        as="span"
-        style={{
-          fontFamily,
-          fontSize: tokens.typography.md.fontSize,
-          lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
-          fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-          color: schemeTokens.foreground,
-        }}
-      >
-        {option.label}
-      </TextPrimitive>
-      {option.description !== undefined ? (
-        <TextPrimitive
-          as="span"
-          style={{
-            fontFamily,
-            fontSize: tokens.typography.sm.fontSize,
-            lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-            color: schemeTokens.foregroundMuted,
-          }}
-        >
-          {option.description}
-        </TextPrimitive>
-      ) : null}
-    </Box>
-  );
-
   const pressable = (
-    <PressablePrimitive
+    <LabeledControl
       ariaChecked={isSelected}
+      ariaDescribedBy={option.description !== undefined ? descriptionId : undefined}
+      description={option.description}
+      descriptionId={descriptionId}
       disabled={isItemDisabled}
+      label={option.label}
+      labelSize={tokens.typography.md}
       onBlur={onBlur}
       onFocus={onFocus}
       onHoverIn={onHoverIn}
@@ -161,29 +146,31 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
       style={{
         display: "inline-flex",
         flexDirection: "row",
-        alignItems: option.description !== undefined ? "flex-start" : "center",
+        alignItems: "flex-start",
         gap: tokens.spacing["2.5"] ?? 10,
         padding: variant === "card" ? cardPadding : 0,
         margin: 0,
         borderWidth: 0,
-        borderRadius: variant === "card" ? tokens.radii.md : tokens.radii.sm,
+        borderRadius:
+          variant === "card"
+            ? ComponentTokenOverrideResolver.resolvePartRadius(tokens, "cardRadius", "md")
+            : tokens.radii.sm,
         backgroundColor: "transparent",
         boxShadow: isFocused && variant !== "card" ? focusRingShadow : undefined,
         outline: "none",
         textAlign: "start",
         cursor: isItemDisabled ? "not-allowed" : "pointer",
-        opacity: isItemDisabled ? 0.55 : 1,
+        // In a card, the card surface fades the whole option.
+        opacity: isItemDisabled && variant !== "card" ? config.interaction.disabledOpacity : 1,
         width: variant === "card" ? "100%" : undefined,
         boxSizing: "border-box",
       }}
-      suppressDefaultFocusRing
       tabIndex={isTabTarget ? 0 : -1}
       testId={itemTestId}
-      type="button"
+      textStyle={FirstLineStyleResolver.resolveText(tokens.typography.md.lineHeight, radioSize)}
     >
       {radioDot}
-      {labelContent}
-    </PressablePrimitive>
+    </LabeledControl>
   );
 
   if (variant === "card") {
@@ -198,7 +185,7 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
           emphasis={isSelected ? "soft" : config.defaults.input.emphasis}
           focused={isFocused}
           padding={0}
-          radius={tokens.radii.md}
+          radius={ComponentTokenOverrideResolver.resolvePartRadius(tokens, "cardRadius", "md")}
           state={itemSurfaceState}
           style={{
             display: "flex",

@@ -3,11 +3,17 @@ import { useCallback, useContext, useId, useMemo, useRef, useSyncExternalStore }
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, RichTextInputPrimitive, richTextInputMode } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
-import { InputSurfaceStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { InputSurfaceStyleResolver, PaintStyleResolver, toIdPart } from "../../../shared/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { defaultSlashCommands } from "../constants/default_slash_commands.js";
 import { RichTextEditorController } from "../controllers/rich_text_editor_controller.js";
 import { RichTextEditorStyleResolver } from "../styles/rich_text_editor_style_resolver.js";
@@ -46,6 +52,14 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   const isControlled = props.value !== undefined;
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const emphasis = config.defaults.input.emphasis;
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const inputId = props.id ?? formField?.fieldId ?? `vx-rich-text-${generatedId}`;
   const slashMenuId = `${inputId}-slash-menu`;
   const countId = `${inputId}-count`;
@@ -56,13 +70,14 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   );
   const describedBy = describedByIds.length > 0 ? describedByIds.join(" ") : undefined;
 
+  const onChange = useFormFieldChange(props.onChange);
   const [ui, controller] = useMvcController<RichTextEditorState, RichTextEditorController>(
     () =>
       new RichTextEditorController({
         mode: richTextInputMode,
         value: props.value ?? props.defaultValue,
         maxLength: props.maxLength,
-        onChange: props.onChange,
+        onChange,
       }),
     (instance) => {
       instance.syncOptions({
@@ -72,7 +87,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
         readOnly: isReadOnly,
         invalid: isInvalid,
         maxLength: props.maxLength,
-        onChange: props.onChange,
+        onChange,
       });
     },
   );
@@ -87,15 +102,17 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
     [engine],
   );
   const engineState = useSyncExternalStore(subscribeEngine, getEngineState, getEngineState);
+  useFormFieldValue(engine.getMarkdown(), ui.focused);
 
+  const rootRef = useRef<unknown>(null);
   const handleRef = useRef<RichTextInputHandle | null>(null);
   const focusSurface = useCallback((): void => {
     handleRef.current?.focus();
   }, []);
 
   const theme = useMemo(
-    () => RichTextEditorStyleResolver.theme(config, tokens, schemeTokens),
-    [config, tokens, schemeTokens],
+    () => RichTextEditorStyleResolver.theme(config, tokens, fieldTokens),
+    [config, tokens, fieldTokens],
   );
   const heights = RichTextEditorStyleResolver.surfaceHeights(theme, props.minRows, props.maxRows);
   const actions = useMemo(
@@ -180,21 +197,23 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   const handleBlur = useCallback((): void => {
     controller.setFocused(false);
     onBlur?.();
-  }, [controller, onBlur]);
+    formField?.notifyBlur();
+  }, [controller, formField, onBlur]);
 
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const rootStyle = useMemo(
-    () => RichTextEditorStyleResolver.rootStyle(uiFontFamily, props.style),
-    [uiFontFamily, props.style],
+    () => RichTextEditorStyleResolver.rootStyle(uiFontFamily, given.outer),
+    [uiFontFamily, given.outer],
   );
   const surfaceState = controller.deriveSurfaceState();
   const isBorderless = config.defaults.input.borderless && !isInvalid && !ui.focused;
   const activeHref = ui.focused ? engineState.formatting.link : undefined;
 
   return (
-    <Box style={rootStyle} testId={props.testId}>
+    <Box ref={rootRef} style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={ui.focused}
         invalid={isInvalid}
         radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape, true)}
@@ -211,6 +230,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}
@@ -240,7 +260,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
         />
         <RichTextInputPrimitive
           ariaActiveDescendant={
-            activeOption === undefined ? undefined : `${slashMenuId}-${activeOption.id}`
+            activeOption === undefined ? undefined : toIdPart(`${slashMenuId}-${activeOption.id}`)
           }
           ariaControls={menu.open ? slashMenuId : undefined}
           ariaDescribedBy={describedBy}
@@ -276,6 +296,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
       </SurfaceFrame>
       {menu.open ? (
         <RichTextSlashMenu
+          anchorRef={rootRef}
           menu={menu}
           menuId={slashMenuId}
           onHighlight={handleSlashHighlight}

@@ -19,6 +19,7 @@ export interface CalendarProps {
   readonly maxDate?: string | undefined;
   readonly disabledDates?: readonly string[] | undefined;
   readonly isDateDisabled?: ((isoDate: string) => boolean) | undefined;
+  readonly disabled?: boolean | undefined;
   readonly events?: readonly CalendarEventMarker[] | undefined;
   readonly rangeStart?: string | null | undefined;
   readonly rangeEnd?: string | null | undefined;
@@ -29,6 +30,8 @@ export interface CalendarProps {
   readonly hideHeader?: boolean | undefined;
   readonly embedded?: boolean | undefined;
   readonly disableSwipe?: boolean | undefined;
+  /** Moves the focus to the selected day, or today, when the calendar appears. */
+  readonly autoFocus?: boolean | undefined;
   readonly id?: string | undefined;
   readonly testId?: string | undefined;
   readonly style?: PrimitiveStyle | undefined;

@@ -1,7 +1,21 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
-import { isComposingKeyEvent, useMvcController, ViewportWindowController } from "@voloux/ui/core";
-import { useVolouxMessages } from "@voloux/ui/i18n";
+import {
+  NestedEventGuard,
+  isComposingKeyEvent,
+  useMvcController,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
+import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -12,12 +26,37 @@ import {
   TextPrimitive,
   useOutsidePress,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
-import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { useOptionWindow } from "../../../hooks/use-option-window/index.js";
+import {
+  AnchoredPanel,
+  BorderStyleResolver,
+  ComponentTokenOverrideResolver,
+  DomInteractionController,
+  FieldPressController,
+  FieldTextStyleResolver,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+  MinimumWidth,
+  OptionTypeaheadController,
+  PaintStyleResolver,
+  RowHeightStyleResolver,
+  UiLabelStyleResolver,
+  toIdPart,
+  literalTextInput,
+} from "../../../shared/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { MultiSelectController } from "../controllers/multi_select_controller.js";
 
 import type { ReactElement } from "react";
@@ -42,15 +81,18 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
 
   const listboxId = useId();
   const containerRef = useRef<unknown>(null);
-  const listboxRef = useRef<unknown>(null);
+  const triggerRef = useRef<unknown>(null);
+  const searchRef = useRef<unknown>(null);
+  const isTypingToSearchRef = useRef(false);
   const composingRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
+  useFocusRecovery(containerRef);
   const [asyncOptions, setAsyncOptions] = useState<readonly MultiSelectOption[] | null>(null);
+  const [asyncQuery, setAsyncQuery] = useState<string | undefined>(undefined);
   const [asyncLoading, setAsyncLoading] = useState(false);
   const [asyncError, setAsyncError] = useState<unknown>(null);
   const [retryCounter, setRetryCounter] = useState(0);
   const [highlightedChipValue, setHighlightedChipValue] = useState<string | null>(null);
-  const [scrollTop, setScrollTop] = useState(0);
 
   const effectiveOptions = asyncOptions ?? props.options;
   const isControlled = props.value !== undefined;
@@ -63,15 +105,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   const maxVisibleChips = Math.max(1, props.maxVisibleChips ?? 3);
   const tone = props.tone ?? "brand";
 
-  const { onChange, onLoadOptions, onCreateOption } = props;
-
-  const handleValuesChange = useCallback(
-    (nextValues: readonly string[]): void => {
-      onChange?.(nextValues);
-      formField?.notifyChange();
-    },
-    [formField, onChange],
-  );
+  const { onLoadOptions, onCreateOption } = props;
+  const onChange = useFormFieldChange(props.onChange);
 
   const [state, controller] = useMvcController<MultiSelectState, MultiSelectController>(
     () =>
@@ -89,6 +124,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
     (instance) => {
       instance.syncOptions({
         options: effectiveOptions,
+        unlistedOptions: props.options,
+        searchedQuery: asyncQuery,
         controlled: isControlled,
         value: props.value,
         searchable,
@@ -97,13 +134,21 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
         max: props.max,
         disabled: isDisabled,
         invalid: isInvalid,
-        onChange: handleValuesChange,
+        onChange,
       });
     },
   );
+  useFormFieldValue(state.values);
+
+  // Apps often pass a new function with each render, which is no reason to load again.
+  const onLoadOptionsRef = useRef(onLoadOptions);
+  useEffect(() => {
+    onLoadOptionsRef.current = onLoadOptions;
+  }, [onLoadOptions]);
+  const loadsOptions = onLoadOptions !== undefined;
 
   useEffect(() => {
-    if (onLoadOptions === undefined || !state.open || isDisabled) {
+    if (!loadsOptions || !state.open || isDisabled) {
       return undefined;
     }
     const timer = setTimeout(() => {
@@ -114,9 +159,13 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
       setAsyncError(null);
       const execute = async (): Promise<void> => {
         try {
-          const loaded = await onLoadOptions(state.searchQuery, abortController.signal);
-          if (!abortController.signal.aborted) {
+          const loaded = await onLoadOptionsRef.current?.(
+            state.searchQuery,
+            abortController.signal,
+          );
+          if (loaded !== undefined && !abortController.signal.aborted) {
             setAsyncOptions(loaded);
+            setAsyncQuery(state.searchQuery);
             setAsyncLoading(false);
           }
         } catch (error: unknown) {
@@ -132,7 +181,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
       clearTimeout(timer);
       abortRef.current?.abort();
     };
-  }, [debounceMs, isDisabled, onLoadOptions, retryCounter, state.open, state.searchQuery]);
+  }, [debounceMs, isDisabled, loadsOptions, retryCounter, state.open, state.searchQuery]);
 
   const handleRetryAsync = useCallback((): void => {
     setRetryCounter((prev) => prev + 1);
@@ -151,18 +200,19 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
 
   useOutsidePress(containerRef, closeDropdown, state.open);
 
-  useEffect(() => {
-    MultiSelectController.syncListboxMultiselectable(listboxRef.current, state.open);
-  }, [state.open]);
-
   const handleToggleOpen = useCallback((): void => {
-    controller.handleToggleOpen(containerRef.current, triggerSelectionFeedback);
+    // Neither the field nor, in Safari, its button takes the focus from a click, but the list is
+    // operated from the button.
+    DomInteractionController.focusDomElement(triggerRef.current);
+    controller.handleToggleOpen(triggerSelectionFeedback);
   }, [controller, triggerSelectionFeedback]);
 
+  const showsOptions = !isLoading && asyncError === null;
   const trimmedQuery = state.searchQuery.trim();
   const showCreateRow =
     props.creatable === true &&
     trimmedQuery.length > 0 &&
+    !isLoading &&
     !effectiveOptions.some(
       (opt) =>
         opt.value.toLowerCase() === trimmedQuery.toLowerCase() ||
@@ -187,7 +237,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: MultiSelectKeyEvent): void => {
-      if (composingRef.current || isComposingKeyEvent(event)) {
+      if (composingRef.current || isComposingKeyEvent(event) || isBrowserShortcut(event)) {
         return;
       }
       if (event.key === "Backspace" && state.searchQuery.length === 0 && state.values.length > 0) {
@@ -211,44 +261,98 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
         handleCreateToken();
         return;
       }
-      controller.handleKeyDown(event, containerRef.current, triggerSelectionFeedback);
+      const isChoosing = event.key === "Enter" || event.key === " ";
+      if (isChoosing && state.open && !showsOptions) {
+        event.preventDefault();
+        return;
+      }
+      controller.handleKeyDown(event, triggerSelectionFeedback);
     },
     [
       controller,
       handleCreateToken,
       highlightedChipValue,
       showCreateRow,
+      showsOptions,
       state.filteredOptions.length,
+      state.open,
       state.searchQuery.length,
       state.values,
       triggerSelectionFeedback,
     ],
   );
 
-  const shouldVirtualize = state.filteredOptions.length > 50;
-  const virtualRowHeight = 36;
-  const virtualWindow = useMemo(() => {
-    if (!shouldVirtualize) {
-      return null;
-    }
-    return ViewportWindowController.createVirtualWindow({
-      totalCount: state.filteredOptions.length,
-      itemHeight: virtualRowHeight,
-      viewportHeight: 220,
-      scrollTop,
-      overscan: 4,
-    });
-  }, [scrollTop, shouldVirtualize, state.filteredOptions.length]);
+  // Keys on the button. Those that operate the list bubble to the handler of the whole control.
+  const handleTriggerKeyDown = useCallback(
+    (event: MultiSelectKeyEvent): void => {
+      const isSpace = event.key === " " && !controller.isTyping();
+      if (event.key === "Enter" || isSpace) {
+        if (state.open) {
+          handleKeyDown(event);
+        }
+      } else if (OptionTypeaheadController.isCharacter(event)) {
+        // With the focus, the search field gets the character that is being typed as well.
+        isTypingToSearchRef.current = !state.open;
+        DomInteractionController.focusDomElement(searchRef.current);
+        controller.handleCharacter(event, triggerSelectionFeedback);
+      }
+    },
+    [controller, handleKeyDown, state.open, triggerSelectionFeedback],
+  );
 
-  const visibleOptions = useMemo(() => {
-    if (virtualWindow !== null) {
-      return virtualWindow.items.map((item) => ({
-        option: state.filteredOptions[item.index],
-        idx: item.index,
-      }));
+  useLayoutEffect(() => {
+    if (state.open && isTypingToSearchRef.current) {
+      DomInteractionController.focusDomElement(searchRef.current);
     }
-    return state.filteredOptions.map((option, idx) => ({ option, idx }));
-  }, [state.filteredOptions, virtualWindow]);
+    isTypingToSearchRef.current = false;
+  }, [state.open]);
+
+  const handleInnerKeyDown = useCallback(
+    (event: MultiSelectKeyEvent): void => {
+      // Enter and Space belong to the control that has the focus, such as the button of a chip.
+      if (event.key === "Enter" || event.key === " " || isBrowserShortcut(event)) {
+        return;
+      }
+      handleKeyDown(event);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        DomInteractionController.focusDomElement(triggerRef.current);
+      }
+    },
+    [handleKeyDown],
+  );
+
+  const activeOption =
+    state.open && showsOptions ? state.filteredOptions[state.activeIndex] : undefined;
+  const activeOptionId =
+    activeOption !== undefined ? `${listboxId}-option-${toIdPart(activeOption.value)}` : undefined;
+  const hasDescriptions = useMemo(
+    () => state.filteredOptions.some((option) => option.description !== undefined),
+    [state.filteredOptions],
+  );
+  const rowHeight = RowHeightStyleResolver.resolve(
+    tokens,
+    hasDescriptions ? ["sm", "xs"] : ["sm"],
+    "1.5",
+  );
+  const rowGap = tokens.spacing["0.5"] ?? 2;
+  const listHeight = 220;
+  const panelPosition = useAnchoredPanel({
+    anchorRef: containerRef,
+    open: state.open,
+    inert: isExiting,
+    offset: tokens.spacing["1.5"] ?? 6,
+    maxHeight: 300,
+    zIndex: config.layout.zIndex.dropdown,
+  });
+  const rows = useOptionWindow({
+    containerRef,
+    count: state.filteredOptions.length,
+    activeIndex: state.activeIndex,
+    activeOptionId,
+    rowHeight,
+    gap: rowGap,
+    viewportHeight: listHeight,
+  });
 
   const triggerSurfaceState = controller.deriveTriggerSurfaceState();
 
@@ -267,20 +371,14 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   } else if (!state.open) {
     triggerTone = "neutral";
   }
-
-  const floatingPosition = useFloatingPosition({
-    open: state.open,
-    anchorRect: state.anchorRect,
-    floatingRect: {
-      x: 0,
-      y: 0,
-      width: state.anchorRect.width > 0 ? state.anchorRect.width : 240,
-      height: 300,
-    },
-    placement: "bottom-start",
-    offset: tokens.spacing["1.5"] ?? 6,
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: triggerTone,
+    fill: fieldFill,
   });
-  const openUpward = floatingPosition.placement.startsWith("top");
 
   let popoverAnimation: string | undefined;
   if (!reducedMotion) {
@@ -294,26 +392,25 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
       position: "relative",
       display: "inline-flex",
       flexDirection: "column",
-      minWidth: 240,
+      maxWidth: "100%",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [props.style]);
+    return { ...base, ...given.outer };
+  }, [given.outer]);
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const placeholderText = FieldTextStyleResolver.resolve(config.typography.baseSize);
 
   return (
     <Box
       id={props.id}
-      onKeyDown={handleKeyDown}
+      onKeyDown={handleInnerKeyDown}
       ref={containerRef}
       style={wrapperStyle}
       testId={props.testId}
     >
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={state.triggerFocused}
         radius={triggerRadius}
         ref={props.ref}
@@ -329,18 +426,20 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
           paddingBlock: tokens.spacing["1"] ?? 4,
           borderWidth: isBorderless ? 0 : undefined,
           boxSizing: "border-box",
-          opacity: isDisabled ? 0.55 : 1,
+          opacity: isDisabled ? config.interaction.disabledOpacity : 1,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
             emphasis,
             state: triggerSurfaceState,
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
-        tier="raised"
+        tier="recessed"
         tone={triggerTone}
       >
         <Box
+          dataAttributes={NestedEventGuard.PRESS_AREA}
           onClick={handleToggleOpen}
           style={{
             display: "flex",
@@ -358,9 +457,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
               as="span"
               style={{
                 fontFamily,
-                fontSize: tokens.typography.md.fontSize,
-                lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
-                color: schemeTokens.foregroundMuted,
+                fontSize: placeholderText.fontSize,
+                lineHeight: `${String(placeholderText.lineHeight)}px`,
+                color: fieldTokens.foregroundMuted,
               }}
             >
               {props.placeholder ?? "Select options..."}
@@ -377,6 +476,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                 >
                   <SurfaceFrame
                     as="span"
+                    distinct
                     emphasis={isChipHighlighted ? "solid" : "soft"}
                     radius={tokens.radii.sm}
                     style={{
@@ -409,8 +509,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                           config.typography.weights.medium,
                         ),
                         color: isChipHighlighted
-                          ? schemeTokens.ramps.danger.onSolid
-                          : schemeTokens.ramps[tone].step11,
+                          ? fieldTokens.ramps.danger.onSolid
+                          : fieldTokens.ramps[tone].step11,
                       }}
                     >
                       {opt.label}
@@ -423,8 +523,16 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                       style={{ display: "inline-flex" }}
                     >
                       <PressablePrimitive
-                        ariaLabel={messages.removeItem.replace("{label}", opt.label)}
+                        ariaLabel={formatMessage(messages.removeItem, { label: opt.label })}
                         disabled={isDisabled}
+                        expandHitTarget="end"
+                        onKeyDown={(event) => {
+                          if (event.key === "Backspace" || event.key === "Delete") {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            controller.removeChip(opt.value, triggerSelectionFeedback);
+                          }
+                        }}
                         onPress={() => {
                           setHighlightedChipValue(null);
                           controller.removeChip(opt.value, triggerSelectionFeedback);
@@ -438,8 +546,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                           borderWidth: 0,
                           backgroundColor: "transparent",
                           color: isChipHighlighted
-                            ? schemeTokens.ramps.danger.onSolid
-                            : schemeTokens.ramps[tone].step11,
+                            ? fieldTokens.ramps.danger.onSolid
+                            : fieldTokens.ramps[tone].step11,
                         }}
                         testId={
                           props.testId !== undefined
@@ -451,11 +559,11 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                         <Icon
                           color={
                             isChipHighlighted
-                              ? schemeTokens.ramps.danger.onSolid
-                              : schemeTokens.ramps[tone].step11
+                              ? fieldTokens.ramps.danger.onSolid
+                              : fieldTokens.ramps[tone].step11
                           }
                           name="x-lg"
-                          size={12}
+                          size="xs"
                         />
                       </PressablePrimitive>
                     </Box>
@@ -468,6 +576,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
           {state.overflowCount > 0 ? (
             <SurfaceFrame
               as="span"
+              distinct
               emphasis="soft"
               radius={tokens.radii.sm}
               style={{
@@ -482,13 +591,14 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
             >
               <TextPrimitive
                 as="span"
+                dir="ltr"
                 style={{
                   fontFamily,
                   fontSize: tokens.typography.xs.fontSize,
                   lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                   fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                   fontVariantNumeric: "tabular-nums",
-                  color: schemeTokens.foregroundMuted,
+                  color: fieldTokens.foregroundMuted,
                 }}
               >
                 {`+${String(state.overflowCount)}`}
@@ -498,14 +608,17 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
         </Box>
 
         <PressablePrimitive
-          ariaControls={listboxId}
+          ariaActiveDescendant={activeOptionId}
+          ariaControls={presence.isMounted ? listboxId : undefined}
           ariaDescribedBy={formField?.describedBy}
           ariaErrorMessage={isInvalid ? formField.errorId : undefined}
           ariaExpanded={state.open}
           ariaHasPopup="listbox"
+          ariaInvalid={isInvalid ? true : undefined}
           ariaLabel={
             props.ariaLabel ?? (formField?.labelId !== undefined ? undefined : "Toggle options")
           }
+          ariaRequired={formField?.required === true ? true : undefined}
           dataAttributes={isInvalid ? { "data-invalid": "true" } : undefined}
           disabled={isDisabled}
           id={formField?.fieldId}
@@ -517,7 +630,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
           onFocus={() => {
             controller.handleTriggerFocus(shouldShowFocusRing());
           }}
+          onKeyDown={handleTriggerKeyDown}
           onPress={handleToggleOpen}
+          ref={triggerRef}
           role="combobox"
           style={{
             display: "inline-flex",
@@ -538,35 +653,27 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
             style={{ display: "inline-flex", alignItems: "center" }}
             tier="micro"
           >
-            <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={16} />
+            <Icon color={fieldTokens.foregroundMuted} name="chevron-down" size="md" />
           </MotionView>
         </PressablePrimitive>
       </SurfaceFrame>
 
       {presence.isMounted ? (
-        <MotionView
-          style={{
-            position: "absolute",
-            ...(openUpward
-              ? { bottom: "100%", marginBottom: tokens.spacing["1.5"] ?? 6 }
-              : { top: "100%", marginTop: tokens.spacing["1.5"] ?? 6 }),
-            left: 0,
-            right: 0,
-            zIndex: config.layout.zIndex.dropdown,
-          }}
-          tier="micro"
-        >
+        <AnchoredPanel keepsFocus onRequestClose={closeDropdown} position={panelPosition}>
           <SurfaceFrame
             emphasis="soft"
             padding={tokens.spacing["1.5"] ?? 6}
-            radius={tokens.radii.md}
+            radius={ComponentTokenOverrideResolver.resolveRadius(
+              tokens,
+              "popoverRadius",
+              tokens.radii.md,
+            )}
             style={{
               display: "flex",
               flexDirection: "column",
               gap: tokens.spacing["1"] ?? 4,
-              maxHeight: 300,
-              overflowY: "auto",
-              transformOrigin: openUpward ? "bottom center" : "top center",
+              maxHeight: panelPosition.maxHeight,
+              transformOrigin: panelPosition.transformOrigin,
               animation: popoverAnimation,
             }}
             tier="floating"
@@ -574,7 +681,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
           >
             {searchable ? (
               <Box
+                ref={FieldPressController.observe}
                 style={{
+                  cursor: "text",
                   display: "flex",
                   flexDirection: "row",
                   alignItems: "center",
@@ -582,14 +691,17 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   paddingInline: tokens.spacing["2"] ?? 8,
                   paddingBlock: tokens.spacing["1.5"] ?? 6,
                   borderWidth: 0,
-                  borderBottomWidth: 1,
+                  borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
                   borderStyle: "solid",
                   borderBottomColor: schemeTokens.borderSubtle,
                 }}
               >
-                <Icon color={schemeTokens.foregroundMuted} name="search" size={14} />
+                <Icon color={schemeTokens.foregroundMuted} name="search" size="sm" />
                 <TextInputPrimitive
+                  {...literalTextInput}
+                  ariaActiveDescendant={activeOptionId}
                   ariaLabel={props.searchPlaceholder ?? "Filter options"}
+                  enterKeyHint="enter"
                   onChangeText={(nextText) => {
                     setHighlightedChipValue(null);
                     controller.setSearchQuery(nextText);
@@ -609,9 +721,12 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                       handleKeyDown(event);
                     }
                   }}
-                  placeholder={props.searchPlaceholder ?? "Search..."}
+                  placeholder={props.searchPlaceholder ?? messages.searchPlaceholder}
+                  ref={searchRef}
                   style={{
                     flex: 1,
+                    width: "100%",
+                    minWidth: 0,
                     borderWidth: 0,
                     backgroundColor: "transparent",
                     outline: "none",
@@ -634,7 +749,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                 paddingInline: tokens.spacing["2"] ?? 8,
                 paddingBlock: tokens.spacing["1"] ?? 4,
                 borderWidth: 0,
-                borderBottomWidth: 1,
+                borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
                 borderStyle: "solid",
                 borderBottomColor: schemeTokens.borderSubtle,
               }}
@@ -656,7 +771,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                 testId={props.testId !== undefined ? `${props.testId}-select-all` : undefined}
                 type="button"
               >
-                <TextPrimitive as="span">{props.selectAllLabel ?? "Select all"}</TextPrimitive>
+                <TextPrimitive as="span" style={UiLabelStyleResolver.resolveButton(config)}>
+                  {props.selectAllLabel ?? messages.selectAll}
+                </TextPrimitive>
               </PressablePrimitive>
               <PressablePrimitive
                 disabled={isDisabled}
@@ -675,30 +792,24 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                 testId={props.testId !== undefined ? `${props.testId}-clear` : undefined}
                 type="button"
               >
-                <TextPrimitive as="span">{props.clearLabel ?? messages.clear}</TextPrimitive>
+                <TextPrimitive as="span" style={UiLabelStyleResolver.resolveButton(config)}>
+                  {props.clearLabel ?? messages.clear}
+                </TextPrimitive>
               </PressablePrimitive>
             </Box>
 
             <ScrollViewPrimitive
-              onScroll={
-                shouldVirtualize
-                  ? (metrics) => {
-                      setScrollTop(metrics.offsetY);
-                    }
-                  : undefined
-              }
-              style={{ maxHeight: 220, width: "100%" }}
+              onScroll={rows.onScroll}
+              ref={rows.scrollRef}
+              style={{ flexShrink: 1, minHeight: 0, maxHeight: listHeight, width: "100%" }}
+              tabIndex={-1}
             >
               <Box
                 ariaLabel={props.ariaLabel ?? "Options"}
+                ariaMultiSelectable
                 id={listboxId}
-                ref={listboxRef}
                 role="listbox"
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: tokens.spacing["0.5"] ?? 2,
-                }}
+                style={{ display: "flex", flexDirection: "column", gap: rowGap }}
                 testId={props.testId !== undefined ? `${props.testId}-listbox` : undefined}
               >
                 {isLoading ? (
@@ -752,10 +863,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   </Box>
                 ) : null}
 
-                {!isLoading &&
-                asyncError === null &&
-                state.filteredOptions.length === 0 &&
-                !showCreateRow ? (
+                {showsOptions && state.filteredOptions.length === 0 && !showCreateRow ? (
                   <Box testId={props.testId !== undefined ? `${props.testId}-empty` : undefined}>
                     {props.emptySlot ?? (
                       <TextPrimitive
@@ -774,15 +882,13 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   </Box>
                 ) : null}
 
-                {!isLoading &&
-                asyncError === null &&
-                virtualWindow !== null &&
-                virtualWindow.offsetTop > 0 ? (
-                  <Box ariaHidden style={{ height: virtualWindow.offsetTop, flexShrink: 0 }} />
+                {showsOptions && rows.spaceBefore > 0 ? (
+                  <Box ariaHidden style={{ height: rows.spaceBefore, flexShrink: 0 }} />
                 ) : null}
 
-                {!isLoading && asyncError === null
-                  ? visibleOptions.map(({ option, idx }) => {
+                {showsOptions
+                  ? rows.indices.map((idx) => {
+                      const option = state.filteredOptions[idx];
                       if (option === undefined) {
                         return null;
                       }
@@ -791,15 +897,16 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                       const isHighlighted = idx === state.activeIndex;
                       let optionBg = "transparent";
                       if (isHighlighted) {
-                        optionBg = schemeTokens.ramps.neutral.step4;
+                        optionBg = TonalFillResolver.resolve(schemeTokens, "medium");
                       } else if (isSelected) {
-                        optionBg = schemeTokens.ramps.neutral.step3;
+                        optionBg = TonalFillResolver.resolve(schemeTokens);
                       }
 
                       return (
                         <PressablePrimitive
                           ariaSelected={isSelected}
                           disabled={isItemDisabled}
+                          id={`${listboxId}-option-${toIdPart(option.value)}`}
                           key={option.value}
                           onHoverIn={() => {
                             controller.setActiveIndex(idx, isItemDisabled);
@@ -820,16 +927,25 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                             gap: tokens.spacing["2"] ?? 8,
                             paddingInline: tokens.spacing["2.5"] ?? 10,
                             paddingBlock: tokens.spacing["1.5"] ?? 6,
-                            borderRadius: tokens.radii.sm,
+                            borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+                              tokens,
+                              "popoverRadius",
+                              tokens.radii.md,
+                              tokens.spacing["1.5"] ?? 6,
+                            ),
                             borderWidth: 0,
+                            boxSizing: "border-box",
+                            height: rows.isWindowed ? rowHeight : undefined,
+                            flexShrink: 0,
                             backgroundColor: optionBg,
-                            opacity: isItemDisabled ? 0.5 : 1,
+                            opacity: isItemDisabled ? config.interaction.disabledOpacity : 1,
                             textAlign: "start",
                             width: "100%",
                             transition: reducedMotion
                               ? undefined
                               : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                           }}
+                          tabIndex={-1}
                           testId={
                             props.testId !== undefined
                               ? `${props.testId}-option-${option.value}`
@@ -837,9 +953,13 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                           }
                           type="button"
                         >
-                          <Box as="span" style={{ display: "flex", flexDirection: "column" }}>
+                          <Box
+                            as="span"
+                            style={{ display: "flex", flexDirection: "column", minWidth: 0 }}
+                          >
                             <TextPrimitive
                               as="span"
+                              numberOfLines={rows.isWindowed ? 1 : undefined}
                               style={{
                                 fontFamily,
                                 fontSize: tokens.typography.sm.fontSize,
@@ -857,6 +977,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                             {option.description !== undefined ? (
                               <TextPrimitive
                                 as="span"
+                                numberOfLines={rows.isWindowed ? 1 : undefined}
                                 style={{
                                   fontFamily,
                                   fontSize: tokens.typography.xs.fontSize,
@@ -872,7 +993,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                             <Icon
                               color={schemeTokens.ramps[tone].step11}
                               name="check-lg"
-                              size={14}
+                              size="sm"
                             />
                           ) : null}
                         </PressablePrimitive>
@@ -880,20 +1001,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                     })
                   : null}
 
-                {!isLoading &&
-                asyncError === null &&
-                virtualWindow !== null &&
-                virtualWindow.endIndex < state.filteredOptions.length - 1 ? (
-                  <Box
-                    ariaHidden
-                    style={{
-                      height: Math.max(
-                        0,
-                        virtualWindow.totalHeight - (virtualWindow.endIndex + 1) * virtualRowHeight,
-                      ),
-                      flexShrink: 0,
-                    }}
-                  />
+                {showsOptions && rows.spaceAfter > 0 ? (
+                  <Box ariaHidden style={{ height: rows.spaceAfter, flexShrink: 0 }} />
                 ) : null}
 
                 {showCreateRow ? (
@@ -908,7 +1017,12 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                       gap: tokens.spacing["1.5"] ?? 6,
                       paddingInline: tokens.spacing["2.5"] ?? 10,
                       paddingBlock: tokens.spacing["1.5"] ?? 6,
-                      borderRadius: tokens.radii.sm,
+                      borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+                        tokens,
+                        "popoverRadius",
+                        tokens.radii.md,
+                        tokens.spacing["1.5"] ?? 6,
+                      ),
                       borderWidth: 0,
                       backgroundColor: "transparent",
                       color: schemeTokens.ramps[tone].step11,
@@ -918,7 +1032,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                     testId={props.testId !== undefined ? `${props.testId}-create` : undefined}
                     type="button"
                   >
-                    <Icon name="plus-lg" size={14} />
+                    <Icon name="plus-lg" size="sm" />
                     <TextPrimitive
                       as="span"
                       style={{
@@ -934,7 +1048,10 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
               </Box>
             </ScrollViewPrimitive>
           </SurfaceFrame>
-        </MotionView>
+        </AnchoredPanel>
+      ) : null}
+      {props.style?.minWidth === undefined ? (
+        <MinimumWidth width={TextScaleResolver.resolveRoom(tokens, 240)} />
       ) : null}
     </Box>
   );

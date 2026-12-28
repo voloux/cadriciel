@@ -1,12 +1,18 @@
-import { BaseController, PhoneFormatter } from "@voloux/ui/core";
+import {
+  BaseController,
+  isComposingKeyEvent,
+  PhoneFormatter,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { PhoneInputModel } from "../models/phone_input_model.js";
-import { formatPhoneDisplay } from "../utils/format_phone_display.js";
+import { readPhoneEntry } from "../utils/read_phone_entry.js";
 
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { PhoneCountry } from "../types/phone_country.js";
+import type { PhoneEntry } from "../types/phone_entry.js";
 import type { PhoneInputChange } from "../types/phone_input_change.js";
 import type { PhoneInputState } from "../types/phone_input_state.js";
 import type { PhoneInputSyncOptions } from "../types/phone_input_sync_options.js";
@@ -47,25 +53,45 @@ export class PhoneInputController extends BaseController<PhoneInputState, PhoneI
     this.model.syncExternal(options);
   }
 
-  emitChange(rawInput: string, country: PhoneCountry): void {
-    const formatted = formatPhoneDisplay(rawInput, country.dialCode);
+  #commitEntry({ country, formatted }: PhoneEntry): void {
+    const { dialCode, code: countryCode } = country;
     this.model.setValue(formatted);
-    const normalized = PhoneFormatter.normalizePhoneE164(rawInput, country.dialCode);
-    this.#onChange?.(formatted, normalized.e164, {
-      formatted,
-      e164: normalized.e164,
-      valid: normalized.valid,
-      countryCode: country.code,
-      dialCode: country.dialCode,
-    });
+    // Both come from the text that is shown, so that nobody sends another number than they see.
+    const { e164, valid } = PhoneFormatter.normalizePhoneE164(formatted, dialCode);
+    this.#onChange?.(formatted, e164, { formatted, e164, valid, countryCode, dialCode });
   }
 
-  handleInputChange(nextText: string, selectedCountry: PhoneCountry): void {
+  #changeCountry(country: PhoneCountry): void {
+    this.model.setCountryCode(country.code);
+    this.#onCountryChange?.(country);
+  }
+
+  /** Returns the country whose calling code was typed or pasted, and has left the text. */
+  handleInputChange(
+    nextText: string,
+    selectedCountry: PhoneCountry,
+    countries: readonly PhoneCountry[] = [],
+  ): PhoneCountry | null {
     const state = this.getState();
     if (state.disabled || state.readOnly) {
-      return;
+      return null;
     }
-    this.emitChange(nextText, selectedCountry);
+    const isCountryFixed = state.controlledCountryCode && this.#onCountryChange === undefined;
+    const entry = readPhoneEntry(
+      nextText,
+      state.value,
+      selectedCountry,
+      isCountryFixed ? [] : countries,
+    );
+    const isOtherCountry = entry.country.code !== selectedCountry.code;
+    if (isOtherCountry) {
+      this.#changeCountry(entry.country);
+    }
+    // Characters that are not part of a number are dropped.
+    if (isOtherCountry || entry.formatted !== state.value) {
+      this.#commitEntry(entry);
+    }
+    return entry.namesCountry ? entry.country : null;
   }
 
   closePicker(): void {
@@ -77,12 +103,13 @@ export class PhoneInputController extends BaseController<PhoneInputState, PhoneI
     DomInteractionController.focusDomElement(triggerNode);
   }
 
-  handleTogglePicker(): void {
+  /** The picker opens at the selected country, whose position is `selectedIndex`. */
+  handleTogglePicker(selectedIndex = 0): void {
     const state = this.getState();
     if (state.disabled || state.readOnly) {
       return;
     }
-    this.model.setPickerOpen(!state.pickerOpen, false);
+    this.model.setPickerOpen(!state.pickerOpen, false, selectedIndex);
   }
 
   handleSelectCountry(country: PhoneCountry, triggerNode: unknown): void {
@@ -90,10 +117,11 @@ export class PhoneInputController extends BaseController<PhoneInputState, PhoneI
     if (state.disabled || state.readOnly) {
       return;
     }
-    this.model.setCountryCode(country.code);
     this.dismissPicker(triggerNode);
-    this.#onCountryChange?.(country);
-    this.emitChange(state.value, country);
+    if (country.code !== state.countryCode) {
+      this.#changeCountry(country);
+      this.#commitEntry(readPhoneEntry(state.value, "", country, []));
+    }
   }
 
   handlePickerKeyDown(
@@ -102,7 +130,13 @@ export class PhoneInputController extends BaseController<PhoneInputState, PhoneI
     triggerNode: unknown,
   ): void {
     const state = this.getState();
-    if (state.disabled || state.readOnly || !state.pickerOpen) {
+    if (
+      state.disabled ||
+      state.readOnly ||
+      !state.pickerOpen ||
+      isComposingKeyEvent(event) ||
+      isBrowserShortcut(event)
+    ) {
       return;
     }
     if (event.key === "Escape") {
@@ -127,9 +161,9 @@ export class PhoneInputController extends BaseController<PhoneInputState, PhoneI
       return;
     }
     if (event.key === "Enter") {
+      event.preventDefault();
       const chosen = filteredCountries[state.activeOptionIndex];
       if (chosen !== undefined) {
-        event.preventDefault();
         this.handleSelectCountry(chosen, triggerNode);
       }
     }
@@ -138,9 +172,10 @@ export class PhoneInputController extends BaseController<PhoneInputState, PhoneI
   handleTriggerKeyDown(
     event: { readonly key: string; readonly preventDefault: () => void },
     searchNode: unknown,
+    selectedIndex = 0,
   ): void {
     const state = this.getState();
-    if (state.disabled || state.readOnly) {
+    if (state.disabled || state.readOnly || isBrowserShortcut(event)) {
       return;
     }
     if (event.key === "Escape" && state.pickerOpen) {
@@ -151,7 +186,7 @@ export class PhoneInputController extends BaseController<PhoneInputState, PhoneI
       if (state.pickerOpen) {
         DomInteractionController.focusDomElement(searchNode);
       } else {
-        this.model.setPickerOpen(true, false);
+        this.model.setPickerOpen(true, false, selectedIndex);
       }
     }
   }

@@ -9,6 +9,7 @@ import { RichTextEngineController } from "@voloux/ui/core";
 import {
   RichTextInputPrimitive,
   RichTextInputPrimitiveController,
+  RichTextInputStyleResolver,
   richTextInputMode,
 } from "../../../../../dist/primitives/components/rich-text-input-primitive/index.web.js";
 
@@ -95,6 +96,26 @@ await describe("RichTextInputPrimitive", async () => {
     } finally {
       docTree.unmount();
     }
+  });
+
+  await it("keeps the size of its blocks where fields need larger text", () => {
+    const root = RichTextInputStyleResolver.resolveRootTextSize({ fontSize: 15, padding: 4 });
+    // Browsers decide by the size of the root whether they zoom into the editor.
+    assert.deepEqual(root, {
+      "--vx-rich-text-size": "15px",
+      fontSize: "max(15px, var(--vx-field-text-min, 0px))",
+      padding: 4,
+    });
+    assert.deepEqual(RichTextInputStyleResolver.resolveRootTextSize({ padding: 4 }), {
+      padding: 4,
+    });
+    for (const type of ["paragraph", "quote", "bullet", "ordered", "task"] as const) {
+      const { fontSize } = RichTextInputStyleResolver.blockStyle(type, 0, TEST_THEME, true);
+      assert.equal(fontSize, "var(--vx-rich-text-size, inherit)", type);
+    }
+    // A size that depends on the container is not taken twice.
+    const relative = RichTextInputStyleResolver.resolveRootTextSize({ fontSize: "1.2em" });
+    assert.deepEqual(relative, { fontSize: "max(1.2em, var(--vx-field-text-min, 0px))" });
   });
 
   await it("exposes web mode and RichTextInputPrimitiveController key/caret/bullet helpers", () => {

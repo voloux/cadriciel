@@ -1,6 +1,6 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -8,6 +8,7 @@ import {
   MeasuredView,
   MediaPrimitive,
   PressablePrimitive,
+  ScrimCutout,
   TextPrimitive,
   VectorCanvas,
 } from "@voloux/ui/primitives";
@@ -89,11 +90,9 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
     },
   );
 
-  const handleDoubleTapViewport = useCallback((): void => {
-    controller.handleDoubleTapViewport(onCropChange);
-  }, [controller, onCropChange]);
-
-  const viewportDoubleTap = useDoubleTap({ onDoubleTap: handleDoubleTapViewport });
+  useEffect(() => {
+    controller.reportAdjustedCrop(onCropChange);
+  });
 
   const pinchPan = usePinchPanZoom({
     zoom: state.activeZoom,
@@ -107,7 +106,17 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
     onPanChange: (nextX, nextY) => {
       controller.handlePanChange(nextX, nextY, onCropChange);
     },
-    onDoubleTap: handleDoubleTapViewport,
+    limitPan: (pan, zoom) => controller.limitPan(pan, zoom),
+    onDoubleTap: (_clientX, _clientY, anchor) => {
+      controller.handleDoubleTapViewport(onCropChange, anchor);
+    },
+  });
+
+  const viewportDoubleTap = useDoubleTap({
+    enabled: !pinchPan.isEnabled,
+    onDoubleTap: () => {
+      controller.handleDoubleTapViewport(onCropChange);
+    },
   });
 
   const frameResizeHandle = useResizeHandle({
@@ -182,12 +191,19 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
               controller.setViewportFocused(false);
             }}
             onClick={(event) => {
-              viewportDoubleTap.handleTap(event);
+              // A double click on a corner resets the frame.
+              if (!NestedEventGuard.isFromControl(event)) {
+                viewportDoubleTap.handleTap(event);
+              }
             }}
             onFocus={(event) => {
               controller.handleViewportFocus(event, shouldShowFocusRing());
             }}
             onKeyDown={(event) => {
+              // A key shows the ring of a picture that a press has focused.
+              if (shouldShowFocusRing()) {
+                controller.handleViewportFocus(event, true);
+              }
               controller.handleViewportKeyDown(event, onCropChange, (haptic) => {
                 tactile.trigger(haptic);
               });
@@ -211,6 +227,9 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
                 alt={alt}
                 height="100%"
                 objectFit="cover"
+                onLoad={(naturalSize) => {
+                  controller.handlePictureLoad(naturalSize);
+                }}
                 src={src}
                 style={styles.imageStyle}
                 testId={testId !== undefined ? `${testId}-image` : undefined}
@@ -218,7 +237,8 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
               />
             </Box>
 
-            <Box
+            <ScrimCutout
+              color={styles.scrimColor}
               style={styles.maskStyle}
               testId={testId !== undefined ? `${testId}-mask` : undefined}
             >
@@ -254,6 +274,9 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
                           focusControl(handleId);
                         }}
                         onKeyDown={(event) => {
+                          if (shouldShowFocusRing()) {
+                            controller.setFocusedControl(handleId);
+                          }
                           controller.handleCornerKeyDown(
                             corner,
                             event,
@@ -312,7 +335,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
                       </Box>
                     );
                   })}
-            </Box>
+            </ScrimCutout>
 
             {(state.isResizingFrame || frameResizeHandle.showHud) && showDimensionHud ? (
               <Box
@@ -388,7 +411,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
             testId={testId !== undefined ? `${testId}-zoom-out` : undefined}
             type="button"
           >
-            <Icon color={styles.foregroundColor} name="dash-lg" size={14} />
+            <Icon color={styles.foregroundColor} name="dash-lg" size="sm" />
           </PressablePrimitive>
 
           <TextPrimitive
@@ -430,7 +453,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
             testId={testId !== undefined ? `${testId}-zoom-in` : undefined}
             type="button"
           >
-            <Icon color={styles.foregroundColor} name="plus-lg" size={14} />
+            <Icon color={styles.foregroundColor} name="plus-lg" size="sm" />
           </PressablePrimitive>
         </Box>
 
@@ -464,7 +487,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
             testId={testId !== undefined ? `${testId}-rotate` : undefined}
             type="button"
           >
-            <Icon color={styles.foregroundColor} name="arrow-clockwise" size={14} />
+            <Icon color={styles.foregroundColor} name="arrow-clockwise" size="sm" />
           </PressablePrimitive>
 
           <PressablePrimitive

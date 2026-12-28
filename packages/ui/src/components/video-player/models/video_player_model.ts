@@ -19,10 +19,9 @@ export class VideoPlayerModel extends MediaPlaybackModel {
       reducedMotion: false,
       isRtl: false,
     };
-    const safeDuration = VideoPlayerModel.#resolveDuration(resolved.durationSec, null);
-    const initialTime = Number.isFinite(resolved.initialTimeSec)
-      ? Math.min(safeDuration, Math.max(0, resolved.initialTimeSec))
-      : 0;
+    const startTime = VideoPlayerModel.#resolveStart(resolved.initialTimeSec);
+    const safeDuration = VideoPlayerModel.#resolveDuration(resolved.durationSec, null, startTime);
+    const initialTime = Math.min(safeDuration, startTime);
     const initialVolume = resolved.muted ? 0 : 1;
 
     super(safeDuration);
@@ -38,6 +37,9 @@ export class VideoPlayerModel extends MediaPlaybackModel {
       seeking: false,
       mediaDurationSec: null,
       captionsOn: resolved.captionsEnabled,
+      captionCue: "",
+      syncedSrcProp: resolved.src,
+      syncedTimeProp: resolved.initialTimeSec,
       syncedMutedProp: resolved.muted,
       syncedCaptionsProp: resolved.captionsEnabled,
       syncedRateProp: resolved.playbackRate,
@@ -46,6 +48,7 @@ export class VideoPlayerModel extends MediaPlaybackModel {
       isSpeedBoost: false,
       seekFlash: null,
       isFullscreen: false,
+      width: 0,
       showRemaining: false,
       hudHovered: false,
       seekHovered: false,
@@ -56,12 +59,19 @@ export class VideoPlayerModel extends MediaPlaybackModel {
     this.syncStateSilent(() => this.#videoState);
   }
 
+  static #resolveStart(initialTimeSec: number): number {
+    return Number.isFinite(initialTimeSec) ? Math.max(0, initialTimeSec) : 0;
+  }
+
   static #resolveDuration(
     explicitDurationSec: number | undefined,
     mediaDurationSec: number | null,
+    currentTime: number,
   ): number {
     const requested =
-      explicitDurationSec ?? mediaDurationSec ?? videoPlayerDefaults.fallbackDurationSec;
+      explicitDurationSec ??
+      // The length of a file is known late, but it is no shorter than the time at which it starts.
+      Math.max(mediaDurationSec ?? videoPlayerDefaults.fallbackDurationSec, currentTime);
     return Number.isFinite(requested) ? Math.max(1, requested) : 1;
   }
 
@@ -85,10 +95,22 @@ export class VideoPlayerModel extends MediaPlaybackModel {
   syncOptions(options: VideoPlayerOptions): void {
     const prev = this.#videoState;
     this.#explicitDurationSec = options.durationSec;
+    const isOtherFile = prev.syncedSrcProp !== options.src;
+    let nextTime = prev.currentTime;
+    if (isOtherFile) {
+      // Another file starts at its beginning, or at the time that comes with it.
+      nextTime = Object.is(prev.syncedTimeProp, options.initialTimeSec)
+        ? 0
+        : VideoPlayerModel.#resolveStart(options.initialTimeSec);
+    }
     const nextDuration = VideoPlayerModel.#resolveDuration(
       options.durationSec,
       prev.mediaDurationSec,
+      nextTime,
     );
+    if (isOtherFile) {
+      nextTime = Math.min(nextDuration, nextTime);
+    }
 
     let nextMuted = prev.muted;
     let nextVolume = prev.volume;
@@ -109,10 +131,13 @@ export class VideoPlayerModel extends MediaPlaybackModel {
 
     if (
       prev.duration === nextDuration &&
+      prev.currentTime === nextTime &&
       prev.muted === nextMuted &&
       prev.volume === nextVolume &&
       prev.captionsOn === nextCaptionsOn &&
       Object.is(prev.playbackRate, nextRate) &&
+      prev.syncedSrcProp === options.src &&
+      Object.is(prev.syncedTimeProp, options.initialTimeSec) &&
       prev.syncedMutedProp === options.muted &&
       prev.syncedCaptionsProp === options.captionsEnabled &&
       Object.is(prev.syncedRateProp, options.playbackRate) &&
@@ -125,10 +150,13 @@ export class VideoPlayerModel extends MediaPlaybackModel {
     const next = VideoPlayerModel.#composeState({
       ...prev,
       duration: nextDuration,
+      currentTime: nextTime,
       muted: nextMuted,
       volume: nextVolume,
       captionsOn: nextCaptionsOn,
       playbackRate: nextRate,
+      syncedSrcProp: options.src,
+      syncedTimeProp: options.initialTimeSec,
       syncedMutedProp: options.muted,
       syncedCaptionsProp: options.captionsEnabled,
       syncedRateProp: options.playbackRate,
@@ -179,7 +207,7 @@ export class VideoPlayerModel extends MediaPlaybackModel {
     if (!Number.isFinite(duration) || duration <= 0) {
       return;
     }
-    const resolved = VideoPlayerModel.#resolveDuration(this.#explicitDurationSec, duration);
+    const resolved = VideoPlayerModel.#resolveDuration(this.#explicitDurationSec, duration, 0);
     if (this.#videoState.mediaDurationSec === duration && this.#videoState.duration === resolved) {
       return;
     }
@@ -214,6 +242,20 @@ export class VideoPlayerModel extends MediaPlaybackModel {
       return;
     }
     this.#commitPatch({ captionsOn });
+  }
+
+  setCaptionCue(captionCue: string): void {
+    if (this.#videoState.captionCue === captionCue) {
+      return;
+    }
+    this.#commitPatch({ captionCue });
+  }
+
+  setWidth(width: number): void {
+    if (this.#videoState.width === width) {
+      return;
+    }
+    this.#commitPatch({ width });
   }
 
   setScrubFocused(scrubFocused: boolean): void {

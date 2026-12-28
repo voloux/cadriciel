@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
-import { composeRefs, GesturePhysicsController, useMvcController } from "@voloux/ui/core";
+import { GesturePhysicsController, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   Icon,
   MeasuredView,
-  PortalPrimitive,
   PressablePrimitive,
   TextPrimitive,
   useOutsidePress,
@@ -19,13 +18,21 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
-import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import {
+  AnchoredPanel,
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
+  IconSlot,
+  TextSlot,
+} from "../../../shared/index.js";
 import { BreadcrumbsController } from "../controllers/breadcrumbs_controller.js";
 import { BreadcrumbsStyleResolver } from "../styles/breadcrumbs_style_resolver.js";
-import { getBreadcrumbItemKey } from "../utils/get_breadcrumb_item_key.js";
+import { getBreadcrumbItemKeys } from "../utils/get_breadcrumb_item_keys.js";
 
 import type { ReactElement } from "react";
 
@@ -44,29 +51,42 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
 
-  const navRef = useRef<unknown>(null);
   const ellipsisRef = useRef<unknown>(null);
+  const ellipsisAnchorRef = useRef<unknown>(null);
   const ellipsisButtonRef = useRef<unknown>(null);
   const menuRef = useRef<unknown>(null);
   const hiddenItemRefs = useRef<unknown[]>([]);
   const outsidePressRefs = useMemo(() => [ellipsisRef, menuRef], []);
 
-  const measuredFit = useOverflowMeasure({
-    containerRef: navRef,
-    itemCount: props.items.length,
-    estimatedItemWidthPx: 110,
-    overflowButtonWidthPx: 40,
-    gapPx: tokens.spacing["1.5"] ?? 6,
-    enabled: props.maxItems === undefined && props.items.length > 3,
+  const itemGap = tokens.spacing["1.5"] ?? 6;
+  const leadingCount = Math.max(1, props.itemsBeforeCollapse ?? 1);
+  const itemKeys = getBreadcrumbItemKeys(props.items);
+  const measureKeys = props.items.map(
+    (item, index) =>
+      `${itemKeys[index] ?? ""}:${item.label}:${String(tokens.typography.sm.fontSize)}`,
+  );
+  const overflow = useOverflowMeasure({
+    // The first page stays, then the current one and those closest to it.
+    itemKeys: [
+      ...measureKeys.slice(0, leadingCount),
+      ...measureKeys.slice(leadingCount).toReversed(),
+    ],
+    gap: itemGap,
+    overflowButtonWidth:
+      BreadcrumbsStyleResolver.resolveEllipsisWidth(tokens) +
+      itemGap +
+      BreadcrumbsStyleResolver.resolveSeparatorSize(tokens),
   });
-  const effectiveMaxItems =
-    props.maxItems ?? (measuredFit < props.items.length ? Math.max(2, measuredFit) : undefined);
+  const fittingCount = Math.max(2, overflow.visibleCount);
+  const isTooWide = props.maxItems === undefined && fittingCount < props.items.length;
 
   const modelOptions = {
     items: props.items,
-    maxItems: effectiveMaxItems,
+    maxItems: isTooWide ? fittingCount : props.maxItems,
     itemsBeforeCollapse: props.itemsBeforeCollapse,
-    itemsAfterCollapse: props.itemsAfterCollapse,
+    itemsAfterCollapse:
+      props.itemsAfterCollapse ??
+      (isTooWide ? Math.max(1, fittingCount - leadingCount) : undefined),
   };
 
   const [state, controller] = useMvcController<BreadcrumbsState, BreadcrumbsController>(
@@ -94,13 +114,13 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
     }
   }, [controller, state.menuOpen]);
 
-  const floatingPosition = useFloatingPosition({
+  const menuPosition = useAnchoredPanel({
+    anchorRef: ellipsisAnchorRef,
     open: state.menuOpen,
-    anchorRect: state.anchorRect,
-    floatingRect: state.floatingRect,
-    placement: writingDirection === "rtl" ? "bottom-end" : "bottom-start",
+    align: "start",
+    direction: writingDirection,
     offset: tokens.spacing["1"] ?? 4,
-    padding: 8,
+    zIndex: config.layout.zIndex.popover,
   });
 
   const navStyle = useMemo(
@@ -109,7 +129,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
   );
   const weights = BreadcrumbsStyleResolver.resolveFontWeights(config);
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
-  const itemRadius = BreadcrumbsStyleResolver.resolveHiddenItemRadius(tokens, config);
+  const itemRadius = BreadcrumbsStyleResolver.resolveHiddenItemRadius(tokens);
 
   const renderSeparator = (): ReactElement => (
     <Box
@@ -121,15 +141,28 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
         flexShrink: 0,
       }}
     >
-      {props.separator ?? (
-        <Icon color={schemeTokens.foregroundMuted} name={chevronName} size={14} />
-      )}
+      <TextSlot
+        content={
+          props.separator ?? (
+            <Icon
+              color={schemeTokens.foregroundMuted}
+              mirrorInRtl={false}
+              name={chevronName}
+              size={BreadcrumbsStyleResolver.resolveSeparatorSize(tokens)}
+            />
+          )
+        }
+        style={{ fontFamily: uiFontFamily, fontSize: tokens.typography.sm.fontSize }}
+      />
     </Box>
   );
 
-  const renderBreadcrumbNode = (item: BreadcrumbItem, isTerminal: boolean): ReactElement => {
-    const itemTestId =
-      props.testId !== undefined ? `${props.testId}-item-${getBreadcrumbItemKey(item)}` : undefined;
+  const renderBreadcrumbNode = (
+    item: BreadcrumbItem,
+    itemKey: string,
+    isTerminal: boolean,
+  ): ReactElement => {
+    const itemTestId = props.testId !== undefined ? `${props.testId}-item-${itemKey}` : undefined;
 
     if (isTerminal) {
       return (
@@ -139,13 +172,14 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
             display: "inline-flex",
             flexDirection: "row",
             alignItems: "center",
+            flexShrink: 1,
             gap: tokens.spacing["1"] ?? 4,
           }}
           testId={itemTestId}
         >
           {item.icon !== undefined ? (
             <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-              {item.icon}
+              <IconSlot icon={item.icon} size="sm" />
             </TextPrimitive>
           ) : null}
           <TextPrimitive
@@ -165,11 +199,11 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
     }
 
     if (item.href !== undefined || item.onPress !== undefined) {
-      const itemKey = getBreadcrumbItemKey(item);
       const isHovered = state.hoveredKey === itemKey;
       const linkColor = isHovered ? schemeTokens.foreground : schemeTokens.foregroundMuted;
       return (
         <PressablePrimitive
+          expandHitTarget
           href={item.href}
           onHoverIn={() => {
             controller.setHoveredKey(itemKey);
@@ -184,6 +218,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
             display: "inline-flex",
             flexDirection: "row",
             alignItems: "center",
+            flexShrink: 1,
             gap: tokens.spacing["1"] ?? 4,
             borderWidth: 0,
             backgroundColor: "transparent",
@@ -199,7 +234,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
         >
           {item.icon !== undefined ? (
             <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-              {item.icon}
+              <IconSlot icon={item.icon} size="sm" />
             </TextPrimitive>
           ) : null}
           <TextPrimitive
@@ -227,13 +262,14 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
           display: "inline-flex",
           flexDirection: "row",
           alignItems: "center",
+          flexShrink: 1,
           gap: tokens.spacing["1"] ?? 4,
         }}
         testId={itemTestId}
       >
         {item.icon !== undefined ? (
           <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
-            {item.icon}
+            <IconSlot icon={item.icon} size="sm" />
           </Box>
         ) : null}
         <TextPrimitive
@@ -252,6 +288,21 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
     );
   };
 
+  const renderItem = (item: BreadcrumbItem, index: number, isTerminal: boolean): ReactElement => (
+    <Box as="li" key={itemKeys[index]} style={{ display: "inline-flex", flexShrink: 1 }}>
+      <MeasuredView
+        measureKey={measureKeys[index]}
+        onMeasure={(rect) => {
+          overflow.measureItem(measureKeys[index] ?? "", rect);
+        }}
+        style={{ display: "inline-flex", flexDirection: "row", alignItems: "center", gap: itemGap }}
+      >
+        {renderBreadcrumbNode(item, itemKeys[index] ?? "", isTerminal)}
+        {!isTerminal ? renderSeparator() : null}
+      </MeasuredView>
+    </Box>
+  );
+
   const hasHidden = state.hiddenItems.length > 0;
   const lastOverallIndex = props.items.length - 1;
 
@@ -261,126 +312,52 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
       as="nav"
       dir={writingDirection}
       id={props.id}
-      ref={composeRefs(props.ref, navRef)}
+      ref={props.ref}
       style={navStyle}
       testId={props.testId}
     >
-      <Box
-        as="ol"
-        style={{
-          margin: 0,
-          padding: 0,
-          listStyle: "none",
-          display: "flex",
-          flexDirection: "row",
-          flexWrap: "wrap",
-          alignItems: "center",
-          gap: tokens.spacing["1.5"] ?? 6,
-        }}
-      >
-        {state.leadingItems.map((item, idx) => {
-          const isTerminal = !hasHidden && idx === lastOverallIndex;
-          return (
+      <MeasuredView onMeasure={overflow.measureContainer} style={{ flex: 1, minWidth: 0 }}>
+        <Box
+          as="ol"
+          style={{
+            margin: 0,
+            padding: 0,
+            listStyle: "none",
+            display: "flex",
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: itemGap,
+          }}
+        >
+          {state.leadingItems.map((item, idx) =>
+            renderItem(item, idx, !hasHidden && idx === lastOverallIndex),
+          )}
+
+          {hasHidden ? (
             <Box
               as="li"
-              key={`lead-${getBreadcrumbItemKey(item)}`}
+              ref={ellipsisRef}
               style={{
+                position: "relative",
                 display: "inline-flex",
                 flexDirection: "row",
                 alignItems: "center",
-                gap: tokens.spacing["1.5"] ?? 6,
+                gap: itemGap,
               }}
             >
-              {renderBreadcrumbNode(item, isTerminal)}
-              {!isTerminal ? renderSeparator() : null}
-            </Box>
-          );
-        })}
-
-        {hasHidden ? (
-          <Box
-            as="li"
-            ref={ellipsisRef}
-            style={{
-              position: "relative",
-              display: "inline-flex",
-              flexDirection: "row",
-              alignItems: "center",
-              gap: tokens.spacing["1.5"] ?? 6,
-            }}
-          >
-            <MeasuredView
-              onMeasure={(rect) => {
-                controller.setAnchorRect(rect);
-              }}
-              style={{ display: "inline-flex" }}
-            >
-              <PressablePrimitive
-                ariaExpanded={state.menuOpen}
-                ariaHasPopup="menu"
-                ariaLabel={props.collapseLabel ?? messages.moreActions}
-                expandHitTarget
-                onHoverIn={() => {
-                  controller.setEllipsisHovered(true);
-                }}
-                onHoverOut={() => {
-                  controller.setEllipsisHovered(false);
-                }}
-                onKeyDown={(event) => {
-                  controller.handleMenuKeyDown(event, {
-                    ellipsisButtonNode: ellipsisButtonRef.current,
-                    hiddenItemNodes: hiddenItemRefs.current,
-                    onHaptic: tactile.trigger,
-                  });
-                }}
-                onPress={() => {
-                  controller.toggleMenu(tactile.trigger);
-                }}
-                ref={ellipsisButtonRef}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  minWidth: 28,
-                  height: 24,
-                  paddingInline: tokens.spacing["1"] ?? 4,
-                  borderRadius: tokens.radii.sm,
-                  borderWidth: 0,
-                  backgroundColor:
-                    state.menuOpen || state.ellipsisHovered
-                      ? schemeTokens.ramps.neutral.step3
-                      : "transparent",
-                  color:
-                    state.menuOpen || state.ellipsisHovered
-                      ? schemeTokens.foreground
-                      : schemeTokens.foregroundMuted,
-                  transition: !isMotionReduced
-                    ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
-                    : undefined,
-                }}
-                testId={props.testId !== undefined ? `${props.testId}-ellipsis` : undefined}
-                type="button"
-              >
-                <Icon
-                  color={
-                    state.menuOpen || state.ellipsisHovered
-                      ? schemeTokens.foreground
-                      : schemeTokens.foregroundMuted
-                  }
-                  name="three-dots"
-                  size={16}
-                />
-              </PressablePrimitive>
-            </MeasuredView>
-
-            {state.menuOpen ? (
-              <PortalPrimitive
-                layer={config.layout.zIndex.popover}
-                onRequestClose={handleCloseMenu}
-                visible={state.menuOpen}
-              >
-                <Box
-                  ariaLabel={props.collapseLabel ?? "Hidden breadcrumbs"}
+              <Box ref={ellipsisAnchorRef} style={{ position: "relative", display: "inline-flex" }}>
+                <PressablePrimitive
+                  ariaExpanded={state.menuOpen}
+                  ariaHasPopup="menu"
+                  ariaLabel={props.collapseLabel ?? messages.breadcrumbsOverflow}
+                  expandHitTarget
+                  onHoverIn={() => {
+                    controller.setEllipsisHovered(true);
+                  }}
+                  onHoverOut={() => {
+                    controller.setEllipsisHovered(false);
+                  }}
                   onKeyDown={(event) => {
                     controller.handleMenuKeyDown(event, {
                       ellipsisButtonNode: ellipsisButtonRef.current,
@@ -388,138 +365,180 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                       onHaptic: tactile.trigger,
                     });
                   }}
-                  ref={menuRef}
-                  role="menu"
+                  onPress={() => {
+                    controller.toggleMenu(tactile.trigger);
+                  }}
+                  ref={ellipsisButtonRef}
                   style={{
-                    position: "fixed",
-                    top: floatingPosition.y,
-                    left: floatingPosition.x,
-                    zIndex: config.layout.zIndex.popover,
-                    minWidth: 160,
-                    transformOrigin: writingDirection === "rtl" ? "top right" : "top left",
-                    animation: !isMotionReduced
-                      ? "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    minWidth: BreadcrumbsStyleResolver.resolveEllipsisWidth(tokens),
+                    height: TextScaleResolver.resolveRoom(tokens, 24),
+                    paddingInline: tokens.spacing["1"] ?? 4,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+                    borderWidth: 0,
+                    backgroundColor:
+                      state.menuOpen || state.ellipsisHovered
+                        ? TonalFillResolver.resolve(schemeTokens)
+                        : "transparent",
+                    color:
+                      state.menuOpen || state.ellipsisHovered
+                        ? schemeTokens.foreground
+                        : schemeTokens.foregroundMuted,
+                    transition: !isMotionReduced
+                      ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                       : undefined,
                   }}
-                  testId={props.testId !== undefined ? `${props.testId}-ellipsis-menu` : undefined}
+                  testId={props.testId !== undefined ? `${props.testId}-ellipsis` : undefined}
+                  type="button"
                 >
-                  <MeasuredView
-                    onMeasure={(rect) => {
-                      controller.setFloatingRect(rect);
-                    }}
-                  >
-                    <SurfaceFrame
-                      emphasis="glass"
-                      padding={tokens.spacing["1"] ?? 4}
-                      radius={tokens.radii.lg}
-                      style={{ display: "flex", flexDirection: "column", gap: 0 }}
-                      tier="floating"
-                      tone="neutral"
+                  <Icon
+                    color={
+                      state.menuOpen || state.ellipsisHovered
+                        ? schemeTokens.foreground
+                        : schemeTokens.foregroundMuted
+                    }
+                    name="three-dots"
+                    size="md"
+                  />
+                </PressablePrimitive>
+
+                {state.menuOpen ? (
+                  <AnchoredPanel onRequestClose={handleCloseMenu} position={menuPosition}>
+                    <Box
+                      ariaLabel={props.collapseLabel ?? messages.breadcrumbsOverflow}
+                      onKeyDown={(event) => {
+                        controller.handleMenuKeyDown(event, {
+                          ellipsisButtonNode: ellipsisButtonRef.current,
+                          hiddenItemNodes: hiddenItemRefs.current,
+                          onHaptic: tactile.trigger,
+                        });
+                      }}
+                      ref={menuRef}
+                      role="menu"
+                      style={{ minWidth: 160 }}
+                      testId={
+                        props.testId !== undefined ? `${props.testId}-ellipsis-menu` : undefined
+                      }
                     >
-                      {state.hiddenItems.map((hiddenItem, hiddenIdx) => {
-                        const hiddenKey = getBreadcrumbItemKey(hiddenItem);
-                        const isHiddenHovered = state.hoveredHiddenKey === hiddenKey;
-                        return (
-                          <PressablePrimitive
-                            href={hiddenItem.href}
-                            key={`hidden-${hiddenKey}`}
-                            onFocus={() => {
-                              controller.setFocusedHiddenIndex(hiddenIdx);
-                            }}
-                            onHoverIn={() => {
-                              controller.hoverHiddenItem(hiddenKey, hiddenIdx);
-                            }}
-                            onHoverOut={() => {
-                              controller.clearHoveredHiddenKey(hiddenKey);
-                            }}
-                            onKeyDown={(event) => {
-                              controller.handleMenuKeyDown(event, {
-                                ellipsisButtonNode: ellipsisButtonRef.current,
-                                hiddenItemNodes: hiddenItemRefs.current,
-                                onHaptic: tactile.trigger,
-                              });
-                            }}
-                            onPress={() => {
-                              controller.pressHiddenBreadcrumb(hiddenItem, {
-                                ellipsisButtonNode: ellipsisButtonRef.current,
-                                onHaptic: tactile.trigger,
-                              });
-                            }}
-                            ref={(node) => {
-                              hiddenItemRefs.current[hiddenIdx] = node;
-                            }}
-                            role="menuitem"
-                            style={{
-                              display: "flex",
-                              flexDirection: "row",
-                              alignItems: "center",
-                              gap: tokens.spacing["2"] ?? 8,
-                              paddingInline: tokens.spacing["2.5"] ?? 10,
-                              paddingBlock: tokens.spacing["1.5"] ?? 6,
-                              borderRadius: itemRadius,
-                              borderWidth: 0,
-                              backgroundColor: isHiddenHovered
-                                ? schemeTokens.ramps.neutral.step3
-                                : "transparent",
-                              color: schemeTokens.foreground,
-                              textDecoration: "none",
-                              textAlign: "start",
-                              transition: !isMotionReduced
-                                ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
-                                : undefined,
-                            }}
-                            tabIndex={state.focusedHiddenIndex === hiddenIdx ? 0 : -1}
-                            testId={
-                              props.testId !== undefined
-                                ? `${props.testId}-hidden-${hiddenKey}`
-                                : undefined
-                            }
-                            type={hiddenItem.href === undefined ? "button" : undefined}
-                          >
-                            <TextPrimitive
-                              as="span"
-                              style={{
-                                fontFamily: uiFontFamily,
-                                fontSize: tokens.typography.sm.fontSize,
-                                lineHeight: `${tokens.typography.sm.lineHeight}px`,
-                                fontWeight: weights.medium,
-                                color: schemeTokens.foreground,
+                      <SurfaceFrame
+                        emphasis="soft"
+                        padding={tokens.spacing["1"] ?? 4}
+                        radius={ComponentTokenOverrideResolver.resolveRadius(
+                          tokens,
+                          "popoverRadius",
+                          tokens.radii.lg,
+                        )}
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 0,
+                          maxHeight: menuPosition.maxHeight,
+                          overflowY: "auto",
+                          boxSizing: "border-box",
+                          transformOrigin: menuPosition.transformOrigin,
+                          animation: !isMotionReduced
+                            ? "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                            : undefined,
+                        }}
+                        tier="floating"
+                        tone="neutral"
+                      >
+                        {state.hiddenItems.map((hiddenItem, hiddenIdx) => {
+                          const hiddenKey = itemKeys[state.leadingItems.length + hiddenIdx] ?? "";
+                          const isHiddenHovered = state.hoveredHiddenKey === hiddenKey;
+                          return (
+                            <PressablePrimitive
+                              focusRing="inside"
+                              href={hiddenItem.href}
+                              key={`hidden-${hiddenKey}`}
+                              onFocus={() => {
+                                controller.setFocusedHiddenIndex(hiddenIdx);
                               }}
+                              onHoverIn={() => {
+                                controller.hoverHiddenItem(hiddenKey, hiddenIdx);
+                              }}
+                              onHoverOut={() => {
+                                controller.clearHoveredHiddenKey(hiddenKey);
+                              }}
+                              onKeyDown={(event) => {
+                                controller.handleMenuKeyDown(event, {
+                                  ellipsisButtonNode: ellipsisButtonRef.current,
+                                  hiddenItemNodes: hiddenItemRefs.current,
+                                  onHaptic: tactile.trigger,
+                                });
+                              }}
+                              onPress={() => {
+                                controller.pressHiddenBreadcrumb(hiddenItem, {
+                                  ellipsisButtonNode: ellipsisButtonRef.current,
+                                  onHaptic: tactile.trigger,
+                                });
+                              }}
+                              ref={(node) => {
+                                hiddenItemRefs.current[hiddenIdx] = node;
+                              }}
+                              role="menuitem"
+                              style={{
+                                display: "flex",
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: tokens.spacing["2"] ?? 8,
+                                paddingInline: tokens.spacing["2.5"] ?? 10,
+                                paddingBlock: tokens.spacing["1.5"] ?? 6,
+                                borderRadius: itemRadius,
+                                borderWidth: 0,
+                                backgroundColor: isHiddenHovered
+                                  ? TonalFillResolver.resolve(schemeTokens)
+                                  : "transparent",
+                                color: schemeTokens.foreground,
+                                textDecoration: "none",
+                                textAlign: "start",
+                                transition: !isMotionReduced
+                                  ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                                  : undefined,
+                              }}
+                              tabIndex={state.focusedHiddenIndex === hiddenIdx ? 0 : -1}
+                              testId={
+                                props.testId !== undefined
+                                  ? `${props.testId}-hidden-${hiddenKey}`
+                                  : undefined
+                              }
+                              type={hiddenItem.href === undefined ? "button" : undefined}
                             >
-                              {hiddenItem.label}
-                            </TextPrimitive>
-                          </PressablePrimitive>
-                        );
-                      })}
-                    </SurfaceFrame>
-                  </MeasuredView>
-                </Box>
-              </PortalPrimitive>
-            ) : null}
+                              <TextPrimitive
+                                as="span"
+                                style={{
+                                  fontFamily: uiFontFamily,
+                                  fontSize: tokens.typography.sm.fontSize,
+                                  lineHeight: `${tokens.typography.sm.lineHeight}px`,
+                                  fontWeight: weights.medium,
+                                  color: schemeTokens.foreground,
+                                  minWidth: 0,
+                                  overflowWrap: "anywhere",
+                                }}
+                              >
+                                {hiddenItem.label}
+                              </TextPrimitive>
+                            </PressablePrimitive>
+                          );
+                        })}
+                      </SurfaceFrame>
+                    </Box>
+                  </AnchoredPanel>
+                ) : null}
+              </Box>
 
-            {state.trailingItems.length > 0 ? renderSeparator() : null}
-          </Box>
-        ) : null}
-
-        {state.trailingItems.map((item, idx) => {
-          const isTerminal = idx === state.trailingItems.length - 1;
-          return (
-            <Box
-              as="li"
-              key={`trail-${getBreadcrumbItemKey(item)}`}
-              style={{
-                display: "inline-flex",
-                flexDirection: "row",
-                alignItems: "center",
-                gap: tokens.spacing["1.5"] ?? 6,
-              }}
-            >
-              {renderBreadcrumbNode(item, isTerminal)}
-              {!isTerminal ? renderSeparator() : null}
+              {state.trailingItems.length > 0 ? renderSeparator() : null}
             </Box>
-          );
-        })}
-      </Box>
+          ) : null}
+
+          {state.trailingItems.map((item, idx) => {
+            const overallIndex = props.items.length - state.trailingItems.length + idx;
+            return renderItem(item, overallIndex, overallIndex === lastOverallIndex);
+          })}
+        </Box>
+      </MeasuredView>
     </Box>
   );
 }

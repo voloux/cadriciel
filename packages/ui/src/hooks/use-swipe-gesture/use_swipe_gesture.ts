@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useVolouxConfig } from "@voloux/ui/surface";
+import { useVolouxConfig, useVolouxContext } from "@voloux/ui/surface";
 
 import { SwipeGestureController } from "../../shared/controllers/swipe_gesture_controller.js";
 import { useTactileFeedback } from "../use-tactile-feedback/index.js";
@@ -24,8 +24,8 @@ export function useSwipeGesture(options: SwipeGestureOptions): SwipeGestureResul
   const allowNegative = options.allowNegative ?? true;
   const maxOffsetPx = Math.max(thresholdPx, options.maxOffsetPx ?? thresholdPx * 2);
   const rubberBand = gesturesConfig.rubberBand;
-  const dirSign: -1 | 1 =
-    options.axis === "horizontal" && config.layout.direction === "rtl" ? -1 : 1;
+  const isRtl = useVolouxContext().direction === "rtl";
+  const dirSign: -1 | 1 = options.axis === "horizontal" && isRtl ? -1 : 1;
 
   const [offsetPx, setOffsetPx] = useState(0);
   const [isSwiping, setIsSwiping] = useState(false);
@@ -161,6 +161,22 @@ export function useSwipeGesture(options: SwipeGestureOptions): SwipeGestureResul
     [cancelPointer, onPointerDown, onPointerMove, onPointerUp],
   );
 
+  const swipeDirections = useMemo(
+    () =>
+      isEnabled
+        ? SwipeGestureController.resolveDirections({
+            axis: options.axis,
+            dirSign,
+            allowPositive,
+            allowNegative,
+          })
+        : undefined,
+    [allowNegative, allowPositive, dirSign, isEnabled, options.axis],
+  );
+  const touchAction = isEnabled
+    ? SwipeGestureController.resolveTouchAction(options.axis)
+    : undefined;
+
   const activeOffsetPx = isEnabled ? offsetPx : 0;
   const activeIsSwiping = isEnabled && isSwiping;
   const activeDirection: -1 | 0 | 1 = isEnabled ? direction : 0;
@@ -171,7 +187,9 @@ export function useSwipeGesture(options: SwipeGestureOptions): SwipeGestureResul
       isSwiping: activeIsSwiping,
       direction: activeDirection,
       handlers,
+      swipeDirections,
+      touchAction,
     }),
-    [activeDirection, activeIsSwiping, activeOffsetPx, handlers],
+    [activeDirection, activeIsSwiping, activeOffsetPx, handlers, swipeDirections, touchAction],
   );
 }

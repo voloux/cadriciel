@@ -44,5 +44,6 @@ _Source: `packages/ui/src/components/floating-action-button/types/floating_actio
 
 - **Architecture and state:** Separates state in `FloatingActionButtonModel`, behavior in `FloatingActionButtonController`, and style resolution in `FabPositionStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.button`, `config.defaults.sheet`, `config.interaction.focusRing`, `config.interaction.haptics`, `config.interaction.hover`, `config.interaction.press` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="menu"`.
+- **Layout:** Actions that find no room in a low window go on in another column, or scroll if the window is narrow as well.
+- **Accessibility and keyboard support:** Automatically exposes `role="menu"`. The arrow keys, `Home`, and `End` lead to the actions, and `Escape` closes them, wherever the focus is.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

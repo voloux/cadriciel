@@ -1,6 +1,14 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  FirstLineStyleResolver,
+  FontWeightStyleResolver,
+  HeadingTextStyleResolver,
+  PillRadiusResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -14,7 +22,7 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
   static readonly instance = new PricingTierCardStyleResolver();
 
   resolve(input: PricingTierCardStyleInput): PricingTierCardStyles {
-    const { config, tokens, scheme, recommended, ctaHovered, ctaFocused, reducedMotion } = input;
+    const { config, tokens, scheme, recommended, reducedMotion } = input;
     const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
     const sansFont = config.typography.fontFamily[config.typography.roles.ui].join(", ");
     const semibold = FontWeightStyleResolver.resolve(config.typography.weights.semibold);
@@ -24,34 +32,18 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
     const space3 = tokens.spacing["3"] ?? 12;
     const space4 = tokens.spacing["4"] ?? 16;
     const space5 = tokens.spacing["5"] ?? 20;
-    const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
-      config.interaction.focusRing,
-      schemeTokens,
-    );
-
-    let ctaBorderColor = schemeTokens.borderSubtle;
-    let ctaBackgroundColor = "transparent";
-    if (recommended) {
-      ctaBorderColor = schemeTokens.ramps.brand.step9;
-      ctaBackgroundColor = ctaHovered
-        ? schemeTokens.ramps.brand.step10
-        : schemeTokens.ramps.brand.step9;
-    } else if (ctaHovered) {
-      ctaBorderColor = schemeTokens.borderStrong;
-      ctaBackgroundColor = schemeTokens.ramps.neutral.step3;
-    }
 
     const includedCheckColor = recommended
       ? schemeTokens.ramps.brand.step11
       : schemeTokens.foreground;
 
-    const resolveFeatureRowStyle = (included: boolean): PrimitiveStyle => ({
+    const featureRowStyle: PrimitiveStyle = {
       display: "flex",
       flexDirection: "row",
-      alignItems: "center",
+      alignItems: "flex-start",
       gap: space2,
-      opacity: included ? 1 : 0.55,
-    });
+    };
+    const featureIconSize = TextScaleResolver.resolve(tokens, 14);
 
     const resolveFeatureIconColor = (included: boolean): string =>
       included ? includedCheckColor : schemeTokens.foregroundMuted;
@@ -59,6 +51,7 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
     const resolveFeatureTextStyle = (included: boolean): PrimitiveStyle => ({
       fontFamily: sansFont,
       fontSize: tokens.typography.sm.fontSize,
+      lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
       color: included ? schemeTokens.foreground : schemeTokens.foregroundMuted,
     });
 
@@ -69,7 +62,9 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
         justifyContent: "space-between",
         gap: space4,
         padding: space5,
-        borderColor: recommended ? schemeTokens.ramps.brand.step8 : schemeTokens.borderSubtle,
+        borderColor: recommended
+          ? schemeTokens.ramps.brand.step8
+          : BorderStyleResolver.resolveColor(tokens, schemeTokens, schemeTokens.borderSubtle),
       },
       topColumnStyle: { display: "flex", flexDirection: "column", gap: space3 },
       headerRowStyle: {
@@ -77,19 +72,20 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
+        flexWrap: "wrap",
         gap: space2,
       },
       tierNameTextStyle: {
-        fontFamily: sansFont,
-        fontSize: tokens.typography.lg.fontSize,
+        ...HeadingTextStyleResolver.resolve(config, tokens.typography.lg),
         fontWeight: semibold,
         color: schemeTokens.foreground,
       },
       badgeBoxStyle: {
+        display: "flex",
         paddingInline: space2,
-        paddingBlock: 2,
-        borderRadius: tokens.radii.full,
-        backgroundColor: schemeTokens.ramps.brand.step3,
+        paddingBlock: tokens.spacing["1"] ?? 4,
+        borderRadius: PillRadiusResolver.resolveBadge(tokens),
+        backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
         animation: reducedMotion
           ? undefined
           : "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
@@ -97,8 +93,11 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
       badgeTextStyle: {
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
+        lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
         fontWeight: semibold,
         color: schemeTokens.ramps.brand.step11,
+        whiteSpace: "nowrap",
+        ...UiLabelStyleResolver.resolveBadge(config),
       },
       descriptionTextStyle: {
         margin: 0,
@@ -136,7 +135,11 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         color: schemeTokens.foregroundMuted,
       },
-      dividerStyle: { height: 1, width: "100%", backgroundColor: schemeTokens.borderSubtle },
+      dividerStyle: {
+        height: BorderStyleResolver.resolveWidth(tokens),
+        width: "100%",
+        backgroundColor: schemeTokens.borderSubtle,
+      },
       featuresListStyle: {
         listStyle: "none",
         margin: 0,
@@ -145,33 +148,12 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
         flexDirection: "column",
         gap: space2,
       },
-      ctaMotionStyle: { display: "flex", width: "100%" },
-      ctaButtonStyle: {
-        display: "flex",
-        width: "100%",
-        height: tokens.controlHeights.md,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingInline: space4,
-        borderRadius: tokens.radii.md,
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: ctaBorderColor,
-        backgroundColor: ctaBackgroundColor,
-        outlineStyle: "none",
-        boxShadow: ctaFocused ? focusRingShadow : undefined,
-        cursor: "pointer",
-        transition: reducedMotion
-          ? undefined
-          : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+      featureRowStyle,
+      featureIconSize,
+      featureIconStyle: {
+        flexShrink: 0,
+        ...FirstLineStyleResolver.resolveShape(tokens.typography.sm.lineHeight, featureIconSize),
       },
-      ctaTextStyle: {
-        fontFamily: sansFont,
-        fontSize: tokens.typography.sm.fontSize,
-        fontWeight: semibold,
-        color: recommended ? schemeTokens.ramps.brand.onSolid : schemeTokens.foreground,
-      },
-      resolveFeatureRowStyle,
       resolveFeatureIconColor,
       resolveFeatureTextStyle,
     };

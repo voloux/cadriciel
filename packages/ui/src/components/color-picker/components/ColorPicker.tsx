@@ -10,18 +10,33 @@ import {
   TextPrimitive,
   useClipboard,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  NoJitterLabel,
   SurfaceEffectsResolver,
+  getUniqueKeys,
+  literalTextInput,
 } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { defaultColorSwatches } from "../constants/default_color_swatches.js";
+import { hueTrack } from "../constants/hue_track.js";
 import { ColorPickerController } from "../controllers/color_picker_controller.js";
+import { resolveChromaTrack } from "../utils/resolve_chroma_track.js";
+import { toHexColor } from "../utils/to_hex_color.js";
 
 import type { ReactElement } from "react";
 
@@ -36,6 +51,13 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, config.defaults.input.emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis: config.defaults.input.emphasis,
+    tone: "neutral",
+    fill: fieldFill,
+  });
   const reducedMotion = useReducedMotion();
   const tactile = useTactileFeedback();
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
@@ -45,10 +67,15 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const showAlpha = props.showAlpha === true;
   const isControlled = props.value !== undefined;
-  const initialHex = props.defaultValue ?? schemeTokens.ramps.brand.step9;
+  const brandHex = schemeTokens.ramps.brand.step9;
+  const initialHex = toHexColor(props.defaultValue ?? brandHex) ?? brandHex;
+  // An empty form field hands over an empty text.
+  const value = isControlled ? (toHexColor(props.value) ?? initialHex) : undefined;
   const swatches = props.swatches ?? defaultColorSwatches;
-  const contrastBackground = props.contrastBackground ?? schemeTokens.canvas;
+  const swatchKeys = getUniqueKeys(swatches);
+  const contrastBackground = toHexColor(props.contrastBackground ?? "") ?? schemeTokens.canvas;
   const swatchRefs = useRef<unknown[]>([]);
+  const hexInputRef = useRef<unknown>(null);
 
   const supportsEyeDropper = useSyncExternalStore(
     ColorPickerController.subscribeNoop,
@@ -56,10 +83,11 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
     ColorPickerController.getServerEyeDropperSupport,
   );
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<ColorPickerState, ColorPickerController>(
     () =>
       new ColorPickerController({
-        initialHex: props.value ?? initialHex,
+        initialHex: value ?? initialHex,
         controlled: isControlled,
         showAlpha,
         disabled: isDisabled,
@@ -69,16 +97,17 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
     (instance) => {
       instance.syncOptions({
         controlled: isControlled,
-        value: props.value,
+        value,
         fallbackHex: initialHex,
         showAlpha,
         disabled: isDisabled,
         contrastBackground,
         contrastMode: config.color.contrast,
-        onChange: props.onChange,
+        onChange,
       });
     },
   );
+  useFormFieldValue(state.currentHex, state.hexFocused || state.draggingChannel !== null);
 
   const triggerSelection = useCallback((): void => {
     tactile.trigger("selection");
@@ -101,18 +130,30 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
     controller.handleEyeDropper(triggerSelection);
   }, [controller, triggerSelection]);
 
+  const showFocusRingForKey = useCallback(
+    (channel: ColorDragChannel): void => {
+      // A key shows the ring of a slider that a press has focused.
+      if (!isDisabled && shouldShowFocusRing()) {
+        controller.handleControlFocus(channel, true);
+      }
+    },
+    [controller, isDisabled, shouldShowFocusRing],
+  );
+
   const handlePlaneKeyDown = useCallback(
     (event: ColorChannelKeyEvent): void => {
+      showFocusRingForKey("plane");
       controller.handlePlaneKeyDown(event, triggerSelection);
     },
-    [controller, triggerSelection],
+    [controller, showFocusRingForKey, triggerSelection],
   );
 
   const handleAlphaKeyDown = useCallback(
     (event: ColorChannelKeyEvent): void => {
+      showFocusRingForKey("alpha");
       controller.handleAlphaKeyDown(event, triggerSelection);
     },
-    [controller, triggerSelection],
+    [controller, showFocusRingForKey, triggerSelection],
   );
 
   const handleHexChange = useCallback(
@@ -124,23 +165,26 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
 
   const handleHueKeyDown = useCallback(
     (event: ColorChannelKeyEvent): void => {
+      showFocusRingForKey("hue");
       controller.handleHueKeyDown(event, triggerSelection);
     },
-    [controller, triggerSelection],
+    [controller, showFocusRingForKey, triggerSelection],
   );
 
   const handleLightnessKeyDown = useCallback(
     (event: ColorChannelKeyEvent): void => {
+      showFocusRingForKey("lightness");
       controller.handleLightnessKeyDown(event, triggerSelection);
     },
-    [controller, triggerSelection],
+    [controller, showFocusRingForKey, triggerSelection],
   );
 
   const handleChromaKeyDown = useCallback(
     (event: ColorChannelKeyEvent): void => {
+      showFocusRingForKey("chroma");
       controller.handleChromaKeyDown(event, triggerSelection);
     },
-    [controller, triggerSelection],
+    [controller, showFocusRingForKey, triggerSelection],
   );
 
   const handleHexFocus = useCallback((): void => {
@@ -148,7 +192,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   }, [controller, shouldShowFocusRing]);
 
   const handleHexBlur = useCallback((): void => {
-    controller.handleHexBlur(triggerSelection);
+    controller.handleHexBlur(triggerSelection, hexInputRef.current);
   }, [controller, triggerSelection]);
 
   const handleChannelPointerDown = useCallback(
@@ -173,6 +217,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   );
 
   const { oklch, hsv, currentHex, pureHueHex, opaqueCurrentHex } = state;
+  const selectedSwatchIndex = swatches.findIndex((swatch) => toHexColor(swatch) === currentHex);
   const planeXPercent = Math.round(Math.max(0, Math.min(100, hsv.s * 100)) * 100) / 100;
   const planeYPercent = Math.round(Math.max(0, Math.min(100, (1 - hsv.v) * 100)) * 100) / 100;
   const huePercent = Math.round(Math.max(0, Math.min(100, (oklch.h / 360) * 100)) * 100) / 100;
@@ -193,6 +238,10 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
     contrastRamp = schemeTokens.ramps.warning;
   }
 
+  // Hex digits are all equally wide, so the field only has to grow with the text size.
+  const hexFieldWidth = Math.round(
+    (showAlpha ? 112 : 96) * Math.max(1, tokens.typography.sm.fontSize / 14),
+  );
   let hexInputState: "disabled" | "focus" | "rest" = "rest";
   if (isDisabled) {
     hexInputState = "disabled";
@@ -209,11 +258,11 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
       style={{
         display: "flex",
         flexDirection: "column",
-        gap: 12,
-        padding: 12,
+        gap: tokens.spacing["3"] ?? 12,
+        padding: tokens.spacing["3"] ?? 12,
         width: "100%",
         boxSizing: "border-box",
-        opacity: isDisabled ? 0.55 : 1,
+        opacity: isDisabled ? config.interaction.disabledOpacity : 1,
         fontFamily,
         ...props.style,
       }}
@@ -227,20 +276,30 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
         ariaLabel={props.ariaLabel ?? "Color picker"}
         ariaLabelledBy={formField?.labelId}
         role="group"
-        style={{ display: "flex", flexDirection: "column", gap: 12 }}
+        style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["3"] ?? 12 }}
       >
         <Box
           style={{
             display: "flex",
             flexDirection: "row",
+            flexWrap: "wrap",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 10,
+            gap: tokens.spacing["2.5"] ?? 10,
           }}
         >
-          <Box style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Box
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: tokens.spacing["2"] ?? 8,
+              minWidth: 0,
+            }}
+          >
             <Box
               style={{
+                flexShrink: 0,
                 width: 36,
                 height: 36,
                 borderRadius: tokens.radii.md,
@@ -261,13 +320,16 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
             </Box>
             <SurfaceFrame
               emphasis={config.defaults.input.emphasis}
+              fill={fieldFill}
               focused={state.hexFocusVisible}
               radius={tokens.radii.sm}
               state={hexInputState}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                width: showAlpha ? 108 : 96,
+                width: hexFieldWidth,
+                flexShrink: 1,
+                minWidth: 0,
                 boxSizing: "border-box",
                 ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
                   emphasis: config.defaults.input.emphasis,
@@ -275,26 +337,32 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                   invalid: false,
                   borderless: false,
                 }),
+                // The whole picker is already faded when disabled.
+                opacity: 1,
               }}
               tier="recessed"
               tone="neutral"
             >
               <TextInputPrimitive
+                {...literalTextInput}
                 ariaLabel="Hex color value"
+                dir="ltr"
                 disabled={isDisabled}
+                enterKeyHint="done"
                 maxLength={showAlpha ? 9 : 7}
                 onBlur={handleHexBlur}
                 onChangeText={handleHexChange}
                 onFocus={handleHexFocus}
                 placeholder={showAlpha ? "#3b82f6ff" : "#3b82f6"}
+                ref={hexInputRef}
                 style={{
                   width: "100%",
-                  paddingBlock: 6,
-                  paddingInline: 8,
+                  paddingBlock: tokens.spacing["1.5"] ?? 6,
+                  paddingInline: tokens.spacing["2"] ?? 8,
                   borderWidth: 0,
                   outline: "none",
                   backgroundColor: "transparent",
-                  color: schemeTokens.foreground,
+                  color: fieldTokens.foreground,
                   fontFamily: monoFontFamily,
                   fontSize: tokens.typography.sm.fontSize,
                 }}
@@ -316,13 +384,11 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: 28,
-                height: 28,
+                width: TextScaleResolver.resolveRoom(tokens, 28),
+                height: TextScaleResolver.resolveRoom(tokens, 28),
                 padding: 0,
-                borderRadius: tokens.radii.sm,
-                borderWidth: 1,
-                borderStyle: "solid",
-                borderColor: schemeTokens.borderSubtle,
+                borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+                ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderSubtle),
                 backgroundColor: schemeTokens.canvas,
                 color: copied ? schemeTokens.ramps.success.step11 : schemeTokens.foregroundMuted,
                 boxShadow: state.focusedControl === "copy" ? focusRingShadow : undefined,
@@ -346,7 +412,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                       : undefined,
                 }}
               >
-                <Icon name={copied ? "check-lg" : "copy"} size={14} />
+                <Icon name={copied ? "check-lg" : "copy"} size="sm" />
               </Box>
             </PressablePrimitive>
             {supportsEyeDropper ? (
@@ -364,13 +430,11 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  width: 28,
-                  height: 28,
+                  width: TextScaleResolver.resolveRoom(tokens, 28),
+                  height: TextScaleResolver.resolveRoom(tokens, 28),
                   padding: 0,
-                  borderRadius: tokens.radii.sm,
-                  borderWidth: 1,
-                  borderStyle: "solid",
-                  borderColor: schemeTokens.borderSubtle,
+                  borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+                  ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderSubtle),
                   backgroundColor: schemeTokens.canvas,
                   color: schemeTokens.foregroundMuted,
                   boxShadow: state.focusedControl === "eyedropper" ? focusRingShadow : undefined,
@@ -380,7 +444,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 testId={props.testId !== undefined ? `${props.testId}-eyedropper` : undefined}
                 type="button"
               >
-                <Icon name="eyedropper" size={14} />
+                <Icon name="eyedropper" size="sm" />
               </PressablePrimitive>
             ) : null}
           </Box>
@@ -390,26 +454,27 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
               display: "inline-flex",
               flexDirection: "row",
               alignItems: "center",
-              gap: 6,
-              paddingBlock: 4,
-              paddingInline: 8,
+              gap: tokens.spacing["1.5"] ?? 6,
+              paddingBlock: tokens.spacing["1"] ?? 4,
+              paddingInline: tokens.spacing["2"] ?? 8,
               borderRadius: tokens.radii.full,
               backgroundColor: contrastRamp.step3,
             }}
             testId={props.testId !== undefined ? `${props.testId}-contrast-badge` : undefined}
           >
-            <TextPrimitive
-              as="span"
+            <NoJitterLabel
+              active
+              label={`${state.contrastRating} · ${String(state.contrastWcagRatio)}:1 · Lc ${String(state.contrastApcaLc)}`}
+              numberOfLines={1}
+              reserveLabel={ColorPickerController.WIDEST_CONTRAST_LABEL}
+              reserveWeight={FontWeightStyleResolver.resolve(config.typography.weights.semibold)}
               style={{
                 fontSize: tokens.typography.xs.fontSize,
-                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                 fontVariantNumeric: "tabular-nums",
                 color: contrastRamp.step11,
                 whiteSpace: "nowrap",
               }}
-            >
-              {`${state.contrastRating} · ${String(state.contrastWcagRatio)}:1 · Lc ${String(state.contrastApcaLc)}`}
-            </TextPrimitive>
+            />
           </Box>
         </Box>
 
@@ -490,8 +555,8 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
           />
         </Box>
 
-        <Box style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <Box style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <Box style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["2"] ?? 8 }}>
+          <Box style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["1"] ?? 4 }}>
             <Box style={{ display: "flex", flexDirection: "row", justifyContent: "space-between" }}>
               <TextPrimitive
                 as="span"
@@ -545,8 +610,8 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 borderStyle: "solid",
                 borderColor: schemeTokens.borderSubtle,
                 boxSizing: "border-box",
-                backgroundImage:
-                  "linear-gradient(to right, #ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)",
+                backgroundOrigin: "border-box",
+                backgroundImage: hueTrack,
                 boxShadow: state.focusedControl === "hue" ? focusRingShadow : undefined,
                 outline: "none",
                 touchAction: "pan-y",
@@ -580,7 +645,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
             </Box>
           </Box>
 
-          <Box style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <Box style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["1"] ?? 4 }}>
             <Box style={{ display: "flex", flexDirection: "row", justifyContent: "space-between" }}>
               <TextPrimitive
                 as="span"
@@ -634,6 +699,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 borderStyle: "solid",
                 borderColor: schemeTokens.borderSubtle,
                 boxSizing: "border-box",
+                backgroundOrigin: "border-box",
                 backgroundImage: "linear-gradient(to right, #000000, #ffffff)",
                 boxShadow: state.focusedControl === "lightness" ? focusRingShadow : undefined,
                 outline: "none",
@@ -668,7 +734,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
             </Box>
           </Box>
 
-          <Box style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <Box style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["1"] ?? 4 }}>
             <Box style={{ display: "flex", flexDirection: "row", justifyContent: "space-between" }}>
               <TextPrimitive
                 as="span"
@@ -722,7 +788,8 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 borderStyle: "solid",
                 borderColor: schemeTokens.borderSubtle,
                 boxSizing: "border-box",
-                backgroundImage: `linear-gradient(to right, #808080, ${opaqueCurrentHex})`,
+                backgroundOrigin: "border-box",
+                backgroundImage: resolveChromaTrack(oklch, 0.4),
                 boxShadow: state.focusedControl === "chroma" ? focusRingShadow : undefined,
                 outline: "none",
                 touchAction: "pan-y",
@@ -757,7 +824,9 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
           </Box>
 
           {showAlpha ? (
-            <Box style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <Box
+              style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["1"] ?? 4 }}
+            >
               <Box
                 style={{ display: "flex", flexDirection: "row", justifyContent: "space-between" }}
               >
@@ -813,6 +882,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                   borderStyle: "solid",
                   borderColor: schemeTokens.borderSubtle,
                   boxSizing: "border-box",
+                  backgroundOrigin: "border-box",
                   backgroundImage: `linear-gradient(to right, transparent, ${opaqueCurrentHex}), ${ColorPickerController.CHECKERBOARD_IMAGE}`,
                   backgroundSize: "100% 100%, 8px 8px",
                   boxShadow: state.focusedControl === "alpha" ? focusRingShadow : undefined,
@@ -854,14 +924,16 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
           <Box
             ariaLabel="Color swatches"
             role="group"
-            style={{ display: "flex", flexDirection: "row", flexWrap: "wrap", gap: 6 }}
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              flexWrap: "wrap",
+              gap: tokens.spacing["1.5"] ?? 6,
+            }}
             testId={props.testId !== undefined ? `${props.testId}-swatches` : undefined}
           >
             {swatches.map((swatchHex, swatchIdx) => {
-              const isSelected = swatchHex.toLowerCase() === currentHex.toLowerCase();
-              const selectedSwatchIndex = swatches.findIndex(
-                (hex) => hex.toLowerCase() === currentHex.toLowerCase(),
-              );
+              const isSelected = toHexColor(swatchHex) === currentHex;
               const activeTabIndex = state.focusedSwatchIndex ?? Math.max(selectedSwatchIndex, 0);
               const isTabTarget = swatchIdx === activeTabIndex;
               const swatchTabIndex = !isDisabled && isTabTarget ? 0 : -1;
@@ -870,7 +942,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                   ariaLabel={`Select color ${swatchHex}`}
                   ariaPressed={isSelected}
                   disabled={isDisabled}
-                  key={swatchHex}
+                  key={swatchKeys[swatchIdx]}
                   onBlur={() => {
                     controller.handleSwatchBlur(swatchIdx);
                   }}

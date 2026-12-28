@@ -4,6 +4,7 @@ import {
   DisclosureController,
   isComposingKeyEvent,
   RovingFocusController,
+  isBrowserShortcut,
 } from "@voloux/ui/core";
 import { PlatformDetectorController } from "@voloux/ui/primitives";
 
@@ -86,15 +87,6 @@ export class CommandPaletteController extends BaseController<
       return keys;
     }
     return [normalizeToken(trimmed)];
-  }
-
-  static scrollNodeIntoView(node: unknown): void {
-    if (typeof node === "object" && node !== null && "scrollIntoView" in node) {
-      const candidate = node.scrollIntoView;
-      if (typeof candidate === "function") {
-        candidate.call(node, { block: "nearest" });
-      }
-    }
   }
 
   static #collectDisabledIndices(items: readonly OrderedCommandItem[]): readonly number[] {
@@ -235,7 +227,7 @@ export class CommandPaletteController extends BaseController<
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (isComposingKeyEvent(event)) {
+    if (isComposingKeyEvent(event) || isBrowserShortcut(event)) {
       return;
     }
     const state = this.model.getState();

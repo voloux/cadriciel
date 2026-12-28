@@ -17,7 +17,6 @@ export interface CommentItemStyles {
   readonly replyToggleButtonStyle: PrimitiveStyle;
   readonly replyToggleTextStyle: PrimitiveStyle;
   readonly replyComposerRowStyle: PrimitiveStyle;
-  readonly replyInputStyle: PrimitiveStyle;
   readonly replySubmitButtonStyle: PrimitiveStyle;
   readonly replySubmitTextStyle: PrimitiveStyle;
   readonly repliesRowStyle: PrimitiveStyle;
@@ -26,7 +25,6 @@ export interface CommentItemStyles {
   readonly repliesColumnStyle: PrimitiveStyle;
   readonly hiddenRepliesButtonStyle: PrimitiveStyle;
   readonly hiddenRepliesTextStyle: PrimitiveStyle;
-  readonly repliesInnerStyle: PrimitiveStyle;
   readonly repliesListStyle: PrimitiveStyle;
   readonly resolveReactionButtonStyle: (reacted: boolean) => PrimitiveStyle;
   readonly resolveReactionBumpStyle: (reacted: boolean) => PrimitiveStyle;

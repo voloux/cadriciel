@@ -1,6 +1,8 @@
 import { useCollapsible } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 
+import { FoldStyleResolver } from "../../../shared/index.js";
+
 import type { ReactElement } from "react";
 
 import type { AccordionItemPanelProps } from "../types/accordion_item_panel_props.js";
@@ -13,6 +15,7 @@ export function AccordionItemPanel(props: AccordionItemPanelProps): ReactElement
     panelId,
     testId,
     paddingInline,
+    paddingTop,
     paddingBottom,
     fontFamily,
     fontSize,
@@ -43,10 +46,11 @@ export function AccordionItemPanel(props: AccordionItemPanelProps): ReactElement
       }}
       testId={testId}
     >
-      <Box style={{ overflow: "hidden", minHeight: 0 }}>
+      <Box style={FoldStyleResolver.resolveInner(collapsible.isSettled)}>
         <Box
           style={{
             paddingInline,
+            paddingTop,
             paddingBottom,
             fontFamily,
             fontSize,

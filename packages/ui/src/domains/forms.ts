@@ -7,7 +7,11 @@ export {
   FormFieldError,
   FormFieldLabel,
   FormFieldRoot,
+  FormFieldValidationController,
+  FormFieldValidationModel,
   FormFieldValidity,
+  useFormFieldChange,
+  useFormFieldValue,
 } from "../components/form-field/index.js";
 export { MarkdownInput } from "../components/markdown-input/index.js";
 export { NumberInput } from "../components/number-input/index.js";
@@ -29,8 +33,12 @@ export type {
   FormFieldDescriptionProps,
   FormFieldErrorProps,
   FormFieldLabelProps,
+  FormFieldNativeFlags,
   FormFieldProps,
+  FormFieldScrubHandler,
   FormFieldValidationMode,
+  FormFieldValidationOptions,
+  FormFieldValidationState,
   FormFieldValidityProps,
   FormFieldValidityState,
   StandardSchemaLike,

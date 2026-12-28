@@ -1,6 +1,10 @@
-import { ColorSpaceController, TokenCompilerController } from "@voloux/ui/tokens";
+import {
+  ColorSpaceController,
+  TonalFillResolver,
+  TokenCompilerController,
+} from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -19,6 +23,8 @@ export class TabsStyleResolver {
     const base: PrimitiveStyle = {
       display: "flex",
       flexDirection: options.isVertical ? "row" : "column",
+      // Without room beside vertical tabs, their panel moves below them.
+      flexWrap: options.isVertical ? "wrap" : undefined,
       gap: options.tokens.spacing["3"] ?? 12,
       width: options.fullWidth ? "100%" : undefined,
       boxSizing: "border-box",
@@ -32,15 +38,27 @@ export class TabsStyleResolver {
   static resolveSegmentedGeometry(options: {
     readonly config: ResolvedVolouxConfig;
     readonly tokens: CompiledTokenSet;
-  }): { readonly padding: number; readonly radius: number; readonly tabMinHeight: number } {
+  }): {
+    readonly padding: number;
+    readonly trackRadius: number;
+    readonly radius: number;
+    readonly tabMinHeight: number;
+  } {
     const padding = options.tokens.spacing["1"] ?? 4;
+    const trackRadius = ButtonRadiusResolver.resolve(options.tokens, "lg");
     const radius = TokenCompilerController.computeConcentricRadius(
-      options.tokens.radii.lg,
+      trackRadius,
       padding,
       options.config.geometry.concentricRadius,
+      options.config.geometry.concentricRadiusFloor,
     );
     const tabMinHeight = Math.max(28, options.tokens.controlHeights.md - padding * 2);
-    return { padding, radius, tabMinHeight };
+    return { padding, trackRadius, radius, tabMinHeight };
+  }
+
+  /** The track hugs its tabs, and scrolls them once they are wider than the container. */
+  static resolveTrackStyle(fullWidth: boolean): PrimitiveStyle {
+    return { width: fullWidth ? "100%" : "fit-content", maxWidth: "100%", boxSizing: "border-box" };
   }
 
   static resolveTabVisuals(options: {
@@ -62,7 +80,7 @@ export class TabsStyleResolver {
     readonly textColor: string;
     readonly borderBottomColor: string;
     readonly borderInlineEndColor: string;
-    readonly radius: number;
+    readonly cornerStyle: PrimitiveStyle;
     readonly badgeBg: string;
     readonly badgeColor: string;
     readonly opacity: number;
@@ -90,10 +108,15 @@ export class TabsStyleResolver {
     let textColor = schemeTokens.foregroundMuted;
     let borderBottomColor = "transparent";
     let borderInlineEndColor = "transparent";
-    let radius: number;
+    let cornerStyle: PrimitiveStyle;
 
     if (variant === "underline") {
-      radius = tokens.radii.sm;
+      // Only the corners away from the line are round, so the line stays straight.
+      const radius = Math.min(tokens.radii.sm, tokens.controlHeights.sm / 2);
+      cornerStyle = {
+        borderStartStartRadius: radius,
+        ...(isVertical ? { borderEndStartRadius: radius } : { borderStartEndRadius: radius }),
+      };
       if (isSelected) {
         textColor = schemeTokens.ramps[tone].step11;
         if (!indicatorReady) {
@@ -105,10 +128,10 @@ export class TabsStyleResolver {
         }
       } else if (isHovered) {
         textColor = schemeTokens.foreground;
-        backgroundColor = schemeTokens.ramps.neutral.step2;
+        backgroundColor = TonalFillResolver.resolve(schemeTokens);
       }
     } else if (variant === "segmented") {
-      radius = segmentedRadius;
+      cornerStyle = { borderRadius: segmentedRadius };
       if (isSelected) {
         if (!indicatorReady) {
           backgroundColor = schemeTokens.ramps[tone].step9;
@@ -116,22 +139,22 @@ export class TabsStyleResolver {
         textColor = schemeTokens.ramps[tone].onSolid;
       } else if (isHovered) {
         textColor = schemeTokens.foreground;
-        backgroundColor = schemeTokens.ramps.neutral.step3;
+        backgroundColor = TonalFillResolver.resolve(schemeTokens);
       }
     } else {
-      radius = tokens.radii.full;
+      cornerStyle = { borderRadius: tokens.radii.full };
       if (isSelected) {
         if (!indicatorReady) {
-          backgroundColor = schemeTokens.ramps[tone].step3;
+          backgroundColor = TonalFillResolver.resolve(schemeTokens, "subtle", tone);
         }
         textColor = schemeTokens.ramps[tone].step11;
       } else if (isHovered) {
         textColor = schemeTokens.foreground;
-        backgroundColor = schemeTokens.ramps.neutral.step3;
+        backgroundColor = TonalFillResolver.resolve(schemeTokens);
       }
     }
 
-    let badgeBg = schemeTokens.ramps.neutral.step3;
+    let badgeBg = TonalFillResolver.resolve(schemeTokens, isHovered ? "medium" : "subtle");
     let badgeColor = textColor;
     if (isSelected) {
       if (variant === "segmented") {
@@ -141,7 +164,7 @@ export class TabsStyleResolver {
           0.2,
         );
       } else {
-        badgeBg = schemeTokens.ramps[tone].step4;
+        badgeBg = TonalFillResolver.resolve(schemeTokens, "medium", tone);
         badgeColor = schemeTokens.ramps[tone].step11;
       }
     }
@@ -168,7 +191,7 @@ export class TabsStyleResolver {
         };
       } else {
         dropPreviewStyle = {
-          backgroundColor: schemeTokens.ramps[tone].step2,
+          backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", tone),
           borderRadius: tokens.radii.md,
         };
       }
@@ -176,7 +199,7 @@ export class TabsStyleResolver {
 
     let opacity = 1;
     if (isDisabled) {
-      opacity = 0.5;
+      opacity = config.interaction.disabledOpacity;
     } else if (isDraggingThis && dragConfig.dropPreviewStyle === "ghost") {
       opacity = 0.45;
     }
@@ -191,7 +214,7 @@ export class TabsStyleResolver {
       textColor,
       borderBottomColor,
       borderInlineEndColor,
-      radius,
+      cornerStyle,
       badgeBg,
       badgeColor,
       opacity,

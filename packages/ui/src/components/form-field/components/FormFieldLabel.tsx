@@ -1,9 +1,14 @@
 import { useCallback, useContext, useRef } from "react";
 
-import { Box, TextPrimitive } from "@voloux/ui/primitives";
+import { NestedEventGuard } from "@voloux/ui/core";
+import { Box, DragOwnershipController, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { DomInteractionController, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  DomInteractionController,
+  FontWeightStyleResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { FormFieldContext } from "../context/form_field_context.js";
 
 import type { ReactElement } from "react";
@@ -26,7 +31,7 @@ export function FormFieldLabel(props: FormFieldLabelProps): ReactElement {
 
   const handlePointerDown = useCallback(
     (event: BoxPointerEvent): void => {
-      if (!hasScrub) {
+      if (!hasScrub || DragOwnershipController.isSecondaryPress(event)) {
         return;
       }
       event.preventDefault();
@@ -66,6 +71,7 @@ export function FormFieldLabel(props: FormFieldLabelProps): ReactElement {
 
   return (
     <Box
+      dataAttributes={hasScrub ? NestedEventGuard.PRESS_AREA : undefined}
       onLostPointerCapture={hasScrub ? handlePointerEnd : undefined}
       onPointerCancel={hasScrub ? handlePointerEnd : undefined}
       onPointerDown={hasScrub ? handlePointerDown : undefined}
@@ -90,8 +96,8 @@ export function FormFieldLabel(props: FormFieldLabelProps): ReactElement {
           fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
           color:
             field?.invalid === true ? schemeTokens.ramps.danger.step11 : schemeTokens.foreground,
-          textTransform: config.typography.uiTransform === "uppercase" ? "uppercase" : undefined,
-          letterSpacing: config.typography.uiTransform === "uppercase" ? "0.04em" : undefined,
+          opacity: field?.disabled === true ? config.interaction.disabledOpacity : undefined,
+          ...UiLabelStyleResolver.resolve(config),
           cursor: hasScrub ? "ew-resize" : undefined,
           ...props.style,
         }}

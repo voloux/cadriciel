@@ -1,20 +1,18 @@
 import { useCallback, useEffect, useRef } from "react";
 
-import {
-  Box,
-  Icon,
-  PressablePrimitive,
-  TextInputPrimitive,
-  TextPrimitive,
-} from "@voloux/ui/primitives";
+import { useVolouxMessages } from "@voloux/ui/i18n";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { DomInteractionController, literalTextInput } from "../../../shared/index.js";
+import { FormFieldContext } from "../../form-field/index.js";
+import { TextField } from "../../text-field/index.js";
 import { RichTextEditorController } from "../controllers/rich_text_editor_controller.js";
 import { RichTextEditorStyleResolver } from "../styles/rich_text_editor_style_resolver.js";
 
 import type { ReactElement } from "react";
 
-import type { TextInputKeyEvent } from "@voloux/ui/primitives";
+import type { PrimitiveKeyEvent } from "@voloux/ui/primitives";
 
 import type { RichTextLinkPanelProps } from "../types/rich_text_link_panel_props.js";
 
@@ -36,6 +34,7 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
     testId,
   } = props;
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const schemeTokens = tokens[useColorScheme()];
   const hrefInput = useRef<unknown>(null);
@@ -50,7 +49,8 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
   }, [isEditing, needsText]);
 
   const handleKeyDown = useCallback(
-    (event: TextInputKeyEvent): void => {
+    (event: PrimitiveKeyEvent): void => {
+      DomInteractionController.keepEnter(event);
       if (event.key === "Escape") {
         event.preventDefault();
         onCancel();
@@ -77,10 +77,10 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
         ariaLabel="Link"
         onMouseDown={RichTextEditorController.preventDefault}
         role="group"
-        style={RichTextEditorStyleResolver.panelStyle(schemeTokens)}
+        style={RichTextEditorStyleResolver.panelStyle(tokens, schemeTokens)}
         testId={testIdFor("preview")}
       >
-        <Icon name="link-45deg" size={14} />
+        <Icon name="link-45deg" size="sm" />
         <TextPrimitive
           as="span"
           style={RichTextEditorStyleResolver.linkHrefStyle(tokens, schemeTokens)}
@@ -95,7 +95,7 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
           target="_blank"
           testId={testIdFor("open")}
         >
-          <Icon name="box-arrow-up-right" size={12} />
+          <Icon name="box-arrow-up-right" size="xs" />
           <TextPrimitive as="span">Open</TextPrimitive>
         </PressablePrimitive>
         {editable ? (
@@ -115,7 +115,7 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
             testId={testIdFor("remove")}
             type="button"
           >
-            <TextPrimitive as="span">Remove</TextPrimitive>
+            <TextPrimitive as="span">{messages.remove}</TextPrimitive>
           </PressablePrimitive>
         ) : null}
       </Box>
@@ -129,37 +129,43 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
   return (
     <Box
       ariaLabel={draft.editing ? "Edit link" : "Insert link"}
+      onKeyDown={handleKeyDown}
       role="group"
-      style={RichTextEditorStyleResolver.panelStyle(schemeTokens)}
+      style={RichTextEditorStyleResolver.panelStyle(tokens, schemeTokens)}
       testId={testIdFor("editor")}
     >
-      {draft.needsText ? (
-        <TextInputPrimitive
-          ariaLabel="Link text"
-          onChangeText={onChangeText}
-          onKeyDown={handleKeyDown}
+      {/* A field around the editor is about its text, not about the link. */}
+      <FormFieldContext value={undefined}>
+        {draft.needsText ? (
+          <TextField
+            ariaLabel="Link text"
+            onChange={onChangeText}
+            onSubmit={submit}
+            placeholder="Text to display"
+            ref={textInput}
+            size="sm"
+            style={RichTextEditorStyleResolver.PANEL_FIELD_STYLE}
+            testId={testIdFor("text")}
+            value={draft.text}
+          />
+        ) : null}
+        <TextField
+          {...literalTextInput}
+          ariaLabel="Link URL"
+          enterKeyHint="done"
+          inputMode="url"
+          inputType="url"
+          invalid={!valid}
+          onChange={onChangeHref}
           onSubmit={submit}
-          placeholder="Text to display"
-          ref={textInput}
-          style={RichTextEditorStyleResolver.panelInputStyle(config, tokens, schemeTokens, false)}
-          testId={testIdFor("text")}
-          value={draft.text}
+          placeholder="Paste or type a link"
+          ref={hrefInput}
+          size="sm"
+          style={RichTextEditorStyleResolver.PANEL_FIELD_STYLE}
+          testId={testIdFor("url")}
+          value={draft.href}
         />
-      ) : null}
-      <TextInputPrimitive
-        ariaInvalid={!valid}
-        ariaLabel="Link URL"
-        inputMode="url"
-        inputType="url"
-        onChangeText={onChangeHref}
-        onKeyDown={handleKeyDown}
-        onSubmit={submit}
-        placeholder="Paste or type a link"
-        ref={hrefInput}
-        style={RichTextEditorStyleResolver.panelInputStyle(config, tokens, schemeTokens, !valid)}
-        testId={testIdFor("url")}
-        value={draft.href}
-      />
+      </FormFieldContext>
       <PressablePrimitive
         ariaDisabled={valid ? undefined : true}
         onPress={submit}
@@ -176,7 +182,7 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
           testId={testIdFor("remove")}
           type="button"
         >
-          <TextPrimitive as="span">Remove</TextPrimitive>
+          <TextPrimitive as="span">{messages.remove}</TextPrimitive>
         </PressablePrimitive>
       ) : null}
       <PressablePrimitive
@@ -185,7 +191,7 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
         testId={testIdFor("cancel")}
         type="button"
       >
-        <TextPrimitive as="span">Cancel</TextPrimitive>
+        <TextPrimitive as="span">{messages.cancel}</TextPrimitive>
       </PressablePrimitive>
     </Box>
   );

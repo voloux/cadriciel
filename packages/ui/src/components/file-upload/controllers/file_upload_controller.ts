@@ -1,4 +1,5 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, ElectronBridgeController, NodeBoundsReader } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { FileUploadModel } from "../models/file_upload_model.js";
@@ -17,25 +18,14 @@ import type { FileUploadStatus } from "../types/file_upload_status.js";
 import type { FileUploadSyncOptions } from "../types/file_upload_sync_options.js";
 
 export class FileUploadController extends BaseController<FileUploadState, FileUploadModel> {
+  readonly #bridge = new ElectronBridgeController();
   #options: FileUploadSyncOptions = { files: [], dropzoneDisabled: false, canReorder: false };
   #dragSession: FileUploadDragSession | null = null;
+  #longPressTimer: ReturnType<typeof setTimeout> | null = null;
   #pendingFocusId: string | null = null;
 
   constructor(model?: FileUploadModel) {
     super(model ?? new FileUploadModel());
-  }
-
-  static #isMeasurableRowNode(
-    value: unknown,
-  ): value is {
-    readonly getBoundingClientRect: () => { readonly top: number; readonly height: number };
-  } {
-    return (
-      typeof value === "object" &&
-      value !== null &&
-      "getBoundingClientRect" in value &&
-      typeof value.getBoundingClientRect === "function"
-    );
   }
 
   static #isEventTargetLike(
@@ -99,6 +89,7 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
 
   syncOptions(options: FileUploadSyncOptions): void {
     this.#options = options;
+    this.#bridge.syncAdapter(options.electronAdapter ?? null);
   }
 
   setDragOver(dragOver: boolean): void {
@@ -120,7 +111,9 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
       if (this.#options.dropzoneDisabled) {
         return;
       }
-      const candidates = extractPastedFileCandidates(event);
+      const candidates = extractPastedFileCandidates(event).map((candidate) =>
+        this.#addPath(candidate),
+      );
       if (candidates.length > 0) {
         this.handleFilesSelected(candidates, onTactile);
       }
@@ -186,6 +179,12 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
     this.handleReorder(idx, targetIndex, onTactile);
   }
 
+  #addPath(candidate: FileUploadCandidate): FileUploadCandidate {
+    const path =
+      candidate.file === undefined ? undefined : this.#bridge.getFilePath(candidate.file);
+    return path === undefined || path === "" ? candidate : { ...candidate, path };
+  }
+
   handleFilesSelected(
     pickedFiles: readonly FileUploadCandidate[],
     onTactile?: (event: HapticEvent) => void,
@@ -193,14 +192,8 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
     if (this.#options.dropzoneDisabled || pickedFiles.length === 0) {
       return;
     }
-    const candidates: readonly FileUploadCandidate[] = pickedFiles.map((file) => ({
-      name: file.name,
-      size: file.size,
-      type: file.type,
-      previewUrl: file.previewUrl,
-    }));
     const validation = validateFileCandidates({
-      candidates,
+      candidates: pickedFiles,
       existingCount: this.#options.files.length,
       accept: this.#options.accept,
       maxSizeBytes: this.#options.maxSizeBytes,
@@ -222,18 +215,60 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
     }
   }
 
-  handleDragStartAttempt(idx: number, event: FileUploadPointerEvent): void {
+  handleDragStartAttempt(
+    idx: number,
+    event: FileUploadPointerEvent,
+    context: {
+      readonly longPressDelayMs: number;
+      readonly touchLongPressToDrag: boolean;
+      readonly onTactile?: ((event: HapticEvent) => void) | undefined;
+    },
+  ): void {
     if (!this.#options.canReorder || event.clientX === undefined || event.clientY === undefined) {
       return;
     }
-    this.#dragSession = {
+    // A finger that moves at once scrolls the page; one that rests picks up the row.
+    const isTouchPending = event.pointerType === "touch" && context.touchLongPressToDrag;
+    if (!isTouchPending && !DragOwnershipController.take(event, "vertical")) {
+      return;
+    }
+    this.#endDragSession();
+    const session: FileUploadDragSession = {
       fromIndex: idx,
       pointerId: event.pointerId ?? 1,
       startX: event.clientX,
       startY: event.clientY,
+      isTouchPending,
       activated: false,
       lastDropSlot: idx,
     };
+    this.#dragSession = session;
+    if (isTouchPending) {
+      const target = event.currentTarget;
+      this.#longPressTimer = setTimeout(() => {
+        this.#activateDrag(target, context.onTactile);
+      }, context.longPressDelayMs);
+    }
+  }
+
+  #activateDrag(target: unknown, onTactile: ((event: HapticEvent) => void) | undefined): void {
+    const session = this.#dragSession;
+    if (session === null) {
+      return;
+    }
+    session.isTouchPending = false;
+    session.activated = true;
+    DomInteractionController.safeSetPointerCapture(target, session.pointerId);
+    this.model.setDragVisual(session.fromIndex, this.model.getState().dropTargetIndex);
+    onTactile?.("dragStart");
+  }
+
+  #endDragSession(): void {
+    if (this.#longPressTimer !== null) {
+      clearTimeout(this.#longPressTimer);
+      this.#longPressTimer = null;
+    }
+    this.#dragSession = null;
   }
 
   handleDragMove(
@@ -255,13 +290,15 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
     }
     if (!session.activated) {
       const dist = Math.hypot(event.clientX - session.startX, event.clientY - session.startY);
-      if (dist < context.activationDistancePx) {
+      const isScroll = session.isTouchPending && dist >= Math.max(4, context.activationDistancePx);
+      if (isScroll || DragOwnershipController.isReleased(event)) {
+        this.#endDragSession();
         return;
       }
-      session.activated = true;
-      DomInteractionController.safeSetPointerCapture(event.currentTarget, session.pointerId);
-      this.model.setDragVisual(session.fromIndex, this.model.getState().dropTargetIndex);
-      context.onTactile?.("dragStart");
+      if (session.isTouchPending || dist < context.activationDistancePx) {
+        return;
+      }
+      this.#activateDrag(event.currentTarget, context.onTactile);
     }
     const nextDrop = this.#resolveDropSlotFromY(event.clientY, context.rowNodes);
     if (nextDrop !== session.lastDropSlot) {
@@ -276,7 +313,7 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
     if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
       return;
     }
-    this.#dragSession = null;
+    this.#endDragSession();
     if (session.activated) {
       DomInteractionController.safeReleasePointerCapture(event.currentTarget, session.pointerId);
       const toIndex =
@@ -293,7 +330,7 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
     if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
       return;
     }
-    this.#dragSession = null;
+    this.#endDragSession();
     if (session.activated) {
       DomInteractionController.safeReleasePointerCapture(event.currentTarget, session.pointerId);
     }
@@ -302,19 +339,16 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
 
   #resolveDropSlotFromY(clientY: number, rowNodes: ReadonlyMap<number, unknown>): number {
     for (let i = 0; i < this.#options.files.length; i += 1) {
-      const node = rowNodes.get(i);
-      if (FileUploadController.#isMeasurableRowNode(node)) {
-        const rect = node.getBoundingClientRect();
-        if (clientY < rect.top + rect.height / 2) {
-          return i;
-        }
+      const bounds = NodeBoundsReader.read(rowNodes.get(i));
+      if (bounds !== null && clientY < bounds.top + bounds.height / 2) {
+        return i;
       }
     }
     return this.#options.files.length;
   }
 
   protected override onUnmount(): void {
-    this.#dragSession = null;
+    this.#endDragSession();
     this.#pendingFocusId = null;
   }
 }

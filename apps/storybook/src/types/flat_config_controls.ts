@@ -37,7 +37,14 @@ export interface FlatConfigControls {
   readonly borderDark: string;
   readonly borderStrongLight: string;
   readonly borderStrongDark: string;
+  readonly focusRingColorLight: string;
+  readonly focusRingColorDark: string;
+  readonly scrimLight: string;
+  readonly scrimDark: string;
   readonly preserveBrandSeed: boolean;
+  readonly wideGamut: boolean;
+  readonly hueTintedNeutrals: boolean;
+  readonly respectSystemContrast: boolean;
 
   // 3. Surface & Optics
   readonly material:
@@ -91,6 +98,7 @@ export interface FlatConfigControls {
   readonly bodyFontRole: "sans" | "display" | "serif" | "mono";
   readonly headingFontRole: "sans" | "display" | "serif" | "mono";
   readonly uiFontRole: "sans" | "display" | "serif" | "mono";
+  readonly quoteFontRole: "sans" | "display" | "serif" | "mono";
   readonly scaleRatio: number;
   readonly weightRegular: number;
   readonly weightMedium: number;
@@ -98,16 +106,23 @@ export interface FlatConfigControls {
   readonly weightBold: number;
   readonly lineHeightScale: number;
   readonly letterSpacingOffset: number;
-  readonly headingLetterSpacing: number;
+  /** Undefined keeps the tracking that the type scale gives each heading size. */
+  readonly headingLetterSpacing: number | undefined;
   readonly headingTransform: "none" | "uppercase";
   readonly uiTransform: "none" | "uppercase";
+  readonly overlineTransform: "none" | "uppercase";
   readonly tabularNumerals: boolean;
   readonly opticalSizing: boolean;
   readonly maxFontScale: number;
+  readonly preventWeightShift: boolean;
+  readonly textWrapHeadings: "balance" | "wrap";
+  readonly textWrapBody: "pretty" | "wrap";
 
   // 5. Geometry Scale
   readonly density: "compact" | "comfortable" | "spacious";
   readonly concentricRadius: boolean;
+  readonly concentricRadiusFloor: number;
+  readonly opticalIconPadding: boolean;
   readonly touchTargetMin: number;
   readonly controlHeightRatio: number;
   readonly borderRadiusCap: number;
@@ -130,6 +145,8 @@ export interface FlatConfigControls {
   readonly easingStandard: string;
   readonly reducedMotion: "system" | "fade" | "instant";
   readonly layoutTransitions: boolean;
+  readonly atomicThemeSwitch: boolean;
+  readonly pauseOffscreenAnimations: boolean;
 
   // 7. Interaction
   readonly pressScale: number;
@@ -142,6 +159,7 @@ export interface FlatConfigControls {
   readonly focusRingOffset: number;
   readonly focusRingStyle: "solid" | "glow" | "double";
   readonly focusRingVisibility: "keyboard-only" | "always";
+  readonly disabledOpacity: number;
   readonly hapticsIntensity: "none" | "subtle" | "standard" | "crisp";
   readonly audioProfile: "none" | "subtle" | "tactile";
   readonly gesturesEnabled: boolean;
@@ -168,6 +186,13 @@ export interface FlatConfigControls {
   readonly scrubbingCoarseMultiplier: number;
   readonly scrubbingHoldRepeatDelayMs: number;
   readonly scrubbingHoldRepeatIntervalMs: number;
+  readonly pressDragSlopPx: number;
+  readonly pressTouchSyntheticMouseDelayMs: number;
+  readonly menuOpenOnPointerDown: boolean;
+  readonly overlayOutsidePressMode: "pass-through" | "consume";
+  readonly shortcutsEnabled: boolean;
+  readonly shortcutsChordTimeoutMs: number;
+  readonly diagnostics: boolean;
 
   // 8. Layout
   readonly breakpointSm: number;
@@ -186,17 +211,22 @@ export interface FlatConfigControls {
   readonly zIndexTooltip: number;
   readonly scrollbar: "native" | "overlay-thin" | "hidden";
   readonly adaptivePresentation: "auto" | "web-style" | "native-style";
+  readonly cssLayer: string;
+  readonly topLayer: boolean;
+  readonly anchorPositioning: "hybrid" | "js-only";
+  readonly containerQueries: boolean;
 
   // 9. Icons
   readonly iconStrokeWidth: number;
   readonly iconLineCap: "round" | "square";
   readonly iconOpticalWeightMatch: boolean;
   readonly iconDefaultSize: number;
+  readonly iconAutoMirrorDirectional: boolean;
 
   // 10. Component Defaults
   readonly defaultButtonEmphasis: "solid" | "soft" | "outline" | "ghost" | "glass";
   readonly defaultButtonShape: "rounded" | "pill" | "sharp";
-  readonly defaultButtonFontWeight: "medium" | "semibold" | "bold";
+  readonly defaultButtonFontWeight: "regular" | "medium" | "semibold" | "bold";
   readonly defaultButtonTextTransform: "none" | "uppercase";
   readonly defaultInputEmphasis: "solid" | "soft" | "outline" | "ghost" | "glass";
   readonly defaultInputShape: "rounded" | "pill" | "sharp";
@@ -219,6 +249,17 @@ export interface FlatConfigControls {
     | "bottom-center"
     | "bottom-end";
   readonly defaultSwitchShape: "pill" | "rounded" | "sharp";
+  readonly defaultChipShape: "pill" | "rounded" | "sharp";
+  readonly defaultLinkTone:
+    | "neutral"
+    | "brand"
+    | "secondary"
+    | "accent"
+    | "success"
+    | "warning"
+    | "danger"
+    | "info";
+  readonly defaultLinkUnderline: "always" | "hover" | "none";
   readonly defaultFirstDayOfWeek: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   readonly tokenButtonRadius: string;
   readonly tokenInputRadius: string;
@@ -226,4 +267,16 @@ export interface FlatConfigControls {
   readonly tokenModalRadius: string;
   readonly tokenPopoverRadius: string;
   readonly tokenToastRadius: string;
+  readonly defaultToastStacked: boolean;
+  readonly defaultToastHotkey: string;
+  readonly defaultDateSegmented: boolean;
+  readonly defaultDateCalendar: string;
+  readonly defaultDateTimeZone: string;
+  readonly defaultTooltipWarmupDelayMs: number;
+  readonly defaultTooltipCooldownMs: number;
+  readonly defaultSelectNativeProgressive: boolean;
+  readonly defaultFormFieldValidationMode: "onBlur" | "onChange" | "onSubmit" | "eager";
+  readonly tokenButtonBg: string;
+  readonly tokenInputBg: string;
+  readonly tokenCardBg: string;
 }

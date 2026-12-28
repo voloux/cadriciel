@@ -12,6 +12,24 @@ import {
   SwipeableRowModel,
 } from "../../../../dist/components/swipeable-row/index.js";
 
+import type { ReactElement } from "react";
+
+function rowWith(borderRadius?: number): ReactElement {
+  return createElement(
+    VolouxProvider,
+    { config: { preset: "elevated" } },
+    createElement(
+      SwipeableRow,
+      {
+        style: { borderRadius },
+        testId: "row",
+        trailingActions: [{ id: "a", label: "Archive", onAction: () => undefined }],
+      },
+      "Report",
+    ),
+  );
+}
+
 await describe("SwipeableRow", async () => {
   await it("commits swipe actions past threshold and reveals desktop hover action tray", () => {
     let archived = 0;
@@ -187,6 +205,107 @@ await describe("SwipeableRow", async () => {
         row.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
       });
       assert.ok(tree.container.querySelector('[data-testid="tap-row-leading-tray"]') !== null);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("stays where it is while a press is no swipe", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          SwipeableRow,
+          {
+            testId: "row",
+            thresholdPx: 60,
+            velocityThreshold: 1_000_000,
+            trailingActions: [{ id: "delete", label: "Delete", onAction: (): void => undefined }],
+          },
+          "Quarterly report",
+        ),
+      ),
+    );
+    /** Where the content is after a press that moved through these points. */
+    const press = (...points: ReadonlyArray<readonly [number, number]>): string => {
+      const row = tree.getByTestId("row");
+      const path = [[200, 20] as const, ...points];
+      const last = path.at(-1) ?? [0, 0];
+      const send = (type: string, [clientX, clientY]: readonly [number, number]): void => {
+        act(() => {
+          const init = { bubbles: true, buttons: 1, clientX, clientY, pointerId: 1 };
+          row.dispatchEvent(new PointerEvent(type, { ...init, pointerType: "touch" }));
+        });
+      };
+      send("pointerdown", [200, 20]);
+      for (const point of points) {
+        send("pointermove", point);
+      }
+      send("pointerup", last);
+      return tree.getByTestId("row-content").style.transform;
+    };
+    try {
+      assert.equal(press([197, 21], [196, 21]), "", "a hand is never quite still");
+      assert.equal(press([197, 22], [196, 26], [196, 60]), "", "the page is scrolled");
+      assert.notEqual(press([190, 20], [150, 20]), "", "its actions are swiped open");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("offers its actions to a resting mouse, not to a finger or beside a swiped row", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          SwipeableRow,
+          {
+            testId: "row",
+            trailingActions: [{ id: "delete", label: "Delete", onAction: (): void => undefined }],
+          },
+          "Quarterly report",
+        ),
+      ),
+    );
+    const isTrayShown = (): boolean => tree.query('[data-testid="row-hover-tray"]') !== null;
+    const send = (type: string, pointerType: string, clientX = 0): void => {
+      act(() => {
+        const init = { bubbles: true, buttons: 1, clientX, pointerId: 1, pointerType };
+        tree.getByTestId("row").dispatchEvent(new PointerEvent(type, init));
+      });
+    };
+    try {
+      send("pointerover", "touch");
+      assert.equal(isTrayShown(), false);
+      send("pointerout", "touch");
+      send("pointerover", "mouse");
+      assert.equal(isTrayShown(), true);
+      send("pointerdown", "mouse", 100);
+      send("pointermove", "mouse", 60);
+      assert.equal(isTrayShown(), false);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("cuts its content off only while that slides, or at round corners", () => {
+    const tree = DomTestController.renderWeb(rowWith());
+    try {
+      const row = tree.getByTestId("row");
+      const { style: contentStyle } = tree.getByTestId("row-content");
+      assert.equal(row.style.overflow, "visible");
+      assert.equal(contentStyle.backgroundColor, "transparent");
+      DomTestController.dispatchKey(row, "ArrowLeft");
+      assert.equal(row.style.overflow, "hidden");
+      // Covers the actions behind the content.
+      assert.match(contentStyle.backgroundColor, /^var\(--vx-backdrop, /u);
+      DomTestController.dispatchKey(row, "Escape");
+      assert.equal(row.style.overflow, "visible");
+      assert.equal(contentStyle.backgroundColor, "transparent");
+      tree.rerender(rowWith(12));
+      assert.equal(row.style.overflow, "hidden");
     } finally {
       tree.unmount();
     }

@@ -2,6 +2,7 @@ import { defaultMotionProfiles } from "@voloux/ui/config";
 
 import { SpringSolverController } from "./spring_solver_controller.js";
 
+import type { MotionConfigContextValue } from "../types/motion_config_context_value.js";
 import type { MotionTimingOptions } from "../types/motion_timing_options.js";
 import type { ResolvedMotionTiming } from "../types/resolved_motion_timing.js";
 import type { SpringConfig } from "../types/spring_config.js";
@@ -67,6 +68,15 @@ export class MotionTimingController {
     MotionTimingController.#timingCache.set(cacheKey, resolved);
 
     return resolved;
+  }
+
+  /** Whether the configuration itself asks for less motion, whatever the system prefers. */
+  static isReducedByConfig(config: MotionConfigContextValue | null): boolean {
+    return (
+      config?.reducedMotion === "fade" ||
+      config?.reducedMotion === "instant" ||
+      (config?.durationScale ?? 1) <= 0
+    );
   }
 
   static supportsCssMotion(): boolean {

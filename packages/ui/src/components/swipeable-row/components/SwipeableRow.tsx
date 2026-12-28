@@ -1,18 +1,28 @@
 import { useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
-import { useReducedMotion } from "@voloux/ui/motion";
+import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import {
+  BackdropColorResolver,
   useColorScheme,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  IconSlot,
+  SwipeGestureController,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { EMPTY_SWIPE_ACTIONS } from "../constants/empty_swipe_actions.js";
+import { LONGEST_REBOUND_MS } from "../constants/longest_rebound_ms.js";
 import { SWIPE_REBOUND_TRANSITION } from "../constants/swipe_rebound_transition.js";
 import { SwipeableRowController } from "../controllers/swipeable_row_controller.js";
 import { SwipeableRowStyleResolver } from "../styles/swipeable_row_style_resolver.js";
@@ -54,9 +64,29 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
   const rubberBand = gesturesConfig.rubberBand;
   const { onSwipeCommit } = props;
 
+  // Lasts until the content has slid back.
+  const { isMounted: isSliding } = usePresence(state.offsetX !== 0, {
+    elementRef: contentRef,
+    exitDurationMs: LONGEST_REBOUND_MS,
+  });
   const containerStyle = useMemo(
-    () => SwipeableRowStyleResolver.resolveContainerStyle(props.style),
-    [props.style],
+    () => SwipeableRowStyleResolver.resolveContainerStyle(props.style, isSliding),
+    [isSliding, props.style],
+  );
+
+  const canSwipeTowardEnd = hasLeading || state.offsetX < 0;
+  const canSwipeTowardStart = hasTrailing || state.offsetX > 0;
+  const swipeDirections = useMemo(
+    () =>
+      gesturesEnabled
+        ? SwipeGestureController.resolveDirections({
+            axis: "horizontal",
+            dirSign,
+            allowPositive: canSwipeTowardEnd,
+            allowNegative: canSwipeTowardStart,
+          })
+        : undefined,
+    [canSwipeTowardEnd, canSwipeTowardStart, dirSign, gesturesEnabled],
   );
 
   const leadingCommitted = state.offsetX >= thresholdPx;
@@ -90,8 +120,8 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
           paddingBlock: tokens.spacing["1.5"] ?? 6,
           backgroundColor: ramp.step9,
           color: ramp.onSolid,
-          borderRadius: tokens.radii.sm,
-          borderWidth: 0,
+          borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+          ...BorderStyleResolver.resolveSolid(tokens, schemeTokens),
         }}
         testId={
           props.testId !== undefined ? `${props.testId}-${prefix}-action-${action.id}` : undefined
@@ -116,7 +146,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
                   : undefined,
             }}
           >
-            {action.icon}
+            <IconSlot icon={action.icon} size={TextScaleResolver.resolve(tokens, 18)} />
           </Box>
         ) : null}
         <TextPrimitive
@@ -127,6 +157,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
             lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
             fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
             color: ramp.onSolid,
+            ...UiLabelStyleResolver.resolveButton(config),
           }}
         >
           {action.label}
@@ -135,7 +166,9 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
     );
   };
 
-  const showHoverTray = state.hovered && !isDisabled && (hasLeading || hasTrailing);
+  // Once the row is swiped, the same actions show beside it.
+  const showHoverTray =
+    state.hovered && state.offsetX === 0 && !isDisabled && (hasLeading || hasTrailing);
   const visualOffsetX = state.offsetX * dirSign;
 
   return (
@@ -195,8 +228,8 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
       onPointerDown={(event) => {
         controller.handlePointerDown(event, gesturesEnabled);
       }}
-      onPointerEnter={() => {
-        controller.setHovered(true);
+      onPointerEnter={(event) => {
+        controller.setHovered(event.pointerType !== "touch");
       }}
       onPointerLeave={() => {
         controller.setHovered(false);
@@ -253,9 +286,10 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
       ref={props.ref}
       style={{
         ...containerStyle,
-        touchAction: gesturesEnabled ? "pan-y" : containerStyle.touchAction,
-        userSelect: state.dragging ? "none" : undefined,
+        touchAction: gesturesEnabled ? containerStyle.touchAction : undefined,
+        userSelect: gesturesEnabled ? containerStyle.userSelect : undefined,
       }}
+      swipeDirections={swipeDirections}
       tabIndex={isDisabled ? -1 : 0}
       testId={props.testId}
     >
@@ -314,7 +348,8 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
           alignItems: "center",
           justifyContent: "space-between",
           width: "100%",
-          backgroundColor: "transparent",
+          // The actions behind the content would show through text and translucent cards.
+          backgroundColor: isSliding ? BackdropColorResolver.resolve(schemeTokens) : "transparent",
           transform:
             visualOffsetX !== 0 ? `translate3d(${String(visualOffsetX)}px, 0, 0)` : undefined,
           transition: !state.dragging && !reducedMotion ? SWIPE_REBOUND_TRANSITION : "none",
@@ -337,7 +372,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
               gap: tokens.spacing["1.5"] ?? 6,
               paddingInlineStart: 28,
               paddingInlineEnd: tokens.spacing["2"] ?? 8,
-              backgroundImage: `linear-gradient(to ${isRtl ? "left" : "right"}, transparent 0%, ${schemeTokens.canvas} 32%)`,
+              backgroundImage: `linear-gradient(to ${isRtl ? "left" : "right"}, transparent 0%, ${BackdropColorResolver.resolve(schemeTokens)} 32%)`,
             }}
             testId={props.testId !== undefined ? `${props.testId}-hover-tray` : undefined}
           >

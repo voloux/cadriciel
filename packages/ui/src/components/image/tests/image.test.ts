@@ -139,4 +139,75 @@ await describe("Image", async () => {
     assert.equal(controller.getState().hasError, true);
     assert.equal(typeof ImageStyleResolver.resolve, "function");
   });
+
+  await it("ends the picture exactly at the edge of a frame with a ratio", () => {
+    const picture = { src: "/a.jpg", alt: "A lake" };
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Image, { ...picture, aspectRatio: 1.5, testId: "ratio" }),
+        createElement(Image, { ...picture, aspectRatio: 1.5, onPress: () => {}, testId: "button" }),
+        createElement(Image, { ...picture, style: { aspectRatio: "1.5" }, testId: "styled" }),
+        createElement(Image, { ...picture, testId: "plain" }),
+        createElement(Image, {
+          ...picture,
+          aspectRatio: 1.5,
+          style: { display: "inline-block" },
+          testId: "own",
+        }),
+      ),
+    );
+    try {
+      // For a height of 100%, Safari rounds the ratio and forgets the padding of the frame.
+      for (const testId of ["ratio", "button", "styled"]) {
+        const frame = view.getByTestId(testId);
+        const box = view.getByTestId(`${testId}-media`).parentElement;
+        assert.equal(box?.parentElement, frame, testId);
+        assert.equal(box.style.flexGrow, "1", testId);
+        assert.equal(frame.style.flexDirection, "column", testId);
+      }
+      for (const testId of ["plain", "own"]) {
+        const frame = view.getByTestId(testId);
+        assert.equal(view.getByTestId(`${testId}-media`).parentElement, frame, testId);
+      }
+      assert.equal(view.getByTestId("own").style.display, "inline-block");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("takes the same size with and without a press, and stays inside its container", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Image, { src: "/a.jpg", alt: "A lake", width: 200, testId: "plain" }),
+        createElement(Image, {
+          src: "/a.jpg",
+          alt: "A lake",
+          width: "50%",
+          height: "100%",
+          onPress: () => {},
+          testId: "pressable",
+        }),
+      ),
+    );
+    try {
+      const plain = view.getByTestId("plain");
+      assert.equal(plain.style.width, "200px");
+      assert.equal(plain.style.maxWidth, "100%");
+      // Long text next to it wraps instead of squeezing it.
+      assert.equal(plain.style.flexShrink, "0");
+
+      // Shares of the container count once, for the outermost box.
+      const button = view.getByTestId("pressable");
+      const outer = button.parentElement;
+      assert.ok(outer !== null);
+      assert.deepEqual([outer.style.width, outer.style.height], ["50%", "100%"]);
+      assert.deepEqual([button.style.width, button.style.height], ["100%", "100%"]);
+    } finally {
+      view.unmount();
+    }
+  });
 });

@@ -5,11 +5,30 @@ Evaluates whether keyboard focus rings render according to input modality and `c
 ## Usage
 
 ```tsx
+import { useState } from "react";
+
+import { useVolouxConfig } from "@voloux/ui/surface";
+
 import { useFocusVisibleModality } from "./index.js";
 
 export function Example() {
-  const result = useFocusVisibleModality("keyboard-only");
-  return <pre>{String(result !== undefined)}</pre>;
+  const config = useVolouxConfig();
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
+  const [hasRing, setHasRing] = useState(false);
+  return (
+    <button
+      onBlur={() => {
+        setHasRing(false);
+      }}
+      onFocus={() => {
+        setHasRing(shouldShowFocusRing());
+      }}
+      style={{ outline: hasRing ? "2px solid" : "none" }}
+      type="button"
+    >
+      Continue
+    </button>
+  );
 }
 ```
 

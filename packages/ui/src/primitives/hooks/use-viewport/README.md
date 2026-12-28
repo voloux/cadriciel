@@ -8,8 +8,8 @@ Subscribes to viewport dimensions (`width` and `height`) with `SSR`-safe initial
 import { useViewport } from "@voloux/ui/primitives";
 
 export function Example() {
-  const result = useViewport();
-  return <pre>{String(result !== undefined)}</pre>;
+  const { height, width } = useViewport();
+  return <p>{width > height ? "Landscape" : "Portrait"}</p>;
 }
 ```
 

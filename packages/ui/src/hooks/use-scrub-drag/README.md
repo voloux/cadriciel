@@ -5,11 +5,31 @@ Converts horizontal pointer drags into fine or coarse numeric scrubbing deltas w
 ## Usage
 
 ```tsx
-import { useScrubDrag } from "@voloux/ui";
+import { useState } from "react";
 
+import { useScrubDrag } from "@voloux/ui";
+import { Box } from "@voloux/ui/primitives";
+
+/** A label that changes its number when it is dragged to the side. */
 export function Example() {
-  const result = useScrubDrag({ value: 50, step: 1, onChange: () => {} });
-  return <pre>{String(result !== undefined)}</pre>;
+  const [opacity, setOpacity] = useState(50);
+  const { handlers } = useScrubDrag({
+    max: 100,
+    min: 0,
+    onValueChange: setOpacity,
+    value: opacity,
+  });
+  return (
+    <Box
+      onPointerCancel={handlers.onPointerCancel}
+      onPointerDown={handlers.onPointerDown}
+      onPointerMove={handlers.onPointerMove}
+      onPointerUp={handlers.onPointerUp}
+      style={{ cursor: "ew-resize" }}
+    >
+      Opacity {opacity}%
+    </Box>
+  );
 }
 ```
 

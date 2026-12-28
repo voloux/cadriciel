@@ -4,7 +4,9 @@ import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { FoldStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext } from "../context/form_field_context.js";
+import { useLastContent } from "../hooks/use_last_content.js";
 
 import type { ReactElement } from "react";
 
@@ -24,6 +26,7 @@ export function FormFieldError(props: FormFieldErrorProps): ReactElement | null 
   const hasContent = content !== undefined && (typeof content !== "string" || content.length > 0);
   const shouldShow = props.forceShow === true || hasContent;
   const collapsible = useCollapsible({ open: shouldShow });
+  const shownContent = useLastContent(hasContent ? content : undefined);
 
   if (!collapsible.isMounted) {
     return null;
@@ -41,7 +44,7 @@ export function FormFieldError(props: FormFieldErrorProps): ReactElement | null 
           : "grid-template-rows var(--vx-motion-duration-base) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
       }}
     >
-      <Box style={{ overflow: "hidden", minHeight: 0 }}>
+      <Box style={FoldStyleResolver.resolveInner(collapsible.isSettled)}>
         <TextPrimitive
           as="p"
           id={field?.errorId}
@@ -57,7 +60,7 @@ export function FormFieldError(props: FormFieldErrorProps): ReactElement | null 
           }}
           testId={props.testId}
         >
-          {content}
+          {shownContent}
         </TextPrimitive>
       </Box>
     </Box>

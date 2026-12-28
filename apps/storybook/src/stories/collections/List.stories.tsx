@@ -156,7 +156,7 @@ export const SectionedInsetList: Story = {
             <Text size="sm" weight="medium">
               {item.service}
             </Text>
-            <Text size="xs" tone="secondary">
+            <Text muted size="xs">
               {item.version}
             </Text>
           </Stack>
@@ -222,7 +222,7 @@ export const VirtualizedAndRefreshable: Story = {
               <Text size="sm" weight="medium">
                 {item.label}
               </Text>
-              <Text size="xs" tone="secondary">
+              <Text muted size="xs">
                 {item.detail}
               </Text>
             </Stack>
@@ -243,7 +243,7 @@ export const EmptyState: Story = {
           <Text size="sm" weight="semibold">
             No deployments found
           </Text>
-          <Text size="xs" tone="secondary">
+          <Text muted size="xs">
             Trigger a build pipeline to see live deployment activity here.
           </Text>
         </Stack>

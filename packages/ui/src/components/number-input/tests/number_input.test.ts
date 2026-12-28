@@ -130,6 +130,44 @@ await describe("NumberInput", async () => {
     }
   });
 
+  await it("shows plain numbers while they are edited, with the signs of the language", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" }, locale: "de" },
+        createElement(NumberInput, { defaultValue: 1234.56789, locale: "de-DE", testId: "price" }),
+        createElement(NumberInput, { defaultValue: 2026.5, testId: "year" }),
+      ),
+    );
+    try {
+      const input = tree.getByTestId("price");
+      const readText = (): unknown => Reflect.get(input, "value");
+      assert.equal(readText(), "1.234,56789", "nothing is rounded without `precision`");
+      act(() => {
+        input.focus();
+      });
+      assert.equal(readText(), "1234,56789");
+      act(() => {
+        input.blur();
+      });
+      assert.equal(readText(), "1.234,56789");
+      assert.equal(Reflect.get(tree.getByTestId("year"), "value"), "2026,5");
+    } finally {
+      tree.unmount();
+    }
+
+    const controller = new NumberInputController(1234);
+    controller.setLocale("de-DE");
+    controller.handleChangeText("12345");
+    assert.equal(controller.getState().value, 12_345);
+    controller.handleChangeText("1.234,5");
+    assert.equal(controller.getState().value, 1234.5);
+    controller.handleChangeText("١٢٫٥");
+    assert.equal(controller.getState().value, 12.5);
+    controller.handleChangeText("1,5e3");
+    assert.equal(controller.getState().value, 1500);
+  });
+
   await it("steps, clamps, and formats via NumberInputModel and NumberInputController", () => {
     const model = new NumberInputModel(5, 0, 10, 2, 1, false);
     const controller = new NumberInputController(model);

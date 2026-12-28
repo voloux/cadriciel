@@ -1,25 +1,13 @@
+import type { DataTableRowEntry } from "../types/data_table_row_entry.js";
+
 export function flattenTreeGridRows<T>(options: {
   readonly rows: readonly T[];
   readonly getRowId: (row: T) => string;
   readonly getSubRows?: ((row: T) => readonly T[] | undefined) | undefined;
   readonly expandedIds: ReadonlySet<string>;
-}): ReadonlyArray<{
-  readonly row: T;
-  readonly rowId: string;
-  readonly level: number;
-  readonly hasSubRows: boolean;
-  readonly isExpanded: boolean;
-  readonly parentId: string | null;
-}> {
+}): ReadonlyArray<DataTableRowEntry<T>> {
   const { rows, getRowId, getSubRows, expandedIds } = options;
-  const result: Array<{
-    readonly row: T;
-    readonly rowId: string;
-    readonly level: number;
-    readonly hasSubRows: boolean;
-    readonly isExpanded: boolean;
-    readonly parentId: string | null;
-  }> = [];
+  const result: Array<DataTableRowEntry<T>> = [];
 
   const visit = (items: readonly T[], level: number, parentId: string | null): void => {
     for (const row of items) {

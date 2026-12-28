@@ -2,7 +2,6 @@ import { BaseModel, SelectionModel } from "@voloux/ui/core";
 
 import { flattenSelectOptions } from "../utils/flatten_select_options.js";
 
-import type { BoundingRect } from "@voloux/ui/core";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { FlattenedSelectOption } from "../types/flattened_select_option.js";
@@ -11,8 +10,6 @@ import type { SelectOptionGroup } from "../types/select_option_group.js";
 import type { SelectState } from "../types/select_state.js";
 
 export class SelectModel extends BaseModel<SelectState> {
-  static readonly DEFAULT_ANCHOR_RECT: BoundingRect = { x: 0, y: 0, width: 200, height: 40 };
-
   #options: ReadonlyArray<SelectOption | SelectOptionGroup>;
   #controlled: boolean;
   #selectionModel: SelectionModel;
@@ -42,7 +39,6 @@ export class SelectModel extends BaseModel<SelectState> {
       allFlatOptions,
       visibleOptions: allFlatOptions,
       open: false,
-      anchorRect: SelectModel.DEFAULT_ANCHOR_RECT,
       searchQuery: "",
       activeIndex: 0,
       triggerHovered: false,
@@ -172,8 +168,8 @@ export class SelectModel extends BaseModel<SelectState> {
     return true;
   }
 
-  openDropdown(anchorRect: BoundingRect, activeIndex: number): void {
-    this.updateState((prev) => ({ ...prev, open: true, anchorRect, activeIndex }));
+  openDropdown(activeIndex: number): void {
+    this.updateState((prev) => ({ ...prev, open: true, activeIndex }));
   }
 
   closeDropdown(): void {

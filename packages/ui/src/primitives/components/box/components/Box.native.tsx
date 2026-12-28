@@ -1,20 +1,28 @@
-import { useCallback, useContext, useMemo } from "react";
+import { useContext, useLayoutEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 
-import { InheritedTextStyleContext } from "@voloux/ui/surface";
+import {
+  NativeFlowContext,
+  NativeFlowResolver,
+  NativeLoopReader,
+  composeRefs,
+} from "@voloux/ui/core";
+import { ContentLayout, useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { BoxController } from "../controllers/box_controller.js";
+import { NativePointerController } from "../controllers/native_pointer_controller.js";
+import { LoopingView } from "./LoopingView.native.js";
 
 import type { ReactElement } from "react";
-import type { AccessibilityRole, GestureResponderEvent, ViewStyle } from "react-native";
+import type { ViewProps, ViewStyle } from "react-native";
 
 import type { BoxProps } from "../types/box_props.js";
 
 export function Box(props: BoxProps): ReactElement {
-  const { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClick } = props;
-
-  const parentInheritedText = useContext(InheritedTextStyleContext);
+  const { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClick, holdsTouch, ref } =
+    props;
+  const { onPointerEnter, onPointerLeave } = props;
 
   const a11y = useMemo(
     () =>
@@ -48,108 +56,89 @@ export function Box(props: BoxProps): ReactElement {
     ],
   );
 
-  const normalized = useMemo(
-    () => NativeStyleNormalizerController.normalizeViewStyle(props.style),
-    [props.style],
-  );
-  const nativeStyle: ViewStyle | undefined =
-    props.style !== undefined ? normalized.viewStyle : undefined;
-
-  const hasExtractedText = Object.keys(normalized.extractedTextStyle).length > 0;
-  const mergedTextStyle = useMemo(
-    () =>
-      hasExtractedText
-        ? NativeStyleNormalizerController.mergeInheritedTextStyle(
-            parentInheritedText,
-            normalized.extractedTextStyle,
-          )
-        : null,
-    [hasExtractedText, parentInheritedText, normalized.extractedTextStyle],
-  );
+  const surfaceVariables = useSurfaceVariables();
+  const flow = NativeFlowResolver.redirect(useContext(NativeFlowContext), props.dir);
+  const nativeStyle = useMemo<ViewStyle | undefined>(() => {
+    const style = NativeStyleNormalizerController.normalizeFrameStyle(
+      props.style,
+      surfaceVariables,
+      flow,
+    );
+    return props.dir === "ltr" || props.dir === "rtl" ? { ...style, direction: props.dir } : style;
+  }, [props.dir, props.style, surfaceVariables, flow]);
 
   const hasPointerHandlers =
     onPointerDown !== undefined ||
     onPointerMove !== undefined ||
     onPointerUp !== undefined ||
     onPointerCancel !== undefined ||
+    onPointerEnter !== undefined ||
+    onPointerLeave !== undefined ||
     onClick !== undefined;
 
-  const shouldSetResponder = useCallback((): boolean => true, []);
+  // oxlint-disable-next-line react/hook-use-state -- Controller instance is initialized once per mount and never replaced.
+  const [pointer] = useState(() => new NativePointerController());
+  const touchAction = props.style?.touchAction;
+  useLayoutEffect(() => {
+    pointer.syncOptions({
+      holdsTouch,
+      onClick,
+      onPointerCancel,
+      onPointerDown,
+      onPointerEnter,
+      onPointerLeave,
+      onPointerMove,
+      onPointerUp,
+      touchAction,
+    });
+  }, [
+    holdsTouch,
+    onClick,
+    onPointerCancel,
+    onPointerDown,
+    onPointerEnter,
+    onPointerLeave,
+    onPointerMove,
+    onPointerUp,
+    pointer,
+    touchAction,
+  ]);
+  const assignRef = useMemo(() => composeRefs(pointer.attachNode, ref), [pointer, ref]);
 
-  const handleResponderGrant = useCallback(
-    (event: GestureResponderEvent): void => {
-      onPointerDown?.(
-        BoxController.createNativePointerEvent(event.nativeEvent.pageX, event.nativeEvent.pageY),
-      );
-    },
-    [onPointerDown],
+  const animation = props.style?.animation;
+  const animationPlayState = props.style?.animationPlayState;
+  const loop = useMemo(
+    () => NativeLoopReader.read({ animation, animationPlayState }),
+    [animation, animationPlayState],
   );
 
-  const handleResponderMove = useCallback(
-    (event: GestureResponderEvent): void => {
-      onPointerMove?.(
-        BoxController.createNativePointerEvent(event.nativeEvent.pageX, event.nativeEvent.pageY),
-      );
-    },
-    [onPointerMove],
+  const viewProps: ViewProps = {
+    accessibilityElementsHidden: props.ariaHidden,
+    accessibilityLabel: a11y.accessibilityLabel,
+    accessibilityLiveRegion: BoxController.resolveLiveRegion(props.ariaLive),
+    accessibilityRole: a11y.accessibilityRole,
+    accessibilityState: a11y.accessibilityState,
+    accessibilityValue: a11y.accessibilityValue,
+    accessibilityViewIsModal: props.ariaModal,
+    accessible: props.ariaHidden === true ? undefined : a11y.accessible,
+    importantForAccessibility: props.ariaHidden === true ? "no-hide-descendants" : undefined,
+    nativeID: props.id,
+    testID: props.testId,
+    ...(hasPointerHandlers ? pointer.handlers : undefined),
+  };
+  const content = (
+    <ContentLayout dir={props.dir} style={props.style}>
+      {props.children}
+    </ContentLayout>
   );
 
-  const handleResponderRelease = useCallback(
-    (event: GestureResponderEvent): void => {
-      const pointerEvent = BoxController.createNativePointerEvent(
-        event.nativeEvent.pageX,
-        event.nativeEvent.pageY,
-      );
-      onPointerUp?.(pointerEvent);
-      onClick?.(pointerEvent);
-    },
-    [onPointerUp, onClick],
-  );
-
-  const handleResponderTerminate = useCallback(
-    (event: GestureResponderEvent): void => {
-      onPointerCancel?.(
-        BoxController.createNativePointerEvent(event.nativeEvent.pageX, event.nativeEvent.pageY),
-      );
-    },
-    [onPointerCancel],
-  );
-
-  const accessibilityRole: AccessibilityRole | undefined = a11y.accessibilityRole;
-
-  const content =
-    mergedTextStyle !== null ? (
-      <InheritedTextStyleContext value={mergedTextStyle}>
-        {props.children}
-      </InheritedTextStyleContext>
-    ) : (
-      props.children
-    );
-
-  return (
-    <View
-      accessibilityElementsHidden={props.ariaHidden}
-      accessibilityLabel={a11y.accessibilityLabel}
-      accessibilityLiveRegion={BoxController.resolveLiveRegion(props.ariaLive)}
-      accessibilityRole={accessibilityRole}
-      accessibilityState={a11y.accessibilityState}
-      accessibilityValue={a11y.accessibilityValue}
-      accessibilityViewIsModal={props.ariaModal}
-      importantForAccessibility={props.ariaHidden === true ? "no-hide-descendants" : undefined}
-      nativeID={props.id}
-      onMoveShouldSetResponder={onPointerMove !== undefined ? shouldSetResponder : undefined}
-      onResponderGrant={onPointerDown !== undefined ? handleResponderGrant : undefined}
-      onResponderMove={onPointerMove !== undefined ? handleResponderMove : undefined}
-      onResponderRelease={
-        onPointerUp !== undefined || onClick !== undefined ? handleResponderRelease : undefined
-      }
-      onResponderTerminate={onPointerCancel !== undefined ? handleResponderTerminate : undefined}
-      onStartShouldSetResponder={hasPointerHandlers ? shouldSetResponder : undefined}
-      ref={props.ref}
-      style={nativeStyle}
-      testID={props.testId}
-    >
+  return loop === undefined ? (
+    <View {...viewProps} ref={assignRef} style={nativeStyle}>
       {content}
     </View>
+  ) : (
+    <LoopingView {...viewProps} loop={loop} ref={assignRef} style={nativeStyle}>
+      {content}
+    </LoopingView>
   );
 }

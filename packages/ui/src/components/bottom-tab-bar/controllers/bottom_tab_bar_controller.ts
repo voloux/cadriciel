@@ -1,10 +1,17 @@
-import { BaseController, RovingFocusController } from "@voloux/ui/core";
+import {
+  BaseController,
+  NodeBoundsReader,
+  RovingFocusController,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, ReleaseClickController } from "../../../shared/index.js";
 import { BottomTabBarModel } from "../models/bottom_tab_bar_model.js";
 
 import type { HapticEvent } from "@voloux/ui/motion";
 
+import type { ReleasedPointer } from "../../../shared/index.js";
 import type { BottomTabBarModelOptions } from "../types/bottom_tab_bar_model_options.js";
 import type { BottomTabBarState } from "../types/bottom_tab_bar_state.js";
 import type { BottomTabKeyEvent } from "../types/bottom_tab_key_event.js";
@@ -12,8 +19,10 @@ import type { BottomTabScrubPointerEvent } from "../types/bottom_tab_scrub_point
 import type { BottomTabScrubSession } from "../types/bottom_tab_scrub_session.js";
 
 export class BottomTabBarController extends BaseController<BottomTabBarState, BottomTabBarModel> {
+  /** The click at the end of a long press must not choose the tab. */
+  readonly #releaseClick = new ReleaseClickController();
   #scrubSession: BottomTabScrubSession | null = null;
-  #longPressTargetId: string | null = null;
+  #longPressTarget: { readonly id: string; readonly pointer: ReleasedPointer } | null = null;
 
   constructor(modelOrOptions: BottomTabBarModel | BottomTabBarModelOptions) {
     super(
@@ -23,30 +32,9 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
     );
   }
 
-  static #readHorizontalRect(
-    node: unknown,
-  ): { readonly left: number; readonly width: number } | null {
-    if (typeof node !== "object" || node === null || !("getBoundingClientRect" in node)) {
-      return null;
-    }
-    const candidate = node.getBoundingClientRect;
-    if (typeof candidate !== "function") {
-      return null;
-    }
-    const rect: unknown = candidate.call(node);
-    if (typeof rect !== "object" || rect === null || !("left" in rect) || !("width" in rect)) {
-      return null;
-    }
-    const { left, width } = rect;
-    if (typeof left === "number" && typeof width === "number") {
-      return { left, width };
-    }
-    return null;
-  }
-
   static #findTabIndexAtClientX(tabNodes: readonly unknown[], clientX: number): number {
     for (let i = 0; i < tabNodes.length; i += 1) {
-      const rect = BottomTabBarController.#readHorizontalRect(tabNodes[i]);
+      const rect = NodeBoundsReader.read(tabNodes[i]);
       if (rect !== null && clientX >= rect.left && clientX <= rect.left + rect.width) {
         return i;
       }
@@ -62,8 +50,15 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
     this.model.syncOptions(options);
   }
 
-  getLongPressTargetId(): string | null {
-    return this.#longPressTargetId;
+  /** Runs when a tab has been held for long enough. The rest of that press does nothing more. */
+  handleLongPress(onLongPress?: (id: string) => void): void {
+    const target = this.#longPressTarget;
+    if (target === null || this.#scrubSession?.scrubbing === true) {
+      return;
+    }
+    this.#releaseClick.expectAfterRelease(target.pointer);
+    this.#scrubSession = null;
+    onLongPress?.(target.id);
   }
 
   pressTab(
@@ -75,7 +70,8 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (disabled === true) {
+    const endsLongPress = this.#releaseClick.consumeClick();
+    if (disabled === true || endsLongPress) {
       return;
     }
     if (itemId === this.model.getState().activeId) {
@@ -99,11 +95,20 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
       }) => void;
     },
   ): void {
+    if (DragOwnershipController.isSecondaryPress(event)) {
+      return;
+    }
+    this.#releaseClick.end();
     const items = this.model.getItems();
     const hitIdx = BottomTabBarController.#findTabIndexAtClientX(context.tabNodes, event.clientX);
     const hitItem = hitIdx >= 0 ? items[hitIdx] : undefined;
     if (hitItem !== undefined && hitItem.disabled !== true) {
-      this.#longPressTargetId = hitItem.id;
+      // React takes the element away from the event once it has been handled.
+      const { currentTarget, pointerId, pointerType } = event;
+      this.#longPressTarget = {
+        id: hitItem.id,
+        pointer: { currentTarget, pointerId, pointerType },
+      };
       context.onLongPressDown({
         pointerId: event.pointerId,
         clientX: event.clientX,
@@ -154,7 +159,7 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
       session.scrubbing = true;
       DomInteractionController.safeSetPointerCapture(event.currentTarget, pointerId);
     }
-    const listRect = BottomTabBarController.#readHorizontalRect(context.tabListNode);
+    const listRect = NodeBoundsReader.read(context.tabListNode);
     if (listRect !== null && context.indicatorWidth !== null) {
       const rawX = event.clientX - listRect.left - context.indicatorWidth / 2;
       const clampedX = Math.max(0, Math.min(listRect.width - context.indicatorWidth, rawX));
@@ -204,7 +209,8 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (!BottomTabBarController.#isHorizontalKey(event.key)) {
+    this.#releaseClick.end();
+    if (!BottomTabBarController.#isHorizontalKey(event.key) || isBrowserShortcut(event)) {
       return;
     }
     const items = this.model.getItems();
@@ -237,6 +243,7 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
 
   protected override onUnmount(): void {
     this.#scrubSession = null;
-    this.#longPressTargetId = null;
+    this.#longPressTarget = null;
+    this.#releaseClick.end();
   }
 }

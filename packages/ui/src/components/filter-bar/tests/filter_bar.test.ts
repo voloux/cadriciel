@@ -27,6 +27,22 @@ const SAVED_VIEWS = [
   },
 ];
 
+function typeInto(element: Element, text: string): void {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(element, text);
+  const key = Object.keys(element).find((name) => name.startsWith("__reactProps$"));
+  const reactProps: unknown = key === undefined ? undefined : Reflect.get(element, key);
+  assert.ok(typeof reactProps === "object" && reactProps !== null);
+  const onChange: unknown = Reflect.get(reactProps, "onChange");
+  assert.ok(typeof onChange === "function");
+  act(() => {
+    Reflect.apply(onChange, undefined, [{ target: element, currentTarget: element }]);
+  });
+}
+
+function noop(): void {
+  // The rendered markup is all these tests look at.
+}
+
 await describe("FilterBar", async () => {
   await it("supports saved views, operator switching, removing chips, and reset filters", () => {
     let latestFilters: readonly ActiveFilter[] = [
@@ -114,31 +130,31 @@ await describe("FilterBar", async () => {
       assert.equal(toolbar.getAttribute("role"), "toolbar");
       assert.equal(toolbar.getAttribute("aria-label"), "Filter toolbar");
 
-      const trigger = tree.getByTestId("scoped-filter-value");
+      const trigger = (): HTMLElement => tree.getByTestId("scoped-filter-value-trigger");
       act(() => {
-        trigger.click();
+        trigger().click();
       });
-      assert.equal(trigger.getAttribute("aria-expanded"), "true");
+      assert.equal(trigger().getAttribute("aria-expanded"), "true");
 
       // Escape dismisses the option list without choosing anything.
       act(() => {
-        trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        trigger().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       });
-      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+      assert.equal(trigger().getAttribute("aria-expanded"), "false");
 
       act(() => {
-        trigger.click();
+        trigger().click();
       });
       act(() => {
         tree.getByTestId("scoped-filter-value-option-open").click();
       });
-      assert.ok(trigger.textContent.includes("open"));
+      assert.ok(trigger().textContent.includes("open"));
 
       // "open" is a Status value; switching to Owner must not carry it over.
       act(() => {
         tree.getByTestId("scoped-filter-facet-owner").click();
       });
-      assert.ok(!trigger.textContent.includes("open"));
+      assert.ok(!trigger().textContent.includes("open"));
       act(() => {
         tree.getByTestId("scoped-filter-add").click();
       });
@@ -149,7 +165,7 @@ await describe("FilterBar", async () => {
         tree.getByTestId("scoped-filter-facet-status").click();
       });
       act(() => {
-        trigger.click();
+        trigger().click();
       });
       act(() => {
         tree.getByTestId("scoped-filter-value-option-open").click();
@@ -162,6 +178,103 @@ await describe("FilterBar", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("adds only the value that its field shows", () => {
+    const changes: Array<readonly ActiveFilter[]> = [];
+    const facets = [{ id: "status", label: "Status", options: ["open", "closed"] }];
+    const model = new FilterBarModel({ facets });
+    const controller = new FilterBarController(model);
+    const add = (): ActiveFilter | null =>
+      controller.addFilter([], (next) => {
+        changes.push(next);
+      });
+
+    controller.selectOperator("between");
+    controller.setDraftValue("10");
+    controller.selectOperator("is");
+    // The list of options is empty now, and says "Select value…".
+    assert.equal(controller.getShownDraftValue(), "");
+    assert.equal(add(), null);
+    assert.equal(changes.length, 0);
+
+    // What was typed is still there for the range.
+    controller.selectOperator("between");
+    assert.equal(controller.getShownDraftValue(), "10");
+    assert.equal(add()?.value, "10");
+
+    controller.selectOperator("is");
+    controller.setDraftValue("open");
+    controller.syncFacets([{ id: "status", label: "Status", options: ["closed"] }]);
+    assert.equal(add(), null);
+    controller.syncFacets(facets);
+    assert.equal(add()?.value, "open");
+  });
+
+  await it("leaves out a typed value when the list of options takes its place", () => {
+    const changes: Array<readonly ActiveFilter[]> = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(FilterBar, {
+          facets: [{ id: "status", label: "Status", options: ["open", "closed"] }],
+          activeFilters: [],
+          testId: "swap-filter",
+          onChange: (next) => {
+            changes.push(next);
+          },
+        }),
+      ),
+    );
+    const press = (testId: string): void => {
+      act(() => {
+        tree.getByTestId(testId).click();
+      });
+    };
+
+    try {
+      press("swap-filter-op-between");
+      typeInto(tree.getByTestId("swap-filter-value"), "10");
+      press("swap-filter-op-is");
+      press("swap-filter-add");
+      assert.equal(changes.length, 0);
+      press("swap-filter-op-between");
+      press("swap-filter-add");
+      assert.equal(changes[0]?.[0]?.value, "10");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("draws the line between its rows only when both rows have content", () => {
+    const facetRowBorder = (props: { readonly onSearchChange?: () => void }): string => {
+      const tree = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated" } },
+          createElement(FilterBar, {
+            activeFilters: [],
+            facets: FACETS,
+            onChange: noop,
+            testId: "bar",
+            ...props,
+          }),
+        ),
+      );
+      try {
+        const rows = [...tree.getByTestId("bar").children];
+        const facetRow = rows.at(-1);
+        assert.ok(facetRow instanceof HTMLElement);
+        assert.equal(rows.length, props.onSearchChange === undefined ? 1 : 2);
+        return facetRow.style.borderTopWidth;
+      } finally {
+        tree.unmount();
+      }
+    };
+
+    assert.equal(facetRowBorder({}), "0px");
+    assert.equal(facetRowBorder({ onSearchChange: noop }), "1px");
   });
 
   await it("renders active filter chips in SSR", () => {

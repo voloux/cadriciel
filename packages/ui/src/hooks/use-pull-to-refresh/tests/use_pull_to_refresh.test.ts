@@ -130,4 +130,32 @@ await describe("usePullToRefresh", async () => {
       view.unmount();
     }
   });
+
+  await it("does not pull while a finger moves sideways", () => {
+    let snapshot: PullRefreshSnapshot | undefined;
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: createTestConfig() },
+        createElement(usePullRefreshProbe, {
+          isAtTop: () => true,
+          onCapture: (value) => {
+            snapshot = value;
+          },
+        }),
+      ),
+    );
+    try {
+      assert.deepEqual(snapshot?.swipeDirections, ["down"]);
+      act(() => {
+        snapshot?.handlers.onPointerDown({ pointerId: 1, clientX: 0, clientY: 0 });
+        snapshot?.handlers.onPointerMove({ pointerId: 1, clientX: 40, clientY: 8 });
+        snapshot?.handlers.onPointerMove({ pointerId: 1, clientX: 60, clientY: 90 });
+      });
+      assert.equal(snapshot.isPulling, false);
+      assert.equal(snapshot.pullDistance, 0);
+    } finally {
+      view.unmount();
+    }
+  });
 });

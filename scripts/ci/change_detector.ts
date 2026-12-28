@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 
 export class ChangeDetector {
   static readonly #zeroSha = "0000000000000000000000000000000000000000";
+  /** The next step gets the list in an environment variable, and Linux refuses one over 128 KB. */
+  static readonly #maxChangedFilesBytes = 120_000;
   static readonly #workspaceRoots: readonly string[] = ["packages", "apps", "internal"];
   static readonly #rootConfigFiles = new Set([
     "package.json",
@@ -364,10 +366,14 @@ export class ChangeDetector {
     const scriptsCiChanged = result.changedFiles.some((entry) =>
       entry.path.startsWith("scripts/ci/"),
     );
+    // Without the list, all tests are selected.
+    const changedFilesJson = JSON.stringify(result.changedFiles);
+    const isListTooLong =
+      new TextEncoder().encode(changedFilesJson).length > ChangeDetector.#maxChangedFilesBytes;
     const lines = [
       `is_main=${String(result.isMain)}`,
       `is_draft=${String(result.isDraft)}`,
-      `diff_unavailable=${String(result.diffUnavailable)}`,
+      `diff_unavailable=${String(result.diffUnavailable || isListTooLong)}`,
       `root_config_changed=${String(result.rootConfigChanged)}`,
       `scripts_ci_changed=${String(scriptsCiChanged)}`,
       `run_all_builds=${String(result.runAllBuilds)}`,
@@ -386,7 +392,7 @@ export class ChangeDetector {
       `build_filters_json=${JSON.stringify(result.buildFilters)}`,
       `changed_projects_json=${JSON.stringify(result.changedProjects)}`,
       `changed_publishable_json=${JSON.stringify(result.changedPublishable)}`,
-      `changed_files_json=${JSON.stringify(result.changedFiles)}`,
+      `changed_files_json=${isListTooLong ? "[]" : changedFilesJson}`,
     ];
     appendFileSync(outputPath, `${lines.join("\n")}\n`, "utf8");
   }

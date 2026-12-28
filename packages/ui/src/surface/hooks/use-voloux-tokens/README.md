@@ -5,11 +5,23 @@ Returns the active `CompiledTokenSet` from the nearest `VolouxProvider`. Exporte
 ## Usage
 
 ```tsx
-import { useVolouxTokens } from "@voloux/ui/surface";
+import { useColorScheme, useVolouxTokens } from "@voloux/ui/surface";
 
 export function Example() {
-  const result = useVolouxTokens();
-  return <pre>{String(result !== undefined)}</pre>;
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  return (
+    <p
+      style={{
+        borderRadius: tokens.radii.md,
+        color: tokens[scheme].foregroundMuted,
+        fontSize: tokens.typography.sm.fontSize,
+        padding: tokens.spacing["3"],
+      }}
+    >
+      Painted with the tokens of the brand
+    </p>
+  );
 }
 ```
 

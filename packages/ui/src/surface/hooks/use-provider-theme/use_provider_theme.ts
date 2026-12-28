@@ -1,5 +1,7 @@
 import { useMemo } from "react";
 
+import { DevDiagnosticsController } from "@voloux/ui/core";
+
 import { ThemeController } from "../../controllers/theme_controller.js";
 
 import type { PartialVolouxConfig, VolouxConfig } from "@voloux/ui/config";
@@ -25,7 +27,7 @@ export function useProviderTheme(
   const parentConfig = parent === null ? null : parent.config;
   const parentTokens = parent === null ? null : parent.tokens;
 
-  return useMemo<ProviderTheme>(
+  const theme = useMemo<ProviderTheme>(
     () =>
       ThemeController.resolveTheme(
         inputKey,
@@ -36,4 +38,11 @@ export function useProviderTheme(
       ),
     [inputKey, parentSource, parentConfig, parentTokens, prefersContrastMore],
   );
+
+  // Components can report misuse on their first render, so the setting has to apply before the
+  // provider's children render. The switch is global: the outermost provider decides.
+  if (parent === null) {
+    DevDiagnosticsController.applyConfig(theme.config.interaction.diagnostics);
+  }
+  return theme;
 }

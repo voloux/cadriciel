@@ -81,6 +81,10 @@ const ALL_STRUCTURAL_ICON_NAMES: readonly StructuralIconName[] = [
   "skip-forward",
 ];
 
+function normalizeFontWeight(fontWeight: number): unknown {
+  return NativeStyleNormalizerController.normalizeTextStyle({ fontWeight }).fontWeight;
+}
+
 await describe("primitives controllers and SSR safety", async () => {
   await it("exposes all 2,078 Bootstrap Icons with valid paths, type guard, and structural mapping", () => {
     assert.equal(bootstrapIconNames.length, 2078);
@@ -204,7 +208,7 @@ await describe("primitives controllers and SSR safety", async () => {
     assert.equal(viewStyle.opacity, 0);
     assert.equal(viewStyle.visibility, undefined);
     assert.equal(viewStyle.cursor, undefined);
-    assert.equal(viewStyle.boxShadow, undefined);
+    assert.equal(viewStyle.boxShadow, "0 2px 4px rgba(0,0,0,0.1)");
     assert.equal(viewStyle.backdropFilter, undefined);
     assert.equal(viewStyle.gridTemplateRows, undefined);
     assert.deepEqual(viewStyle.transform, [
@@ -250,7 +254,6 @@ await describe("primitives controllers and SSR safety", async () => {
   await it("strips web-only animation, perspective, clip-path, viewport, calc, mask, and layout keys", () => {
     const first = NativeStyleNormalizerController.normalizeViewStyle({
       width: 120,
-      transformOrigin: "center top",
       perspective: "800px",
       willChange: "transform, opacity",
       backgroundPosition: "center center",
@@ -266,7 +269,6 @@ await describe("primitives controllers and SSR safety", async () => {
     });
 
     assert.equal(first.viewStyle.width, 120);
-    assert.equal(first.viewStyle.transformOrigin, undefined);
     assert.equal(first.viewStyle.perspective, undefined);
     assert.equal(first.viewStyle.willChange, undefined);
     assert.equal(first.viewStyle.backgroundPosition, undefined);
@@ -301,6 +303,43 @@ await describe("primitives controllers and SSR safety", async () => {
     assert.equal(second.viewStyle.animationPlayState, undefined);
     assert.equal(second.viewStyle.backgroundRepeat, undefined);
     assert.equal(second.extractedTextStyle.color, undefined);
+  });
+
+  await it("resolves custom property fallbacks and hidden underlines in native styles", () => {
+    const surface = NativeStyleNormalizerController.normalizeViewStyle({
+      backgroundColor: "var(--vx-backdrop, #ffffff)",
+      borderColor: "var(--vx-backdrop, rgb(1, 2, 3))",
+    });
+    assert.equal(surface.viewStyle.backgroundColor, "#ffffff");
+    assert.equal(surface.viewStyle.borderColor, "rgb(1, 2, 3)");
+
+    const visible = NativeStyleNormalizerController.normalizeTextStyle({
+      textDecoration: "underline",
+      textDecorationColor: "#2563eb",
+      textDecorationThickness: "from-font",
+      textUnderlineOffset: "0.18em",
+    });
+    assert.equal(visible.textDecorationLine, "underline");
+    const hidden = NativeStyleNormalizerController.normalizeTextStyle({
+      textDecoration: "underline",
+      textDecorationColor: "transparent",
+    });
+    assert.equal(hidden.textDecorationLine, "none");
+    for (const key of ["textDecorationThickness", "textUnderlineOffset", "textDecorationColor"]) {
+      assert.equal(Object.hasOwn(visible, key), false, key);
+    }
+  });
+
+  await it("converts rem lengths and drops the ones React Native cannot lay out", () => {
+    const { viewStyle } = NativeStyleNormalizerController.normalizeViewStyle({
+      padding: "1rem",
+      gap: "0.5rem",
+      width: "fit-content",
+      minWidth: "min-content",
+      flexBasis: "12ch",
+      marginTop: "2em",
+    });
+    assert.deepEqual(viewStyle, { padding: 16, gap: 8, width: "fit-content" });
   });
 
   await it("keeps percentage translates and unitless string line heights in native styles", () => {
@@ -397,5 +436,22 @@ await describe("primitives controllers and SSR safety", async () => {
     assert.ok(html.includes("SSR Primitives"));
     assert.ok(html.includes('data-vx-icon="check"'));
     assert.ok(html.includes("SSR Portal"));
+  });
+
+  await it("rounds font weights to the steps React Native knows and inherits the brand's font", () => {
+    assert.deepEqual(
+      [40, 440, 510, 650, 980].map((weight) => normalizeFontWeight(weight)),
+      ["100", "400", "500", "700", "900"],
+    );
+    assert.deepEqual(
+      NativeStyleNormalizerController.normalizeTextStyle(
+        { fontSize: 14 },
+        NativeStyleNormalizerController.inheritedToRecord({
+          fontFamily: "'Brand Sans', system-ui, sans-serif",
+          fontWeight: 430,
+        }),
+      ),
+      { fontFamily: "Brand Sans", fontSize: 14, fontWeight: "400" },
+    );
   });
 });

@@ -1,4 +1,4 @@
-import { Fragment, useContext } from "react";
+import { useContext } from "react";
 
 import { VolouxContext } from "@voloux/ui/surface";
 
@@ -7,11 +7,11 @@ import { IconDefaultsContext } from "../../icon/context/icon_defaults_context.js
 import { structuralIconPaths } from "../constants/structural_icon_paths.js";
 import { StructuralIconController } from "../controllers/structural_icon_controller.js";
 
-import type { CSSProperties, ReactElement } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import type { StructuralIconProps } from "../types/structural_icon_props.js";
 
-export function StructuralIcon(props: StructuralIconProps): ReactElement {
+export function StructuralIcon(props: StructuralIconProps): ReactNode {
   const adapter = useContext(IconAdapterContext);
   const explicitDefaults = useContext(IconDefaultsContext);
   const volouxCtx = useContext(VolouxContext);
@@ -37,18 +37,19 @@ export function StructuralIcon(props: StructuralIconProps): ReactElement {
   const strokeLinejoin = StructuralIconController.resolveLineJoin(strokeLinecap);
 
   if (adapter !== null) {
-    return (
-      <Fragment>
-        {adapter.renderIcon({
-          name: props.name,
-          size,
-          color,
-          strokeWidth,
-          lineCap: strokeLinecap,
-          ariaLabel: props.ariaLabel,
-          testId: props.testId,
-        })}
-      </Fragment>
+    const adaptedIcon = adapter.renderIcon({
+      name: props.name,
+      size,
+      color,
+      strokeWidth,
+      lineCap: strokeLinecap,
+      ariaLabel: props.ariaLabel,
+      testId: props.testId,
+    });
+    return props.style === undefined ? (
+      adaptedIcon
+    ) : (
+      <span style={{ display: "inline-flex", flexShrink: 0, ...props.style }}>{adaptedIcon}</span>
     );
   }
 

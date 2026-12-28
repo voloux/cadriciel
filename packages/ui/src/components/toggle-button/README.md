@@ -31,8 +31,8 @@ export function Example() {
 | `shape`              | `"rounded" \| "pill" \| "sharp"` | `config.defaults.button.shape`  | Corner geometry override (`rounded`, `pill`, or `sharp`)                 |
 | `disabled`           | `boolean`                        | `undefined`                     | Disables interaction and applies muted visual styling when `true`        |
 | `accessibleDisabled` | `boolean`                        | `undefined`                     | Keeps the disabled control focusable via `aria-disabled`                 |
-| `leadingIcon`        | `ReactNode`                      | `undefined`                     | Icon node rendered before the primary label                              |
-| `trailingIcon`       | `ReactNode`                      | `undefined`                     | Icon node rendered after the primary label                               |
+| `leadingIcon`        | `ReactNode`                      | `undefined`                     | Icon name or node rendered before the primary label                      |
+| `trailingIcon`       | `ReactNode`                      | `undefined`                     | Icon name or node rendered after the primary label                       |
 | `ariaLabel`          | `string`                         | `undefined`                     | Accessible label exposed to assistive technologies                       |
 | `id`                 | `string`                         | `undefined`                     | Explicit element identifier used for label association and DOM targeting |
 | `testId`             | `string`                         | `undefined`                     | Stable `data-testid` selector for automated tests                        |

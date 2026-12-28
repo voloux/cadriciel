@@ -10,12 +10,14 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
   DomInteractionController,
   FontWeightStyleResolver,
+  IconSlot,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { Spinner } from "../../spinner/index.js";
@@ -93,6 +95,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
   );
 
   const { onMoveNode, onSelect, onExpandedChange, onLoadChildren } = props;
+  const toggleSize = TextScaleResolver.resolveRoom(tokens, 20);
 
   const requestLazyLoad = useCallback(
     (nodeId: string): void => {
@@ -200,7 +203,9 @@ export function TreeView(props: TreeViewProps): ReactElement {
               ariaHidden
               key={`${node.id}-guide-${String(level)}`}
               style={{
-                width: 16,
+                // The line runs through the middle of the arrow one level up.
+                marginInlineStart: toggleSize / 2,
+                width: toggleSize / 2 + 4,
                 alignSelf: "stretch",
                 minHeight: tokens.controlHeights.sm,
                 borderWidth: 0,
@@ -213,7 +218,6 @@ export function TreeView(props: TreeViewProps): ReactElement {
                 transition: reducedMotion
                   ? undefined
                   : "border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-                marginInlineStart: 8,
                 boxSizing: "border-box",
               }}
             />,
@@ -222,6 +226,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
       }
 
       const rowBg = TreeViewStyleResolver.resolveRowBackground(isSelected, isHovered, schemeTokens);
+      const canDragNode = isDraggable && !isDisabled;
       const isDraggingNode = state.draggingNodeId === node.id;
       const nodeDropPosition =
         state.dropTarget !== null && state.dropTarget.targetId === node.id
@@ -247,6 +252,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
             ariaPosInSet={posInSet}
             ariaSelected={isSelectable ? isSelected : undefined}
             ariaSetSize={setSize}
+            holdsTouch={canDragNode ? isDraggingNode : undefined}
             onBlur={() => {
               controller.handleBlur(node.id);
             }}
@@ -299,6 +305,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
                       touchLongPressToDrag,
                       longPressDelayMs,
                       itemNodes: itemRefs.current,
+                      onExpandedChange,
                       onMoveNode,
                       onTactile: tactile.trigger,
                     });
@@ -320,6 +327,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
                       touchLongPressToDrag,
                       longPressDelayMs,
                       itemNodes: itemRefs.current,
+                      onExpandedChange,
                       onMoveNode,
                       onTactile: tactile.trigger,
                     });
@@ -335,6 +343,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
                       touchLongPressToDrag,
                       longPressDelayMs,
                       itemNodes: itemRefs.current,
+                      onExpandedChange,
                       onMoveNode,
                       onTactile: tactile.trigger,
                     });
@@ -355,14 +364,18 @@ export function TreeView(props: TreeViewProps): ReactElement {
               alignItems: "center",
               gap: tokens.spacing["1.5"] ?? 6,
               minHeight: tokens.controlHeights.sm,
-              paddingInlineStart: showIndentGuides ? (tokens.spacing["1"] ?? 4) : depth * 20 + 8,
+              paddingInlineStart: showIndentGuides
+                ? (tokens.spacing["1"] ?? 4)
+                : depth * (tokens.spacing["5"] ?? 20) + (tokens.spacing["2"] ?? 8),
               paddingInlineEnd: tokens.spacing["2.5"] ?? 10,
               borderRadius: tokens.radii.md,
               backgroundColor: rowBg,
               boxShadow: isFocused ? focusRingShadow : undefined,
               color: isSelected ? schemeTokens.ramps.brand.step11 : schemeTokens.foreground,
-              opacity: isDisabled || isDraggingNode ? 0.5 : 1,
+              opacity: isDisabled || isDraggingNode ? config.interaction.disabledOpacity : 1,
               cursor: rowCursor,
+              touchAction: canDragNode && !touchLongPressToDrag ? "none" : undefined,
+              userSelect: canDragNode ? "none" : undefined,
               outline: "none",
               transition: reducedMotion
                 ? undefined
@@ -390,8 +403,8 @@ export function TreeView(props: TreeViewProps): ReactElement {
                   }
                 }}
                 style={{
-                  width: 20,
-                  height: 20,
+                  width: toggleSize,
+                  height: toggleSize,
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -402,7 +415,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
                 }
               >
                 {isNodeLoading ? (
-                  <Spinner size={12} />
+                  <Spinner size={TextScaleResolver.resolve(tokens, 12)} />
                 ) : (
                   <Box
                     ariaHidden
@@ -419,19 +432,20 @@ export function TreeView(props: TreeViewProps): ReactElement {
                   >
                     <Icon
                       color={schemeTokens.foregroundMuted}
-                      name={isRtl ? "chevron-left" : "chevron-right"}
-                      size={14}
+                      mirrorInRtl
+                      name="chevron-right"
+                      size="sm"
                     />
                   </Box>
                 )}
               </Box>
             ) : (
-              <Box ariaHidden style={{ width: 20, height: 20 }} />
+              <Box ariaHidden style={{ width: toggleSize, height: toggleSize }} />
             )}
 
             {node.icon !== undefined ? (
               <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
-                {node.icon}
+                <IconSlot icon={node.icon} size="md" />
               </Box>
             ) : null}
 

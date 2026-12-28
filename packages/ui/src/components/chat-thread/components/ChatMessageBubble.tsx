@@ -1,5 +1,6 @@
 import { Box, Icon, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
@@ -61,6 +62,7 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
     },
   });
 
+  const replyHintSize = TextScaleResolver.resolve(tokens, 22);
   const showReplyReveal = swipeEnabled && Math.abs(swipe.offsetPx) > 10;
 
   return (
@@ -70,6 +72,7 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
         display: "inline-flex",
         flexDirection: "row",
         alignItems: "center",
+        minWidth: 0,
       }}
     >
       {showReplyReveal ? (
@@ -77,22 +80,23 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
           ariaHidden
           style={{
             position: "absolute",
-            insetInlineStart: swipe.direction > 0 ? -26 : undefined,
-            insetInlineEnd: swipe.direction < 0 ? -26 : undefined,
+            insetInlineStart: swipe.direction > 0 ? -(replyHintSize + 4) : undefined,
+            insetInlineEnd: swipe.direction < 0 ? -(replyHintSize + 4) : undefined,
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
-            width: 22,
-            height: 22,
+            width: replyHintSize,
+            height: replyHintSize,
             borderRadius: tokens.radii.full,
-            backgroundColor: schemeTokens.ramps.brand.step3,
+            backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
             pointerEvents: "none",
           }}
         >
           <Icon
             color={schemeTokens.ramps.brand.step11}
+            mirrorInRtl={false}
             name={swipe.offsetPx > 0 ? "chevron-right" : "chevron-left"}
-            size={12}
+            size="xs"
           />
         </Box>
       ) : null}
@@ -135,12 +139,13 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
         style={{
           display: "flex",
           flexDirection: "column",
+          minWidth: 0,
           gap: tokens.spacing["1"] ?? 4,
           paddingInline: tokens.spacing["3"] ?? 12,
           paddingBlock: tokens.spacing["2"] ?? 8,
           backgroundColor: bubbleBackground,
           color: bubbleForeground,
-          touchAction: swipeEnabled ? "pan-y" : undefined,
+          touchAction: swipe.touchAction,
           transform:
             swipe.offsetPx !== 0 ? `translate3d(${String(swipe.offsetPx)}px, 0, 0)` : undefined,
           transition:
@@ -149,6 +154,7 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
               : undefined,
           ...bubbleRadii,
         }}
+        swipeDirections={swipe.swipeDirections}
         testId={testId !== undefined ? `${testId}-bubble-${message.id}` : undefined}
       >
         {message.replyToPreview !== undefined && message.replyToPreview.length > 0 ? (
@@ -199,6 +205,7 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
             lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
             color: bubbleForeground,
             whiteSpace: "pre-wrap",
+            overflowWrap: "anywhere",
           }}
         >
           {message.body}

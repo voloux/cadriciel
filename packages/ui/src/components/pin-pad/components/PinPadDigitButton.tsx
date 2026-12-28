@@ -64,7 +64,7 @@ export function PinPadDigitButton(props: PinPadDigitButtonProps): ReactElement {
           padding: 0,
           margin: 0,
           borderWidth: 0,
-          borderRadius: props.radiusFull,
+          borderRadius: props.radius,
           backgroundColor: "transparent",
           boxShadow: props.isFocused ? props.focusRingShadow : undefined,
           outline: "none",
@@ -76,8 +76,9 @@ export function PinPadDigitButton(props: PinPadDigitButtonProps): ReactElement {
       >
         <SurfaceFrame
           as="span"
+          distinct
           emphasis="soft"
-          radius={props.radiusFull}
+          radius={props.radius}
           state={props.surfaceState}
           style={{
             position: "relative",

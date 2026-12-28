@@ -4,8 +4,6 @@ export { KANBAN_PENDING_FOCUS_TTL_MS } from "./constants/kanban_pending_focus_tt
 export { KanbanBoardController } from "./controllers/kanban_board_controller.js";
 export { KanbanBoardModel } from "./models/kanban_board_model.js";
 export { KanbanBoardStyleResolver } from "./styles/kanban_board_style_resolver.js";
-export { applyKanbanDragStyle } from "./utils/apply_kanban_drag_style.js";
-export { applyKanbanHorizontalEdgeScroll } from "./utils/apply_kanban_horizontal_edge_scroll.js";
 export { readKanbanNodeRect } from "./utils/read_kanban_node_rect.js";
 
 export type { KanbanBoardModelOptions } from "./types/kanban_board_model_options.js";

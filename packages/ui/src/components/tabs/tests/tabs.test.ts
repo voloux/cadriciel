@@ -20,7 +20,119 @@ const TAB_ITEMS = [
   { value: "team", label: "Team", content: createElement("p", null, "Team content") },
 ];
 
+/** Rounded corners of the first tab, by the names of their CSS properties. */
+function roundCornersOf(orientation: "horizontal" | "vertical"): readonly string[] {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated" } },
+      createElement(Tabs, { items: TAB_ITEMS, orientation, testId: "t", variant: "underline" }),
+    ),
+  );
+  try {
+    const { style } = tree.getByTestId("t-tab-overview");
+    return ["start-start", "start-end", "end-end", "end-start"].filter(
+      (corner) => Number.parseFloat(style.getPropertyValue(`border-${corner}-radius`)) > 0,
+    );
+  } finally {
+    tree.unmount();
+  }
+}
+
+/** How a list `width` pixels wide shows its four tabs, each of them 100px wide. */
+async function readList(
+  width: number,
+  isRtl = false,
+): Promise<{ readonly overflow: string | undefined; readonly hasShadow: boolean }> {
+  // The class of the elements only exists while there is a page.
+  const page = DomTestController.renderWeb(createElement("main"));
+  const { prototype } = HTMLElement;
+  page.unmount();
+  const readOffset = (tab: HTMLElement): number => {
+    const index = TAB_ITEMS.findIndex((item) => tab.dataset.testid === `t-tab-${item.value}`);
+    return isRtl ? width - (index + 1) * 100 : index * 100;
+  };
+  const layout: Readonly<Record<string, (element: HTMLElement) => number>> = {
+    clientWidth: () => width,
+    offsetLeft: (element) => (element.role === "tab" ? readOffset(element) : 0),
+    offsetWidth: () => 100,
+  };
+  for (const [name, read] of Object.entries(layout)) {
+    Object.defineProperty(prototype, name, {
+      configurable: true,
+      get(this: HTMLElement): number {
+        return read(this);
+      },
+    });
+  }
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "neo-brutalist", layout: { direction: isRtl ? "rtl" : "ltr" } } },
+      createElement(Tabs, { items: TAB_ITEMS, testId: "t", variant: "pill" }),
+    ),
+  );
+  try {
+    // The marker of the selected tab is measured in the next frame.
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 40);
+      });
+    });
+    return {
+      overflow: tree.getByTestId("t-tablist").style.overflowX,
+      hasShadow: !["", "none"].includes(tree.getByTestId("t-indicator").style.boxShadow),
+    };
+  } finally {
+    tree.unmount();
+    for (const name of Object.keys(layout)) {
+      Reflect.deleteProperty(prototype, name);
+    }
+  }
+}
+
+/** Whether the panel can go below the tabs, and from which width on it does. */
+function wrapOf(orientation: "horizontal" | "vertical"): readonly string[] {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated" } },
+      createElement(Tabs, { items: TAB_ITEMS, orientation, testId: "t" }),
+    ),
+  );
+  try {
+    const { flexBasis } = tree.getByTestId("t-panel-overview").style;
+    return [tree.getByTestId("t").style.flexWrap, flexBasis];
+  } finally {
+    tree.unmount();
+  }
+}
+
 await describe("Tabs", async () => {
+  await it("rounds underline tabs only on the sides away from the line", () => {
+    assert.deepEqual(roundCornersOf("horizontal"), ["start-start", "start-end"]);
+    assert.deepEqual(roundCornersOf("vertical"), ["start-start", "end-start"]);
+  });
+
+  await it("scrolls only where the tabs do not fit, and draws no shadow it would cut off", async () => {
+    assert.deepEqual(await readList(400), { overflow: "", hasShadow: true });
+    assert.deepEqual(await readList(399), { overflow: "", hasShadow: true });
+    assert.deepEqual(await readList(360), { overflow: "auto", hasShadow: false });
+    assert.deepEqual(await readList(400, true), { overflow: "", hasShadow: true });
+    assert.deepEqual(await readList(360, true), { overflow: "auto", hasShadow: false });
+  });
+
+  await it("lets tabs scroll until they are measured", () => {
+    const html = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Tabs, { items: TAB_ITEMS }),
+      ),
+    );
+    assert.ok(/role="tablist"[^>]*overflow-x:auto/u.test(html));
+  });
+
   await it("navigates tabs with arrow, Home, End keys and updates tabpanel", () => {
     const changes: string[] = [];
 
@@ -82,6 +194,70 @@ await describe("Tabs", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("shows the nearest tab that is left when the active one is removed", () => {
+    const changes: string[] = [];
+    const draw = (...values: readonly string[]): ReturnType<typeof createElement> =>
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(Tabs, {
+          items: TAB_ITEMS.filter((item) => values.includes(item.value)),
+          testId: "t",
+          onChange: (next: string) => {
+            changes.push(next);
+          },
+        }),
+      );
+    const tree = DomTestController.renderWeb(draw("overview", "activity", "billing", "team"));
+    const readActive = (): string | undefined =>
+      tree.query('[role="tab"][aria-selected="true"]')?.dataset.testid;
+    const readFocused = (): string | undefined => tree.query('[role="tab"]:focus')?.dataset.testid;
+    try {
+      const overview = tree.getByTestId("t-tab-overview");
+      act(() => {
+        overview.focus();
+      });
+      DomTestController.dispatchKey(overview, "ArrowRight");
+      assert.equal(readActive(), "t-tab-activity");
+
+      tree.rerender(draw("overview", "billing", "team"));
+      assert.equal(readActive(), "t-tab-team", "the next one that is enabled");
+      assert.equal(readFocused(), "t-tab-team");
+      tree.rerender(draw("overview", "billing"));
+      assert.equal(readActive(), "t-tab-overview", "there is none after it");
+      assert.equal(readFocused(), "t-tab-overview");
+      tree.rerender(draw("team"));
+      assert.equal(readActive(), "t-tab-team");
+      assert.deepEqual(changes, ["activity"], "only what people choose is reported");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("ties tabs and panels together whatever their values are", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(Tabs, { items: [{ value: "my team", label: "Team", content: "Ada" }] }),
+      ),
+    );
+    try {
+      const tab = tree.query('[role="tab"]');
+      const panel = tree.query('[role="tabpanel"]');
+      assert.match(tab?.id ?? "", /^\S+$/u);
+      assert.equal(panel?.getAttribute("aria-labelledby"), tab?.id);
+      assert.equal(tab?.getAttribute("aria-controls"), panel?.id);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("moves the panel of vertical tabs below them where it would get too narrow", () => {
+    assert.deepEqual(wrapOf("vertical"), ["wrap", "160px"]);
+    assert.notEqual(wrapOf("horizontal")[0], "wrap");
   });
 
   await it("supports vertical orientation and glass variant in SSR", () => {

@@ -3,11 +3,25 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+  PillRadiusResolver,
+  SurfaceEffectsResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { KANBAN_DRAG_SETTLE_TRANSITION } from "../constants/kanban_drag_settle_transition.js";
 import { KanbanBoardController } from "../controllers/kanban_board_controller.js";
 import { KanbanBoardStyleResolver } from "../styles/kanban_board_style_resolver.js";
@@ -29,7 +43,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
   const tactile = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
   const dndConfig = config.interaction.dragAndDrop;
   const dndEnabled = dndConfig.enabled;
   const activationDistancePx = Math.max(0, dndConfig.activationDistancePx);
@@ -114,6 +128,8 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
     [tokens, fontFamily, schemeTokens.foreground, style],
   );
 
+  const columnWidth = `min(${String(TextScaleResolver.resolveRoom(tokens, 260))}px, 100%)`;
+
   return (
     <Box
       ariaLabel={ariaLabel ?? "Kanban board"}
@@ -149,7 +165,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
           <SurfaceFrame
             emphasis="soft"
             key={column.id}
-            radius={tokens.radii.lg}
+            radius={ComponentTokenOverrideResolver.resolvePartRadius(tokens, "cardRadius", "lg")}
             ref={(el) => {
               if (el === null) {
                 columnRefs.current.delete(column.id);
@@ -162,15 +178,19 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
               display: "flex",
               flexDirection: "column",
               gap: tokens.spacing["3"] ?? 12,
-              minWidth: 260,
+              minWidth: columnWidth,
               flexGrow: 1,
               flexShrink: 0,
+              // Without a basis a column gets as wide as its longest title on one line.
+              flexBasis: columnWidth,
               padding: tokens.spacing["3"] ?? 12,
               boxSizing: "border-box",
               opacity: isDraggingColumn ? 0.9 : 1,
               position: isDraggingColumn ? "relative" : undefined,
               zIndex: isDraggingColumn ? 6 : undefined,
-              backgroundColor: isColumnDropTarget ? schemeTokens.ramps.brand.step2 : undefined,
+              backgroundColor: isColumnDropTarget
+                ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+                : undefined,
               transition: reducedMotion
                 ? undefined
                 : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -180,6 +200,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
             tone={isColumnDropTarget ? "brand" : "neutral"}
           >
             <Box
+              holdsTouch={canReorderColumn ? isDraggingColumn : undefined}
               onKeyDown={(event) => {
                 controller.handleColumnHeaderKeyDown(event, column.id, column.title, columnIndex, {
                   dndEnabled,
@@ -294,6 +315,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                 justifyContent: "space-between",
                 gap: tokens.spacing["2"] ?? 8,
                 cursor: columnHeaderCursor,
+                touchAction: canReorderColumn && !touchLongPressToDrag ? "none" : undefined,
                 userSelect: canReorderColumn ? "none" : undefined,
               }}
               tabIndex={onMoveColumn !== undefined ? 0 : undefined}
@@ -304,6 +326,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                   display: "flex",
                   flexDirection: "row",
                   alignItems: "center",
+                  flexShrink: 1,
                   gap: tokens.spacing["2"] ?? 8,
                 }}
               >
@@ -322,13 +345,14 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
 
                 <SurfaceFrame
                   as="span"
+                  distinct
                   emphasis="soft"
-                  radius={tokens.radii.full}
+                  radius={PillRadiusResolver.resolveBadge(tokens)}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
-                    paddingInline: 8,
-                    height: 20,
+                    paddingInline: tokens.spacing["2"] ?? 8,
+                    height: TextScaleResolver.resolveRoom(tokens, 20),
                     fontFamily,
                     fontSize: tokens.typography.xs.fontSize,
                     fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
@@ -347,13 +371,13 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                 <SurfaceFrame
                   as="span"
                   emphasis="soft"
-                  radius={tokens.radii.full}
+                  radius={PillRadiusResolver.resolveBadge(tokens)}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
-                    gap: 4,
-                    paddingInline: 8,
-                    height: 20,
+                    gap: tokens.spacing["1"] ?? 4,
+                    paddingInline: tokens.spacing["2"] ?? 8,
+                    height: TextScaleResolver.resolveRoom(tokens, 20),
                     fontFamily,
                     fontSize: tokens.typography.xs.fontSize,
                     fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
@@ -362,8 +386,10 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                   tier="base"
                   tone="warning"
                 >
-                  <Icon name="exclamation-triangle" size={12} />
-                  <TextPrimitive as="span">WIP limit</TextPrimitive>
+                  <Icon name="exclamation-triangle" size="xs" />
+                  <TextPrimitive as="span" style={UiLabelStyleResolver.resolveBadge(config)}>
+                    WIP limit
+                  </TextPrimitive>
                 </SurfaceFrame>
               ) : null}
             </Box>
@@ -405,10 +431,6 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                   schemeTokens,
                 );
 
-                let cardTouchAction = "auto";
-                if (dndEnabled) {
-                  cardTouchAction = isDragging || !touchLongPressToDrag ? "none" : "pan-y";
-                }
                 let cardCursor: PrimitiveStyle["cursor"] | undefined;
                 if (dndEnabled) {
                   cardCursor = isDragging ? "grabbing" : "grab";
@@ -417,6 +439,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                 return (
                   <Box
                     as="li"
+                    holdsTouch={dndEnabled ? isDragging : undefined}
                     key={card.id}
                     onBlur={() => {
                       controller.clearFocusedCard(card.id);
@@ -516,7 +539,9 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                       opacity: isDragging ? 0.92 : 1,
                       outlineStyle: "none",
                       cursor: cardCursor,
-                      touchAction: cardTouchAction,
+                      // The browser scrolls until a long press has picked up the card.
+                      touchAction: dndEnabled && !touchLongPressToDrag ? "none" : undefined,
+                      userSelect: dndEnabled ? "none" : undefined,
                       position: isDragging ? "relative" : undefined,
                       zIndex: isDragging ? 5 : undefined,
                       transform: shouldShiftSibling ? "translateY(6px)" : undefined,
@@ -530,7 +555,11 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                     <SurfaceFrame
                       emphasis="outline"
                       focused={state.focusRingCardId === card.id && state.focusedBtnKey === null}
-                      radius={tokens.radii.md}
+                      radius={ComponentTokenOverrideResolver.resolvePartRadius(
+                        tokens,
+                        "cardRadius",
+                        "md",
+                      )}
                       style={{
                         display: "flex",
                         flexDirection: "column",
@@ -570,7 +599,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                             display: "inline-flex",
                             flexDirection: "row",
                             alignItems: "center",
-                            gap: 2,
+                            gap: tokens.spacing["0.5"] ?? 2,
                             flexShrink: 0,
                             opacity: isCardActive ? 1 : 0,
                             transition: reducedMotion
@@ -618,16 +647,16 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                               display: "inline-flex",
                               alignItems: "center",
                               justifyContent: "center",
-                              width: 24,
-                              height: 24,
+                              width: TextScaleResolver.resolveRoom(tokens, 24),
+                              height: TextScaleResolver.resolveRoom(tokens, 24),
                               padding: 0,
                               margin: 0,
-                              borderRadius: tokens.radii.sm,
+                              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                               borderWidth: 0,
                               outlineStyle: "none",
                               backgroundColor:
                                 state.hoveredBtnKey === `left-${card.id}` && canMoveLeft
-                                  ? schemeTokens.ramps.neutral.step3
+                                  ? TonalFillResolver.resolve(schemeTokens)
                                   : "transparent",
                               boxShadow:
                                 state.focusedBtnKey === `left-${card.id}`
@@ -641,7 +670,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                             }
                             type="button"
                           >
-                            <Icon mirrorInRtl name="chevron-left" size={14} />
+                            <Icon mirrorInRtl name="chevron-left" size="sm" />
                           </PressablePrimitive>
 
                           <PressablePrimitive
@@ -684,16 +713,16 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                               display: "inline-flex",
                               alignItems: "center",
                               justifyContent: "center",
-                              width: 24,
-                              height: 24,
+                              width: TextScaleResolver.resolveRoom(tokens, 24),
+                              height: TextScaleResolver.resolveRoom(tokens, 24),
                               padding: 0,
                               margin: 0,
-                              borderRadius: tokens.radii.sm,
+                              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                               borderWidth: 0,
                               outlineStyle: "none",
                               backgroundColor:
                                 state.hoveredBtnKey === `right-${card.id}` && canMoveRight
-                                  ? schemeTokens.ramps.neutral.step3
+                                  ? TonalFillResolver.resolve(schemeTokens)
                                   : "transparent",
                               boxShadow:
                                 state.focusedBtnKey === `right-${card.id}`
@@ -707,7 +736,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                             }
                             type="button"
                           >
-                            <Icon mirrorInRtl name="chevron-right" size={14} />
+                            <Icon mirrorInRtl name="chevron-right" size="sm" />
                           </PressablePrimitive>
                         </Box>
                       </Box>
@@ -731,20 +760,25 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                         <SurfaceFrame
                           as="span"
                           emphasis="soft"
-                          radius={tokens.radii.full}
+                          radius={PillRadiusResolver.resolveBadge(tokens)}
                           style={{
                             display: "inline-flex",
                             alignItems: "center",
                             alignSelf: "flex-start",
-                            paddingInline: 8,
-                            height: 20,
+                            paddingInline: tokens.spacing["2"] ?? 8,
+                            height: TextScaleResolver.resolveRoom(tokens, 20),
                             fontFamily,
                             fontSize: tokens.typography.xs.fontSize,
                           }}
                           tier="base"
                           tone={card.tone ?? "neutral"}
                         >
-                          <TextPrimitive as="span">{card.tag}</TextPrimitive>
+                          <TextPrimitive
+                            as="span"
+                            style={UiLabelStyleResolver.resolveBadge(config)}
+                          >
+                            {card.tag}
+                          </TextPrimitive>
                         </SurfaceFrame>
                       ) : null}
                     </SurfaceFrame>

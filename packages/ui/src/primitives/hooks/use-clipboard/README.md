@@ -5,11 +5,20 @@ Reads and writes clipboard text with platform adapter fallback across Web, Nativ
 ## Usage
 
 ```tsx
+import { Button } from "@voloux/ui";
 import { useClipboard } from "@voloux/ui/primitives";
 
 export function Example() {
-  const result = useClipboard();
-  return <pre>{String(result !== undefined)}</pre>;
+  const { copied, copy } = useClipboard();
+  return (
+    <Button
+      onPress={() => {
+        void copy("npm install @voloux/ui");
+      }}
+    >
+      {copied ? "Copied" : "Copy the command"}
+    </Button>
+  );
 }
 ```
 

@@ -20,7 +20,7 @@ export class ScrollAreaStyleResolver extends BaseStyleResolver<
       position: "relative",
       overflow: "hidden",
       ...(cursor !== undefined ? { cursor } : {}),
-      ...(state.isPanning ? { userSelect: "none" } : {}),
+      ...(state.canDragToPan ? { userSelect: "none" } : {}),
     };
 
     const wrapperStyle: PrimitiveStyle =

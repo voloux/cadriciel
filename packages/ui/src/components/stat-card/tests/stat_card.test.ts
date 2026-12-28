@@ -7,10 +7,19 @@ import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import {
+  formatAnimatedStatValue,
+  parseStatValue,
   StatCard,
   StatCardController,
   StatCardModel,
+  StatCardStyleResolver,
 } from "../../../../dist/components/stat-card/index.js";
+
+function press(key: string): void {
+  act(() => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+  });
+}
 
 await describe("StatCard", async () => {
   await it("renders KPI metric, delta, baseline, sparkline VectorCanvas, and scrub point preview", () => {
@@ -69,20 +78,25 @@ await describe("StatCard", async () => {
     );
 
     try {
-      const card = tree.getByTestId("sessions");
+      const card = tree.getByTestId("sessions-interactive");
       const point = tree.getByTestId("sessions-point-1");
       act(() => {
-        point.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
-        );
+        point.click();
       });
       assert.equal(pressCount, 0);
       act(() => {
-        card.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
-        );
+        card.click();
       });
       assert.equal(pressCount, 1);
+      act(() => {
+        tree.getByTestId("sessions-value").click();
+      });
+      assert.equal(pressCount, 2);
+
+      // The button lies next to the points and announces the label together with the value.
+      assert.equal(card.tagName, "BUTTON");
+      assert.equal(card.contains(point), false);
+      assert.equal(card.getAttribute("aria-label"), "Sessions: 1,204");
 
       // The chart is drawn LTR, so its hit targets must not mirror with the page.
       assert.equal(point.parentElement?.getAttribute("dir"), "ltr");
@@ -91,6 +105,138 @@ await describe("StatCard", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("has the focus after a click, but is not pressed by selecting its text", () => {
+    let presses = 0;
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(StatCard, {
+          label: "Sessions",
+          testId: "sessions",
+          value: "1,204",
+          onPress: () => {
+            presses += 1;
+          },
+        }),
+      ),
+    );
+    /** Presses the value, selects something with the mouse or not, and releases it there. */
+    const clickValue = (distance: number): void => {
+      const value = tree.getByTestId("sessions-value");
+      const init = { bubbles: true, detail: 1 };
+      act(() => {
+        value.dispatchEvent(new PointerEvent("pointerdown", { ...init, clientX: 10 }));
+        if (distance > 0) {
+          value.ownerDocument.getSelection()?.selectAllChildren(value);
+        }
+        value.dispatchEvent(new MouseEvent("click", { ...init, clientX: 10 + distance }));
+      });
+    };
+
+    try {
+      clickValue(60);
+      assert.equal(presses, 0);
+      clickValue(0);
+      assert.equal(presses, 1);
+      assert.equal(
+        document.activeElement?.getAttribute("data-testid"),
+        "sessions-interactive",
+        "its button has the focus",
+      );
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("enters the sparkline with one Tab stop and moves along it with the arrow keys", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(StatCard, {
+          label: "Sessions",
+          sparklineData: [3, 5, 4],
+          testId: "sessions",
+          value: 4,
+        }),
+      ),
+    );
+    const tabStops = (): string[] =>
+      [...tree.container.querySelectorAll('button[tabindex="0"]')].map(
+        (stop) => stop.getAttribute("data-testid") ?? "",
+      );
+
+    try {
+      assert.deepEqual(tabStops(), ["sessions-point-2"]);
+      act(() => {
+        tree.getByTestId("sessions-point-2").focus();
+      });
+      press("ArrowLeft");
+      assert.equal(document.activeElement, tree.getByTestId("sessions-point-1"));
+      assert.equal(tree.getByTestId("sessions-scrub-value").textContent, "5");
+      press("Home");
+      press("ArrowLeft");
+      assert.deepEqual(tabStops(), ["sessions-point-0"]);
+      press("End");
+      assert.equal(document.activeElement, tree.getByTestId("sessions-point-2"));
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("shows every value exactly as given, however its number is written", () => {
+    const withCommas = ["12,5 %", "12,50 €", "3,4", "0,125", "1,23,456", "12, 13", "1.234,56 €"];
+    const others = [
+      "$48,200",
+      "1,234.50",
+      "99.90%",
+      "007",
+      "-0",
+      "0:45",
+      "+12",
+      "9007199254740993",
+    ];
+    for (const value of [...withCommas, ...others]) {
+      const html = DomTestController.renderSsr(
+        createElement(
+          VolouxProvider,
+          null,
+          createElement(StatCard, { label: "L", testId: "raw", value }),
+        ),
+      );
+      const shown = /data-testid="raw-value"[^>]*>([^<]*)</u.exec(html)?.[1];
+      assert.equal(shown, value);
+    }
+    for (const value of [0, -5, 1.5, 1e-7, 1.5e-7, 1e21, 1_234_567.891, Number.NaN]) {
+      const parsed = parseStatValue(value);
+      assert.equal(formatAnimatedStatValue(parsed, parsed.target), String(value));
+    }
+  });
+
+  await it("counts numbers with a decimal comma in their own notation", () => {
+    const parsed = parseStatValue("12,5 %");
+    assert.equal(parsed.isNumeric, true);
+    assert.equal(parsed.target, 12.5);
+    assert.equal(formatAnimatedStatValue(parsed, 11.04), "11,0 %");
+    assert.equal(parseStatValue("48,200").target, 48_200);
+    assert.equal(parseStatValue("007").isNumeric, false);
+  });
+
+  await it("points the arrow of the delta the way its sign says, in every notation", () => {
+    const { resolveDeltaTrendIcon } = StatCardStyleResolver;
+    for (const delta of ["-5 %", "\u22125 %", "\u200E-5%", "\u200E\u22125%", " -5"]) {
+      assert.equal(resolveDeltaTrendIcon(delta, "neutral"), "graph-down-arrow");
+      // Fewer cancellations are good news, and still fewer.
+      assert.equal(resolveDeltaTrendIcon(delta, "success"), "graph-down-arrow");
+    }
+    assert.equal(resolveDeltaTrendIcon("+5 %", "danger"), "graph-up-arrow");
+    assert.equal(resolveDeltaTrendIcon("\u061C+5%", "neutral"), "graph-up-arrow");
+    assert.equal(resolveDeltaTrendIcon("On track", "success"), "graph-up-arrow");
+    assert.equal(resolveDeltaTrendIcon("Late", "danger"), "graph-down-arrow");
+    assert.equal(resolveDeltaTrendIcon("0.0%", "neutral"), null);
   });
 
   await it("renders cleanly in SSR", () => {

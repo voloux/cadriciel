@@ -31,6 +31,11 @@ export interface PrimitiveStyle {
   readonly width?: number | string | undefined;
   readonly height?: number | string | undefined;
   readonly minWidth?: number | string | undefined;
+  /**
+   * The room that the content of a flexible item needs, such as its longest word. Browsers measure
+   * it by themselves, but React Native would let the item get narrower.
+   */
+  readonly minContentWidth?: number | undefined;
   readonly minHeight?: number | string | undefined;
   readonly maxWidth?: number | string | undefined;
   readonly maxHeight?: number | string | undefined;
@@ -60,10 +65,12 @@ export interface PrimitiveStyle {
     | "space-between"
     | "space-around"
     | undefined;
+  /** With `"safe center"`, content that is too large starts at the start instead of losing it. */
   readonly justifyContent?:
     | "flex-start"
     | "flex-end"
     | "center"
+    | "safe center"
     | "space-between"
     | "space-around"
     | "space-evenly"
@@ -109,6 +116,7 @@ export interface PrimitiveStyle {
   // Color & Background
   readonly backgroundColor?: string | undefined;
   readonly backgroundImage?: string | undefined;
+  readonly backgroundOrigin?: "border-box" | "padding-box" | "content-box" | undefined;
   readonly backgroundPosition?: string | undefined;
   readonly backgroundRepeat?:
     | "repeat"
@@ -138,15 +146,7 @@ export interface PrimitiveStyle {
     | "700"
     | "800"
     | "900"
-    | 100
-    | 200
-    | 300
-    | 400
-    | 500
-    | 600
-    | 700
-    | 800
-    | 900
+    | number
     | undefined;
   readonly fontStyle?: "normal" | "italic" | undefined;
   readonly fontVariantNumeric?: string | undefined;
@@ -156,10 +156,14 @@ export interface PrimitiveStyle {
   readonly listStyle?: string | undefined;
   readonly textAlign?: "left" | "right" | "center" | "justify" | "start" | "end" | undefined;
   readonly textDecoration?: string | undefined;
+  readonly textDecorationColor?: string | undefined;
+  readonly textDecorationThickness?: number | string | undefined;
   readonly textOverflow?: string | undefined;
+  readonly textUnderlineOffset?: number | string | undefined;
   readonly textTransform?: "none" | "uppercase" | "lowercase" | "capitalize" | undefined;
   readonly textWrap?: "wrap" | "nowrap" | "balance" | "pretty" | undefined;
   readonly whiteSpace?: "normal" | "nowrap" | "pre" | "pre-wrap" | "pre-line" | undefined;
+  readonly overflowWrap?: "normal" | "break-word" | "anywhere" | undefined;
   readonly wordBreak?: "normal" | "break-all" | "keep-all" | "break-word" | undefined;
 
   // Border
@@ -229,6 +233,11 @@ export interface PrimitiveStyle {
   readonly willChange?: string | undefined;
   readonly touchAction?: string | undefined;
   readonly scrollBehavior?: "auto" | "smooth" | undefined;
+  /** Room for something that covers the top of a scroll area, such as a sticky header. */
+  readonly scrollPaddingTop?: number | string | undefined;
+  readonly scrollPaddingBottom?: number | string | undefined;
+  readonly scrollPaddingInlineStart?: number | string | undefined;
+  readonly scrollPaddingInlineEnd?: number | string | undefined;
   readonly scrollbarWidth?: "auto" | "thin" | "none" | undefined;
   readonly cursor?:
     | "auto"

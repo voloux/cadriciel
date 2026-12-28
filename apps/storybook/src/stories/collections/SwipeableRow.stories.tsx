@@ -102,7 +102,7 @@ const meta = {
         <Text size="sm" weight="semibold">
           Elena Rostova
         </Text>
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           Drag left or right on this row to reveal leading and trailing swipe actions.
         </Text>
       </Stack>
@@ -144,7 +144,7 @@ export const InteractiveInbox: Story = {
     return (
       <Stack gap="3" style={{ maxWidth: 480 }}>
         <Stack align="center" direction="horizontal" justify="between">
-          <Text size="xs" tone="secondary">
+          <Text muted size="xs">
             Last action: {lastAction}
           </Text>
           <Button
@@ -160,7 +160,7 @@ export const InteractiveInbox: Story = {
         </Stack>
 
         {messages.length === 0 ? (
-          <Text size="sm" tone="secondary">
+          <Text muted size="sm">
             Inbox cleared. Click Reset to restore messages.
           </Text>
         ) : (
@@ -207,7 +207,7 @@ export const InteractiveInbox: Story = {
                     <Text size="sm" weight="semibold">
                       {message.sender}
                     </Text>
-                    <Text size="xs" tone="secondary">
+                    <Text muted size="xs">
                       {message.subject}
                     </Text>
                   </Stack>
@@ -230,7 +230,7 @@ export const DisabledRow: Story = {
         <Text size="sm" weight="semibold">
           Locked Audit Entry
         </Text>
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           Swipe gestures are disabled for compliance-locked rows.
         </Text>
       </Stack>

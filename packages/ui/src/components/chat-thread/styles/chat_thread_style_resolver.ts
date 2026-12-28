@@ -1,6 +1,12 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet } from "@voloux/ui/tokens";
@@ -54,10 +60,8 @@ export class ChatThreadStyleResolver extends BaseStyleResolver<
       justifyContent: "center",
       paddingInline: options.tokens.spacing["2"] ?? 8,
       paddingBlock: options.tokens.spacing["1"] ?? 4,
-      borderRadius: options.tokens.radii.sm,
-      borderWidth: 1,
-      borderStyle: "solid",
-      borderColor: schemeTokens.borderSubtle,
+      borderRadius: ButtonRadiusResolver.resolve(options.tokens, "sm"),
+      ...BorderStyleResolver.resolve(options.tokens, schemeTokens, schemeTokens.borderSubtle),
       backgroundColor: "transparent",
       color: schemeTokens.foregroundMuted,
       cursor: "pointer",
@@ -95,7 +99,7 @@ export class ChatThreadStyleResolver extends BaseStyleResolver<
       sansFont,
       ownBubbleBackground: schemeTokens.ramps.brand.step9,
       ownBubbleForeground: schemeTokens.ramps.brand.onSolid,
-      otherBubbleBackground: schemeTokens.ramps.neutral.step3,
+      otherBubbleBackground: TonalFillResolver.resolve(schemeTokens),
       otherBubbleForeground: schemeTokens.foreground,
       brandAccentColor: schemeTokens.ramps.brand.step11,
       mutedColor: schemeTokens.foregroundMuted,
@@ -127,7 +131,11 @@ export class ChatThreadStyleResolver extends BaseStyleResolver<
         gap: tokens.spacing["3"] ?? 12,
         marginBlock: tokens.spacing["2"] ?? 8,
       },
-      dateDividerLineStyle: { flex: 1, height: 1, backgroundColor: schemeTokens.borderSubtle },
+      dateDividerLineStyle: {
+        flex: 1,
+        height: BorderStyleResolver.resolveWidth(tokens),
+        backgroundColor: schemeTokens.borderSubtle,
+      },
       dateDividerTextStyle: {
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
@@ -154,6 +162,7 @@ export class ChatThreadStyleResolver extends BaseStyleResolver<
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
         color: schemeTokens.foregroundMuted,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       metaRowStyle: {
         display: "flex",
@@ -181,8 +190,8 @@ export class ChatThreadStyleResolver extends BaseStyleResolver<
         gap: tokens.spacing["2"] ?? 8,
         paddingInline: tokens.spacing["3"] ?? 12,
         paddingBlock: tokens.spacing["2"] ?? 8,
-        borderRadius: tokens.radii.full,
-        backgroundColor: schemeTokens.ramps.neutral.step3,
+        borderRadius: tokens.radii.lg,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens),
         alignSelf: "flex-start",
         opacity: typingEntered ? 1 : 0,
         transform: typingEntered
@@ -222,11 +231,9 @@ export class ChatThreadStyleResolver extends BaseStyleResolver<
         gap: tokens.spacing["2"] ?? 8,
         paddingInline: tokens.spacing["3"] ?? 12,
         paddingBlock: tokens.spacing["2"] ?? 8,
-        borderRadius: tokens.radii.full,
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: schemeTokens.ramps.brand.step7,
-        backgroundColor: schemeTokens.ramps.brand.step3,
+        borderRadius: ButtonRadiusResolver.resolveRound(tokens),
+        ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.ramps.brand.step7),
+        backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
         color: schemeTokens.ramps.brand.step11,
         cursor: "pointer",
       },
@@ -236,6 +243,7 @@ export class ChatThreadStyleResolver extends BaseStyleResolver<
         fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
         fontVariantNumeric: "tabular-nums",
         color: schemeTokens.ramps.brand.step11,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
     };
   }

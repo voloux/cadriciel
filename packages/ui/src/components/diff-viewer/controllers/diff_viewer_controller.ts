@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut, matchesShortcutKey } from "@voloux/ui/core";
 
 import { CodeTokenizer, DomInteractionController } from "../../../shared/index.js";
 import { DiffViewerModel } from "../models/diff_viewer_model.js";
@@ -77,12 +77,15 @@ export class DiffViewerController extends BaseController<DiffViewerState, DiffVi
       readonly modeNode?: unknown;
     },
   ): void {
-    options.onHaptic?.("selection");
+    const isNew = nextMode !== this.getActiveMode();
     this.model.selectMode(nextMode);
     if (options.onActiveElementChange !== undefined) {
       options.onActiveElementChange(options.modeNode ?? null);
     }
-    options.onModeChange?.(nextMode);
+    if (isNew) {
+      options.onHaptic?.("selection");
+      options.onModeChange?.(nextMode);
+    }
   }
 
   handleModeKeyDown(
@@ -95,7 +98,7 @@ export class DiffViewerController extends BaseController<DiffViewerState, DiffVi
       readonly onActiveElementChange?: ((node: unknown) => void) | undefined;
     },
   ): void {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+    if ((event.key !== "ArrowLeft" && event.key !== "ArrowRight") || isBrowserShortcut(event)) {
       return;
     }
     event.preventDefault();
@@ -113,6 +116,7 @@ export class DiffViewerController extends BaseController<DiffViewerState, DiffVi
   handleViewerKeyDown(
     event: {
       readonly key: string;
+      readonly code?: string | undefined;
       readonly metaKey: boolean;
       readonly ctrlKey: boolean;
       readonly altKey: boolean;
@@ -125,13 +129,13 @@ export class DiffViewerController extends BaseController<DiffViewerState, DiffVi
     if (hunkKeys.length === 0 || event.metaKey || event.ctrlKey || event.altKey) {
       return;
     }
-    if (event.key === "n" || event.key === "N") {
+    if (matchesShortcutKey(event, "n")) {
       event.preventDefault();
       const changed = this.model.navigateHunk("next", hunkKeys.length);
       onHaptic?.(changed ? "selection" : "boundary");
       return;
     }
-    if (event.key === "p" || event.key === "P") {
+    if (matchesShortcutKey(event, "p")) {
       event.preventDefault();
       const changed = this.model.navigateHunk("previous", hunkKeys.length);
       onHaptic?.(changed ? "selection" : "boundary");
@@ -154,12 +158,22 @@ export class DiffViewerController extends BaseController<DiffViewerState, DiffVi
     this.model.clearFocusedCommentRowKey(rowKey);
   }
 
+  hasRoomForSplit(minimumSpan: number): boolean {
+    return this.model.hasRoomForSplit(minimumSpan);
+  }
+
+  setSplitSpan(span: number): void {
+    this.model.setSplitSpan(span);
+  }
+
   setSplitPercentFromPx(px: number): number {
     return this.model.setSplitPercentFromPx(px);
   }
 
   formatSplitHud(px: number): string {
-    const pct = DiffViewerModel.clampSplitPercentFromPx(px);
+    const pct = Math.round(
+      DiffViewerModel.clampSplitPercentFromPx(px, this.model.getState().splitSpan),
+    );
     return `${String(pct)}% / ${String(100 - pct)}%`;
   }
 

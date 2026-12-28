@@ -7,9 +7,10 @@ Interpolates numeric values smoothly using the active spring solver while snappi
 ```tsx
 import { useAnimatedNumber } from "@voloux/ui/motion";
 
-export function Example() {
-  const result = useAnimatedNumber(0);
-  return <pre>{String(result !== undefined)}</pre>;
+export function Example({ total }: { readonly total: number }) {
+  // Counts to the new total when it changes.
+  const shown = useAnimatedNumber(total, { durationMs: 600 });
+  return <strong>{Math.round(shown).toLocaleString()}</strong>;
 }
 ```
 

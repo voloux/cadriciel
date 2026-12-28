@@ -3,11 +3,25 @@ import { useMemo, useRef, useState } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { IconSlot } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  IconSlot,
+  MicroTextStyleResolver,
+  PaintStyleResolver,
+  PillRadiusResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { NavigationRailController } from "../controllers/navigation_rail_controller.js";
 import { NavigationRailStyleResolver } from "../styles/navigation_rail_style_resolver.js";
 import { formatRailBadge } from "../utils/format_rail_badge.js";
@@ -20,8 +34,13 @@ import type { NavigationRailState } from "../types/navigation_rail_state.js";
 export function NavigationRail(props: NavigationRailProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
-  const schemeTokens = tokens[scheme];
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const { activeTokens: schemeTokens } = useSurfaceContent({
+    tier: "raised",
+    emphasis: "soft",
+    tone: "neutral",
+    fill: given.fill,
+  });
   const tactile = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
@@ -73,103 +92,61 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
       NavigationRailStyleResolver.resolveContainerStyle({
         isExpanded,
         isMotionReduced,
-        style: props.style,
+        tokens,
+        style: given.outer,
       }),
-    [isExpanded, isMotionReduced, props.style],
+    [isExpanded, isMotionReduced, tokens, given.outer],
   );
   const weights = NavigationRailStyleResolver.resolveFontWeights(config);
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const badgeHeight = MicroTextStyleResolver.resolvePillHeight(tokens, 18);
+  const pillRadius = ButtonRadiusResolver.resolveRound(tokens);
 
   return (
     <Box
       ariaLabel={props.ariaLabel ?? "Navigation rail"}
       as="nav"
       id={props.id}
-      onLostPointerCapture={
-        canSwipeExpand
-          ? (event) => {
-              edgeSwipe.handlers.onLostPointerCapture({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }
-          : undefined
-      }
-      onPointerCancel={
-        canSwipeExpand
-          ? (event) => {
-              edgeSwipe.handlers.onPointerCancel({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }
-          : undefined
-      }
-      onPointerDown={
-        canSwipeExpand
-          ? (event) => {
-              edgeSwipe.handlers.onPointerDown({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }
-          : undefined
-      }
-      onPointerMove={
-        canSwipeExpand
-          ? (event) => {
-              edgeSwipe.handlers.onPointerMove({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }
-          : undefined
-      }
-      onPointerUp={
-        canSwipeExpand
-          ? (event) => {
-              edgeSwipe.handlers.onPointerUp({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }
-          : undefined
-      }
+      onLostPointerCapture={canSwipeExpand ? edgeSwipe.handlers.onLostPointerCapture : undefined}
+      onPointerCancel={canSwipeExpand ? edgeSwipe.handlers.onPointerCancel : undefined}
+      onPointerDown={canSwipeExpand ? edgeSwipe.handlers.onPointerDown : undefined}
+      onPointerMove={canSwipeExpand ? edgeSwipe.handlers.onPointerMove : undefined}
+      onPointerUp={canSwipeExpand ? edgeSwipe.handlers.onPointerUp : undefined}
       ref={props.ref}
       style={{
         ...containerStyle,
-        touchAction: canSwipeExpand ? "pan-y" : containerStyle.touchAction,
+        touchAction: edgeSwipe.touchAction ?? containerStyle.touchAction,
       }}
+      swipeDirections={edgeSwipe.swipeDirections}
       testId={props.testId}
     >
       <SurfaceFrame
         emphasis="soft"
-        padding={tokens.spacing["2"] ?? 8}
+        fill={given.fill}
+        padding={NavigationRailStyleResolver.resolvePadding(tokens, isExpanded)}
         radius={tokens.radii.none}
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: isExpanded ? "stretch" : "center",
-          justifyContent: "space-between",
-          height: "100%",
-          width: "100%",
-          gap: tokens.spacing["3"] ?? 12,
-          borderWidth: 0,
-          borderInlineEndWidth: 1,
-          borderInlineEndStyle: "solid",
-          borderInlineEndColor: schemeTokens.borderSubtle,
-          boxSizing: "border-box",
-        }}
+        style={PaintStyleResolver.apply(
+          {
+            display: "flex",
+            flexDirection: "column",
+            alignItems: isExpanded ? "stretch" : "center",
+            justifyContent: "space-between",
+            flex: 1,
+            minHeight: 0,
+            width: "100%",
+            gap: tokens.spacing["3"] ?? 12,
+            borderWidth: 0,
+            borderInlineEndWidth: BorderStyleResolver.resolveWidth(tokens),
+            borderInlineEndStyle: "solid",
+            borderInlineEndColor: BorderStyleResolver.resolveColor(
+              tokens,
+              schemeTokens,
+              schemeTokens.borderSubtle,
+            ),
+            boxSizing: "border-box",
+          },
+          given.paint,
+        )}
         tier="raised"
         tone="neutral"
       >
@@ -213,8 +190,9 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
           >
             {indicator.ready && indicator.rect !== null && state.activeIndex >= 0 ? (
               <SurfaceFrame
+                distinct
                 emphasis="soft"
-                radius={isExpanded ? tokens.radii.lg : tokens.radii.full}
+                radius={isExpanded ? tokens.radii.lg : pillRadius}
                 style={{
                   position: "absolute",
                   top: 0,
@@ -244,6 +222,50 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
               const foreground = isActive
                 ? schemeTokens.ramps[tone].step11
                 : schemeTokens.foregroundMuted;
+              const badge =
+                badgeText !== null ? (
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      // With only icons showing, the badge hangs on the icon's top corner and a
+                      // longer count grows away from it.
+                      ...(isExpanded
+                        ? {}
+                        : {
+                            position: "absolute",
+                            top: -1,
+                            insetInlineStart: "50%",
+                            marginInlineStart: 2,
+                          }),
+                      minWidth: badgeHeight,
+                      height: badgeHeight,
+                      paddingInline: 5,
+                      borderRadius: PillRadiusResolver.resolveBadge(tokens),
+                      backgroundColor: schemeTokens.ramps[tone].step9,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      boxSizing: "border-box",
+                    }}
+                    testId={
+                      props.testId !== undefined ? `${props.testId}-badge-${item.id}` : undefined
+                    }
+                  >
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily: uiFontFamily,
+                        ...MicroTextStyleResolver.resolve(tokens),
+                        fontWeight: weights.semibold,
+                        fontVariantNumeric: "tabular-nums",
+                        color: schemeTokens.ramps[tone].onSolid,
+                        ...UiLabelStyleResolver.resolveBadge(config),
+                      }}
+                    >
+                      {badgeText}
+                    </TextPrimitive>
+                  </TextPrimitive>
+                ) : null;
 
               return (
                 <Box
@@ -298,18 +320,16 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                       gap: isExpanded ? (tokens.spacing["3"] ?? 12) : (tokens.spacing["1"] ?? 4),
                       width: "100%",
                       minHeight: isExpanded ? tokens.controlHeights.md : 56,
-                      paddingInline: isExpanded
-                        ? (tokens.spacing["3"] ?? 12)
-                        : (tokens.spacing["1.5"] ?? 6),
+                      paddingInline: isExpanded ? (tokens.spacing["3"] ?? 12) : 0,
                       paddingBlock: tokens.spacing["1.5"] ?? 6,
                       borderRadius: tokens.radii.lg,
                       borderWidth: 0,
                       backgroundColor:
                         isExpanded && isActive && !indicator.ready
-                          ? schemeTokens.ramps[tone].step3
+                          ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
                           : "transparent",
                       color: foreground,
-                      opacity: isDisabled ? 0.5 : 1,
+                      opacity: isDisabled ? config.interaction.disabledOpacity : 1,
                       boxSizing: "border-box",
                       transform:
                         state.pressedId === item.id && !isMotionReduced
@@ -337,12 +357,12 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        minWidth: isExpanded ? 24 : 48,
-                        height: 32,
-                        borderRadius: tokens.radii.full,
+                        minWidth: TextScaleResolver.resolveRoom(tokens, isExpanded ? 24 : 48),
+                        height: TextScaleResolver.resolveRoom(tokens, 32),
+                        borderRadius: pillRadius,
                         backgroundColor:
                           !isExpanded && isActive && !indicator.ready
-                            ? schemeTokens.ramps[tone].step3
+                            ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
                             : "transparent",
                         transition: !isMotionReduced
                           ? "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), min-width var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
@@ -354,11 +374,13 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                           : undefined
                       }
                     >
-                      <IconSlot color={foreground} icon={iconNode} size={20} />
+                      <IconSlot color={foreground} icon={iconNode} size="lg" />
+                      {isExpanded ? null : badge}
                     </TextPrimitive>
 
                     <TextPrimitive
                       as="span"
+                      numberOfLines={1}
                       style={{
                         fontFamily: uiFontFamily,
                         fontSize: isExpanded
@@ -369,11 +391,14 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                           : `${tokens.typography.xs.lineHeight}px`,
                         fontWeight: isActive ? weights.semibold : weights.medium,
                         color: foreground,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        flex: isExpanded ? 1 : undefined,
+                        ...(isExpanded
+                          ? { flex: 1, minWidth: 0 }
+                          : {
+                              maxWidth:
+                                NavigationRailStyleResolver.resolveCollapsedLabelMaxWidth(tokens),
+                            }),
                         opacity: 1,
+                        ...UiLabelStyleResolver.resolve(config),
                         transition: !isMotionReduced
                           ? "opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard), color var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
                           : undefined,
@@ -382,41 +407,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                       {item.label}
                     </TextPrimitive>
 
-                    {badgeText !== null ? (
-                      <TextPrimitive
-                        as="span"
-                        style={{
-                          minWidth: 18,
-                          height: 18,
-                          paddingInline: 5,
-                          borderRadius: tokens.radii.full,
-                          backgroundColor: schemeTokens.ramps[tone].step9,
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          boxSizing: "border-box",
-                        }}
-                        testId={
-                          props.testId !== undefined
-                            ? `${props.testId}-badge-${item.id}`
-                            : undefined
-                        }
-                      >
-                        <TextPrimitive
-                          as="span"
-                          style={{
-                            fontFamily: uiFontFamily,
-                            fontSize: 10,
-                            lineHeight: "12px",
-                            fontWeight: weights.semibold,
-                            fontVariantNumeric: "tabular-nums",
-                            color: schemeTokens.ramps[tone].onSolid,
-                          }}
-                        >
-                          {badgeText}
-                        </TextPrimitive>
-                      </TextPrimitive>
-                    ) : null}
+                    {isExpanded ? badge : null}
                   </PressablePrimitive>
                 </Box>
               );

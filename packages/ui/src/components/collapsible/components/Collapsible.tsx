@@ -1,21 +1,30 @@
-import { isValidElement, useCallback, useId, useMemo } from "react";
+import { useCallback, useContext, useId, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { MotionView, useCollapsible, useReducedMotion } from "@voloux/ui/motion";
-import { Box, Icon, PressablePrimitive, SlotPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { Box, Icon } from "@voloux/ui/primitives";
+import {
+  ConcentricRadiusContext,
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  FoldStyleResolver,
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
-  TextSlot,
+  TriggerSlot,
+  useTrigger,
 } from "../../../shared/index.js";
 import { CollapsibleController } from "../controllers/collapsible_controller.js";
 import { CollapsibleStyleResolver } from "../styles/collapsible_style_resolver.js";
+import { guessTriggerKind } from "../utils/guess_trigger_kind.js";
 
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import type { CollapsibleProps } from "../types/collapsible_props.js";
 import type { CollapsibleState } from "../types/collapsible_state.js";
@@ -107,73 +116,24 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
     durationMs: animateLayout ? undefined : 0,
   });
 
-  const triggerIsDomElement = isValidElement(trigger) && typeof trigger.type === "string";
-  const triggerIsInteractive =
-    isValidElement(trigger) &&
-    (!triggerIsDomElement || trigger.type === "button" || trigger.type === "a");
-  const triggerTestId = testId !== undefined ? `${testId}-trigger` : undefined;
-  const triggerSlotProps = triggerIsDomElement
-    ? {
-        "aria-controls": contentId,
-        "aria-expanded": resolvedAriaExpanded,
-        "aria-label": ariaLabel,
-        "data-testid": triggerTestId,
-        disabled,
-        id: triggerId,
-        onClick: handleToggle,
-      }
-    : {
-        ariaControls: contentId,
-        ariaExpanded: resolvedAriaExpanded,
-        ariaLabel,
-        testId: triggerTestId,
-        onPress: handleToggle,
-        "aria-controls": contentId,
-        "aria-expanded": resolvedAriaExpanded,
-        "aria-label": ariaLabel,
-        "data-testid": triggerTestId,
-        disabled,
-        id: triggerId,
-        onClick: handleToggle,
-      };
+  // The content only exists while it is open or closing.
+  const controlledId = collapsible.isMounted ? contentId : undefined;
+  const resolvedTrigger = useTrigger(trigger, guessTriggerKind);
+  const hasControl = resolvedTrigger.kind === "control";
+  const outerRadius = useContext(ConcentricRadiusContext);
 
-  return (
-    <Box id={id} ref={ref} style={rootStyle} testId={testId}>
-      {triggerIsInteractive ? (
-        <SlotPrimitive slotProps={triggerSlotProps}>{trigger}</SlotPrimitive>
-      ) : (
-        <PressablePrimitive
-          ariaControls={contentId}
-          ariaExpanded={resolvedAriaExpanded}
-          ariaLabel={ariaLabel}
-          disabled={disabled}
-          id={triggerId}
-          onBlur={handleBlur}
-          onFocus={handleFocus}
-          onHoverIn={handleHoverIn}
-          onHoverOut={handleHoverOut}
-          onPress={handleToggle}
-          onPressIn={handlePressIn}
-          onPressOut={handlePressOut}
-          style={{
-            display: "flex",
-            width: "100%",
-            padding: 0,
-            margin: 0,
-            borderWidth: 0,
-            outlineStyle: "none",
-            backgroundColor: "transparent",
-            textAlign: "start",
-          }}
-          testId={testId !== undefined ? `${testId}-trigger` : undefined}
-          type="button"
-        >
-          <SurfaceFrame
-            as="span"
-            emphasis="ghost"
-            radius={tokens.radii.md}
-            state={surfaceState}
-            style={{
+  // The row that makes a header of plain content. It steps aside for a control, which keeps its
+  // own look, but stays in the tree, so that the trigger is never mounted again.
+  const renderHeader = (content: ReactNode): ReactNode => (
+    <SurfaceFrame
+      as="span"
+      emphasis="ghost"
+      radius={tokens.radii.md}
+      state={surfaceState}
+      style={
+        hasControl
+          ? { display: "contents" }
+          : {
               display: "flex",
               flexDirection: "row",
               alignItems: "center",
@@ -189,34 +149,73 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
               fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
               color: schemeTokens.foreground,
               boxShadow: state.focused ? focusRingShadow : undefined,
-            }}
-            suppressTransform
-            tier="base"
-            tone="neutral"
-          >
-            <Box as="span" style={{ display: "inline-flex", alignItems: "center", flex: 1 }}>
-              <TextSlot content={trigger} />
-            </Box>
-            <Box
-              ariaHidden
-              as="span"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: schemeTokens.foregroundMuted,
-                flexShrink: 0,
-                transform: state.open ? "rotate(180deg)" : "rotate(0deg)",
-                transition: reducedMotion
-                  ? undefined
-                  : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
-              }}
-            >
-              <Icon name="chevron-down" size={16} />
-            </Box>
-          </SurfaceFrame>
-        </PressablePrimitive>
+            }
+      }
+      suppressTransform
+      tier="base"
+      tone="neutral"
+    >
+      <Box
+        as="span"
+        style={
+          hasControl
+            ? { display: "contents" }
+            : { display: "inline-flex", alignItems: "center", flex: 1 }
+        }
+      >
+        <ConcentricRadiusContext value={outerRadius}>{content}</ConcentricRadiusContext>
+      </Box>
+      {hasControl ? null : (
+        <Box
+          ariaHidden
+          as="span"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: schemeTokens.foregroundMuted,
+            flexShrink: 0,
+            transform: state.open ? "rotate(180deg)" : "rotate(0deg)",
+            transition: reducedMotion
+              ? undefined
+              : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+          }}
+        >
+          <Icon name="chevron-down" size="md" />
+        </Box>
       )}
+    </SurfaceFrame>
+  );
+
+  return (
+    <Box id={id} ref={ref} style={rootStyle} testId={testId}>
+      <TriggerSlot
+        ariaControls={controlledId}
+        ariaExpanded={resolvedAriaExpanded}
+        ariaLabel={ariaLabel}
+        disabled={disabled}
+        id={triggerId}
+        onBlur={handleBlur}
+        onFocus={handleFocus}
+        onHoverIn={handleHoverIn}
+        onHoverOut={handleHoverOut}
+        onPress={handleToggle}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        renderContent={renderHeader}
+        style={{
+          display: "flex",
+          width: "100%",
+          padding: 0,
+          margin: 0,
+          borderWidth: 0,
+          outlineStyle: "none",
+          backgroundColor: "transparent",
+          textAlign: "start",
+        }}
+        testId={testId !== undefined ? `${testId}-trigger` : undefined}
+        trigger={resolvedTrigger}
+      />
 
       {collapsible.isMounted ? (
         <Box
@@ -237,7 +236,7 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
           }}
           testId={testId !== undefined ? `${testId}-content` : undefined}
         >
-          <Box style={{ overflow: "hidden", minHeight: 0 }}>
+          <Box style={FoldStyleResolver.resolveInner(collapsible.isSettled)}>
             <MotionView
               opacity={collapsible.isExpanded ? 1 : 0}
               style={{

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { useMvcController, isBrowserShortcut } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -11,6 +12,7 @@ import {
   VectorCanvas,
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { CornerRadiusResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -26,6 +28,7 @@ import type { CodeBlockStyles } from "../types/code_block_styles.js";
 export function CodeBlock(props: CodeBlockProps): ReactElement {
   const tokens = useVolouxTokens();
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const scheme = useColorScheme();
   const systemReducedMotion = useReducedMotion();
   const { copied, copy } = useClipboard();
@@ -44,8 +47,8 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
         showWrapToggle: props.showWrapToggle,
         defaultExpanded: props.defaultExpanded,
         copyable: props.copyable,
-        copyLabel: props.copyLabel,
-        copiedLabel: props.copiedLabel,
+        copyLabel: props.copyLabel ?? messages.copy,
+        copiedLabel: props.copiedLabel ?? messages.copied,
         systemReducedMotion,
         configReducedMotion: config.motion.reducedMotion,
         durationScale: config.motion.durationScale,
@@ -61,8 +64,8 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
         showWrapToggle: props.showWrapToggle,
         defaultExpanded: props.defaultExpanded,
         copyable: props.copyable,
-        copyLabel: props.copyLabel,
-        copiedLabel: props.copiedLabel,
+        copyLabel: props.copyLabel ?? messages.copy,
+        copiedLabel: props.copiedLabel ?? messages.copied,
         systemReducedMotion,
         configReducedMotion: config.motion.reducedMotion,
         durationScale: config.motion.durationScale,
@@ -166,7 +169,11 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
     <SurfaceFrame
       emphasis="outline"
       id={props.id}
-      radius={tokens.radii.md}
+      radius={CornerRadiusResolver.fit(
+        tokens.radii.md,
+        tokens.spacing["3"] ?? 12,
+        tokens.spacing["2"] ?? 8,
+      )}
       style={styles.frameStyle}
       testID={props.testId}
       tier="recessed"
@@ -194,6 +201,7 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
               <PressablePrimitive
                 ariaLabel={state.wrapped ? "Disable word wrap" : "Enable word wrap"}
                 ariaPressed={state.wrapped}
+                expandHitTarget
                 onBlur={() => {
                   controller.setWrapFocused(false);
                 }}
@@ -259,7 +267,7 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
                     width={12}
                   />
                 ) : (
-                  <Icon color={styles.copyTextColor} name="copy" size={12} />
+                  <Icon color={styles.copyTextColor} name="copy" size="xs" />
                 )}
                 <TextPrimitive as="span" style={styles.copyTextStyle}>
                   {activeCopyLabel}
@@ -299,9 +307,9 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
               line.number <= state.selectedRange.end;
             let rowBackground = lineStyle.rowStyle.backgroundColor;
             if (isSelected) {
-              rowBackground = schemeTokens.ramps.brand.step3;
+              rowBackground = TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
             } else if (isHovered && line.kind === "normal") {
-              rowBackground = schemeTokens.ramps.neutral.step3;
+              rowBackground = TonalFillResolver.resolve(schemeTokens);
             }
             return (
               <Box
@@ -350,7 +358,10 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
                         handleLineNumberClick(line.number, event.shiftKey);
                         return;
                       }
-                      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+                      if (
+                        (event.key !== "ArrowDown" && event.key !== "ArrowUp") ||
+                        isBrowserShortcut(event)
+                      ) {
                         return;
                       }
                       const targetLine = line.number + (event.key === "ArrowDown" ? 1 : -1);
@@ -441,7 +452,7 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
               {state.expanded ? "Collapse" : `Show all ${String(lines.length)} lines`}
             </TextPrimitive>
             <Box ariaHidden as="span" style={styles.expandChevronStyle}>
-              <Icon color={schemeTokens.ramps.brand.step11} name="chevron-down" size={12} />
+              <Icon color={schemeTokens.ramps.brand.step11} name="chevron-down" size="xs" />
             </Box>
           </PressablePrimitive>
         </Box>

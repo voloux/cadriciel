@@ -22,6 +22,11 @@ export interface TextPrimitiveProps {
     | undefined;
   readonly ref?: Ref<unknown> | undefined;
   readonly htmlFor?: string | undefined;
+  /**
+   * Writing direction of this text alone. `"ltr"` keeps codes, phone numbers, and shortcuts in
+   * order on right-to-left pages; `"auto"` follows the first letter of the text.
+   */
+  readonly dir?: "ltr" | "rtl" | "auto" | undefined;
   readonly numberOfLines?: number | undefined;
   readonly selectable?: boolean | undefined;
   readonly style?: PrimitiveStyle | undefined;

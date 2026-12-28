@@ -75,6 +75,8 @@ function mockRect(
   Reflect.set(node, "getBoundingClientRect", () => rect);
 }
 
+const noop = (): void => {};
+
 const COLUMNS = [
   {
     id: "todo",
@@ -254,6 +256,99 @@ await describe("KanbanBoard", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("keeps a dragged card at the pointer while the board scrolls below it", async () => {
+    const moves: KanbanMoveEvent[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", motion: { reducedMotion: "instant" } } },
+        createElement(KanbanBoard, {
+          columns: COLUMNS,
+          onMoveCard: (event: KanbanMoveEvent) => {
+            moves.push(event);
+          },
+          testId: "kb",
+        }),
+      ),
+    );
+    try {
+      const board = tree.getByTestId("kb");
+      const offset = { left: 0 };
+      mockRect(board, { left: 0, right: 300, top: 0, bottom: 400 });
+      Object.defineProperties(board, {
+        clientWidth: { value: 300 },
+        scrollWidth: { value: 820 },
+        scrollLeft: { get: () => offset.left },
+        scrollTo: {
+          value: ({ left }: { readonly left: number }) => {
+            offset.left = left;
+          },
+        },
+      });
+      for (const [index, { id }] of COLUMNS.entries()) {
+        Reflect.set(tree.getByTestId(`kb-column-${id}`), "getBoundingClientRect", () => {
+          const left = index * 280 - offset.left;
+          return { left, right: left + 260, top: 0, bottom: 400 };
+        });
+      }
+      const card = tree.getByTestId("kb-card-c1");
+      const send = (type: string, clientX: number): void => {
+        act(() => {
+          card.dispatchEvent(new MouseEvent(type, { clientX, clientY: 60, bubbles: true }));
+        });
+      };
+      send("pointerdown", 100);
+      send("pointermove", 299);
+      await act(async () => {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 900);
+        });
+      });
+      assert.equal(offset.left, 520, "it goes on to the last column");
+      assert.equal(card.style.transform, "translate3d(719px, 0px, 0)");
+      send("pointerup", 299);
+      assert.equal(card.style.transform, "");
+      assert.equal(moves[0]?.toColumnId, "done");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("moves a dragged card on React Native as well", () => {
+    const controller = new KanbanBoardController({ columns: COLUMNS });
+    const styles: unknown[] = [];
+    const node = {
+      setNativeProps: ({ style }: { readonly style: unknown }): void => {
+        styles.push(style);
+      },
+    };
+    const context = {
+      dndEnabled: true,
+      activationDistancePx: 6,
+      touchLongPressToDrag: false,
+      autoScrollEdgePx: 48,
+      longPressDelayMs: 300,
+      isRtl: false,
+      reducedMotion: true,
+      boardNode: null,
+      columnNodes: new Map<string, unknown>(),
+      cardNodes: new Map<string, unknown>([["c1", node]]),
+    };
+    const pointer = {
+      button: 0,
+      clientY: 10,
+      pointerId: 1,
+      preventDefault: noop,
+      stopPropagation: noop,
+    };
+    const card = COLUMNS[0]?.cards[0];
+    assert.ok(card !== undefined);
+    controller.handleCardPointerDown({ ...pointer, clientX: 10 }, card, "todo", 0, context);
+    controller.handleCardPointerMove({ ...pointer, clientX: 30 }, context);
+    controller.handleCardPointerUp({ ...pointer, clientX: 30 }, context);
+    assert.deepEqual(styles, [{ transform: "translate3d(20px, 0px, 0)" }, { transform: "" }]);
   });
 
   await it("renders columns and cards in SSR", () => {

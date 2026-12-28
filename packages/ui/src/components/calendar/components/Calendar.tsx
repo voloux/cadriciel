@@ -11,13 +11,22 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
-import { TextSlot } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  MinimumWidth,
+  TextSlot,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { calendarMonthNames } from "../constants/calendar_month_names.js";
+import { CALENDAR_PERIOD_COLUMNS } from "../constants/calendar_period_columns.js";
 import { CalendarController } from "../controllers/calendar_controller.js";
 import { CalendarStyleResolver } from "../styles/calendar_style_resolver.js";
+import { buildPeriodRows } from "../utils/build_period_rows.js";
 import { CalendarLocaleFormatter } from "../utils/calendar_locale_formatter.js";
 import { CalendarHeaderButton } from "./CalendarHeaderButton.js";
 
@@ -41,11 +50,12 @@ export function Calendar(props: CalendarProps): ReactElement {
   const tone = props.tone ?? "brand";
   const firstDayOfWeek = props.firstDayOfWeek ?? config.defaults.date.firstDayOfWeek;
   const resolvedCalendar = props.calendar ?? config.defaults.date.calendar;
-  const resolvedTimeZone = props.timeZone ?? config.defaults.date.timeZone;
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const navHitSlop = Math.max(0, Math.ceil((config.geometry.touchTargetMin - 32) / 2));
   const dayButtonRefs = useRef<Map<string, unknown>>(new Map());
   const isRtl = direction === "rtl";
+  const isDisabled = props.disabled === true;
+  const buttonCursor = isDisabled ? "not-allowed" : "pointer";
 
   const modelOptions = {
     value: props.value,
@@ -56,6 +66,7 @@ export function Calendar(props: CalendarProps): ReactElement {
     defaultView: props.defaultView,
     firstDayOfWeek,
     todayDate: props.todayDate,
+    timeZone: props.timeZone ?? config.defaults.date.timeZone,
     minDate: props.minDate,
     maxDate: props.maxDate,
     disabledDates: props.disabledDates,
@@ -77,6 +88,13 @@ export function Calendar(props: CalendarProps): ReactElement {
     controller.flushPendingFocus(dayButtonRefs.current);
   }, [controller, state.viewYear, state.viewMonth, state.activeView, state.focusedIso]);
 
+  const { autoFocus } = props;
+  useEffect(() => {
+    if (autoFocus === true) {
+      controller.focusCurrentDay(dayButtonRefs.current);
+    }
+  }, [autoFocus, controller]);
+
   const eventsByDate = useMemo(
     () => CalendarController.groupEventsByDate(props.events),
     [props.events],
@@ -95,7 +113,6 @@ export function Calendar(props: CalendarProps): ReactElement {
         view: state.activeView,
         locale: resolvedLocale,
         calendar: resolvedCalendar,
-        timeZone: resolvedTimeZone,
         fallback: state.headerLabel,
       }),
     [
@@ -105,9 +122,10 @@ export function Calendar(props: CalendarProps): ReactElement {
       state.headerLabel,
       resolvedLocale,
       resolvedCalendar,
-      resolvedTimeZone,
     ],
   );
+
+  const periodRows = useMemo(() => buildPeriodRows(state.grid.cells), [state.grid]);
 
   const {
     onMonthChange,
@@ -121,7 +139,7 @@ export function Calendar(props: CalendarProps): ReactElement {
 
   const monthSwipe = useSwipeGesture({
     axis: "horizontal",
-    enabled: state.activeView === "month" && props.disableSwipe !== true,
+    enabled: state.activeView === "month" && props.disableSwipe !== true && !isDisabled,
     onSwipeCommit: (dir) => {
       const step: -1 | 1 = (dir === -1) === isRtl ? -1 : 1;
       controller.navigatePeriod(step, { onMonthChange, onHaptic: haptics.trigger });
@@ -130,8 +148,15 @@ export function Calendar(props: CalendarProps): ReactElement {
 
   const rootStyle = useMemo(
     () =>
-      CalendarStyleResolver.resolveRootStyle({ config, tokens, schemeTokens, style: props.style }),
-    [config, tokens, schemeTokens, props.style],
+      CalendarStyleResolver.resolveRootStyle({
+        config,
+        tokens,
+        schemeTokens,
+        isEmbedded: props.embedded === true,
+        isDisabled,
+        style: props.style,
+      }),
+    [config, tokens, schemeTokens, props.embedded, isDisabled, props.style],
   );
 
   const hasRangeSelection = props.rangeStart !== undefined && props.rangeStart !== null;
@@ -145,6 +170,10 @@ export function Calendar(props: CalendarProps): ReactElement {
 
   const calendarBody = (
     <>
+      <MinimumWidth
+        gap={tokens.spacing["2"] ?? 8}
+        width={CalendarStyleResolver.resolveContentWidth(tokens, props.embedded === true)}
+      />
       {props.hideHeader === true ? null : (
         <Box
           style={{
@@ -157,6 +186,7 @@ export function Calendar(props: CalendarProps): ReactElement {
         >
           <CalendarHeaderButton
             ariaLabel={messages.previousMonth}
+            disabled={isDisabled}
             hitSlop={navHitSlop}
             onBlur={() => {
               controller.clearNavFocused("prev");
@@ -182,24 +212,28 @@ export function Calendar(props: CalendarProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              width: 32,
-              height: 32,
-              borderRadius: tokens.radii.sm,
+              width: TextScaleResolver.resolveRoom(tokens, 32),
+              height: TextScaleResolver.resolveRoom(tokens, 32),
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
-                state.navHovered === "prev" ? schemeTokens.ramps.neutral.step3 : "transparent",
+                state.navHovered === "prev"
+                  ? TonalFillResolver.resolve(schemeTokens)
+                  : "transparent",
               boxShadow: state.navFocused === "prev" ? focusRingShadow : undefined,
               outline: "none",
-              cursor: "pointer",
+              cursor: buttonCursor,
               color: schemeTokens.foreground,
             }}
             testId={prefix !== undefined ? `${prefix}prev` : undefined}
           >
-            <Icon mirrorInRtl name="chevron-left" size={16} />
+            <Icon mirrorInRtl name="chevron-left" size="md" />
           </CalendarHeaderButton>
 
           <CalendarHeaderButton
             ariaLabel={`Switch calendar view from ${state.activeView}`}
+            canShrink
+            disabled={isDisabled}
             onBlur={() => {
               controller.clearNavFocused("title");
             }}
@@ -227,17 +261,20 @@ export function Calendar(props: CalendarProps): ReactElement {
               gap: tokens.spacing["1"] ?? 4,
               paddingInline: tokens.spacing["2"] ?? 8,
               paddingBlock: tokens.spacing["1"] ?? 4,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
-                state.navHovered === "title" ? schemeTokens.ramps.neutral.step3 : "transparent",
+                state.navHovered === "title"
+                  ? TonalFillResolver.resolve(schemeTokens)
+                  : "transparent",
               boxShadow: state.navFocused === "title" ? focusRingShadow : undefined,
               outline: "none",
-              cursor: "pointer",
+              cursor: buttonCursor,
               color: schemeTokens.foreground,
               fontWeight: weights.semibold,
               fontSize: tokens.typography.sm.fontSize,
               fontVariantNumeric: "tabular-nums",
+              textAlign: "center",
             }}
             testId={prefix !== undefined ? `${prefix}title` : undefined}
           >
@@ -255,12 +292,13 @@ export function Calendar(props: CalendarProps): ReactElement {
                   : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
               }}
             >
-              <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={14} />
+              <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size="sm" />
             </Box>
           </CalendarHeaderButton>
 
           <CalendarHeaderButton
             ariaLabel={messages.nextMonth}
+            disabled={isDisabled}
             hitSlop={navHitSlop}
             onBlur={() => {
               controller.clearNavFocused("next");
@@ -286,20 +324,22 @@ export function Calendar(props: CalendarProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              width: 32,
-              height: 32,
-              borderRadius: tokens.radii.sm,
+              width: TextScaleResolver.resolveRoom(tokens, 32),
+              height: TextScaleResolver.resolveRoom(tokens, 32),
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
-                state.navHovered === "next" ? schemeTokens.ramps.neutral.step3 : "transparent",
+                state.navHovered === "next"
+                  ? TonalFillResolver.resolve(schemeTokens)
+                  : "transparent",
               boxShadow: state.navFocused === "next" ? focusRingShadow : undefined,
               outline: "none",
-              cursor: "pointer",
+              cursor: buttonCursor,
               color: schemeTokens.foreground,
             }}
             testId={prefix !== undefined ? `${prefix}next` : undefined}
           >
-            <Icon mirrorInRtl name="chevron-right" size={16} />
+            <Icon mirrorInRtl name="chevron-right" size="md" />
           </CalendarHeaderButton>
         </Box>
       )}
@@ -312,7 +352,11 @@ export function Calendar(props: CalendarProps): ReactElement {
         >
           <Box
             role="row"
-            style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2 }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(7, 1fr)",
+              gap: tokens.spacing["0.5"] ?? 2,
+            }}
             testId={prefix !== undefined ? `${prefix}weekdays` : undefined}
           >
             {orderedWeekdays.map((weekday) => (
@@ -323,7 +367,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  height: 24,
+                  height: TextScaleResolver.resolveRoom(tokens, 24),
                 }}
               >
                 <TextPrimitive
@@ -361,14 +405,15 @@ export function Calendar(props: CalendarProps): ReactElement {
             style={{
               display: "flex",
               flexDirection: "column",
-              gap: 2,
-              touchAction: props.disableSwipe !== true ? "pan-y" : undefined,
+              gap: tokens.spacing["0.5"] ?? 2,
+              touchAction: monthSwipe.touchAction,
               transform:
                 monthSwipe.offsetPx !== 0
                   ? `translate3d(${String(Math.round(monthSwipe.offsetPx * 0.35))}px, 0, 0)`
                   : undefined,
               animation: monthGridAnimation,
             }}
+            swipeDirections={monthSwipe.swipeDirections}
             testId={prefix !== undefined ? `${prefix}grid` : undefined}
           >
             {state.weekRows.map((weekRow) => (
@@ -378,14 +423,15 @@ export function Calendar(props: CalendarProps): ReactElement {
                 style={{
                   display: "grid",
                   gridTemplateColumns: "repeat(7, 1fr)",
-                  gap: hasRangeSelection ? 0 : 2,
+                  gap: hasRangeSelection ? 0 : (tokens.spacing["0.5"] ?? 2),
                 }}
               >
                 {weekRow.cells.map((cell) => {
                   const isSelected = state.selectedIso === cell.isoDate;
                   const isToday = cell.isoDate === state.todayIso;
-                  const isDisabled = controller.isDateDisabled(cell.isoDate);
-                  const isHovered = state.hoveredIso === cell.isoDate && !isDisabled;
+                  const isUnavailable = controller.isDateDisabled(cell.isoDate);
+                  const isInactive = isDisabled || isUnavailable;
+                  const isHovered = state.hoveredIso === cell.isoDate && !isInactive;
                   const isTabTarget = state.tabTargetIso === cell.isoDate;
                   const isDomFocused = state.activeFocusIso === cell.isoDate;
                   const isRangeEndpoint = cell.isRangeStart || cell.isRangeEnd;
@@ -400,7 +446,6 @@ export function Calendar(props: CalendarProps): ReactElement {
                     cell.day,
                     resolvedLocale,
                     resolvedCalendar,
-                    resolvedTimeZone,
                   );
                   const cellEvents = eventsByDate.get(cell.isoDate);
                   const hasCellEvents = cellEvents !== undefined && cellEvents.length > 0;
@@ -410,7 +455,8 @@ export function Calendar(props: CalendarProps): ReactElement {
                     cell,
                     isSelected,
                     isToday,
-                    isDisabled,
+                    // A disabled calendar is faded as a whole.
+                    isDisabled: isUnavailable && !isDisabled,
                     isHovered,
                     tone,
                     tokens,
@@ -420,12 +466,13 @@ export function Calendar(props: CalendarProps): ReactElement {
                   return (
                     <PressablePrimitive
                       ariaCurrent={isToday ? "date" : undefined}
-                      ariaDisabled={isDisabled ? true : undefined}
+                      ariaDisabled={isUnavailable ? true : undefined}
                       ariaLabel={isToday ? `${cell.isoDate} (${messages.today})` : cell.isoDate}
                       ariaSelected={isSelected || isRangeEndpoint}
                       dataAttributes={
                         isPreviewRange ? { "data-in-preview-range": "true" } : undefined
                       }
+                      disabled={isDisabled}
                       key={cell.isoDate}
                       onBlur={() => {
                         controller.clearActiveFocusIso(cell.isoDate);
@@ -436,7 +483,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                           controller.setActiveFocusIso(cell.isoDate);
                         }
                         if (
-                          !isDisabled &&
+                          !isInactive &&
                           hasRangeSelection &&
                           (props.rangeEnd === undefined || props.rangeEnd === null)
                         ) {
@@ -444,7 +491,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                         }
                       }}
                       onHoverIn={() => {
-                        if (!isDisabled) {
+                        if (!isInactive) {
                           controller.setHoveredIso(cell.isoDate);
                           onHoverDate?.(cell.isoDate);
                           onDayPointerEnter?.(cell.isoDate);
@@ -467,12 +514,12 @@ export function Calendar(props: CalendarProps): ReactElement {
                         });
                       }}
                       onPressIn={() => {
-                        if (!isDisabled) {
+                        if (!isInactive) {
                           onDayPointerDown?.(cell.isoDate);
                         }
                       }}
                       onPressOut={() => {
-                        if (!isDisabled) {
+                        if (!isInactive) {
                           onDayPointerUp?.(cell.isoDate);
                         }
                       }}
@@ -489,7 +536,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                         flexDirection: "column",
                         alignItems: "center",
                         justifyContent: "center",
-                        height: 34,
+                        height: TextScaleResolver.resolveRoom(tokens, 34),
                         ...cellVisuals.cellRadiusStyle,
                         borderWidth: cellVisuals.showTodayRing ? 1 : 0,
                         borderStyle: cellVisuals.showTodayRing ? "solid" : undefined,
@@ -500,7 +547,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                         color: cellVisuals.textColor,
                         boxShadow: isDomFocused ? focusRingShadow : undefined,
                         outline: "none",
-                        cursor: isDisabled ? "not-allowed" : "pointer",
+                        cursor: isInactive ? "not-allowed" : "pointer",
                         opacity: cellVisuals.cellOpacity,
                         padding: 0,
                         fontSize: tokens.typography.sm.fontSize,
@@ -535,7 +582,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                             transform: "translateX(-50%)",
                             display: "flex",
                             flexDirection: "row",
-                            gap: 2,
+                            gap: tokens.spacing["0.5"] ?? 2,
                             pointerEvents: "none",
                           }}
                           testId={
@@ -598,8 +645,8 @@ export function Calendar(props: CalendarProps): ReactElement {
           ariaLabel={`Months of ${String(state.viewYear)}`}
           role="grid"
           style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(3, 1fr)",
+            display: "flex",
+            flexDirection: "column",
             gap: tokens.spacing["1.5"] ?? 6,
             animation: reducedMotion
               ? undefined
@@ -607,64 +654,99 @@ export function Calendar(props: CalendarProps): ReactElement {
           }}
           testId={prefix !== undefined ? `${prefix}year-grid` : undefined}
         >
-          {state.grid.cells.map((cell) => {
-            const label =
-              resolvedLocale.toLowerCase().startsWith("en") && resolvedCalendar === "gregory"
-                ? (calendarMonthNames[cell.month] ?? "").slice(0, 3)
-                : CalendarLocaleFormatter.formatMonthShort(
-                    state.viewYear,
-                    cell.month,
-                    resolvedLocale,
-                    resolvedCalendar,
-                    resolvedTimeZone,
-                  );
-            const isCurrent = cell.month === state.viewMonth;
-            const periodKey = `month-${String(cell.month)}`;
-            const isHovered = state.hoveredPeriodKey === periodKey;
-            let monthBg = "transparent";
-            if (isCurrent) {
-              monthBg = schemeTokens.ramps[tone].step9;
-            } else if (isHovered) {
-              monthBg = schemeTokens.ramps.neutral.step3;
-            }
-            return (
-              <PressablePrimitive
-                ariaSelected={isCurrent}
-                key={cell.isoDate}
-                onHoverIn={() => {
-                  controller.setHoveredPeriodKey(periodKey);
-                }}
-                onHoverOut={() => {
-                  controller.clearHoveredPeriodKey(periodKey);
-                }}
-                onPress={() => {
-                  controller.updateYearMonth(state.viewYear, cell.month, onMonthChange);
-                  controller.updateView("month", onViewChange);
-                }}
-                role="gridcell"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  height: 40,
-                  borderRadius: tokens.radii.sm,
-                  borderWidth: 0,
-                  backgroundColor: monthBg,
-                  color: isCurrent ? schemeTokens.ramps[tone].onSolid : schemeTokens.foreground,
-                  fontSize: tokens.typography.sm.fontSize,
-                  fontWeight: isCurrent ? weights.semibold : weights.regular,
-                  cursor: "pointer",
-                  transition: reducedMotion
-                    ? undefined
-                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-                }}
-                testId={prefix !== undefined ? `${prefix}month-${String(cell.month)}` : undefined}
-                type="button"
-              >
-                <TextPrimitive as="span">{label}</TextPrimitive>
-              </PressablePrimitive>
-            );
-          })}
+          {periodRows.map((row) => (
+            <Box
+              key={row.key}
+              role="row"
+              style={{
+                display: "grid",
+                gridTemplateColumns: `repeat(${String(CALENDAR_PERIOD_COLUMNS)}, 1fr)`,
+                gap: tokens.spacing["1.5"] ?? 6,
+              }}
+            >
+              {row.cells.map((cell) => {
+                const label =
+                  resolvedLocale.toLowerCase().startsWith("en") && resolvedCalendar === "gregory"
+                    ? (calendarMonthNames[cell.month] ?? "").slice(0, 3)
+                    : CalendarLocaleFormatter.formatMonthShort(
+                        state.viewYear,
+                        cell.month,
+                        resolvedLocale,
+                        resolvedCalendar,
+                      );
+                const isCurrent = cell.month === state.viewMonth;
+                const periodKey = `month-${String(cell.month)}`;
+                const isHovered = state.hoveredPeriodKey === periodKey;
+                let monthBg = "transparent";
+                if (isCurrent) {
+                  monthBg = schemeTokens.ramps[tone].step9;
+                } else if (isHovered) {
+                  monthBg = TonalFillResolver.resolve(schemeTokens);
+                }
+                return (
+                  <PressablePrimitive
+                    ariaSelected={isCurrent}
+                    disabled={isDisabled}
+                    key={cell.isoDate}
+                    onHoverIn={() => {
+                      controller.setHoveredPeriodKey(periodKey);
+                    }}
+                    onHoverOut={() => {
+                      controller.clearHoveredPeriodKey(periodKey);
+                    }}
+                    onFocus={() => {
+                      controller.focusPeriod(cell.isoDate);
+                    }}
+                    onPress={() => {
+                      controller.openPeriod(cell.isoDate, {
+                        dayNodes: dayButtonRefs.current,
+                        onMonthChange,
+                        onViewChange,
+                      });
+                    }}
+                    onKeyDown={(event) => {
+                      controller.handlePeriodKeyDown(cell.isoDate, event, {
+                        isRtl,
+                        dayNodes: dayButtonRefs.current,
+                        onMonthChange,
+                      });
+                    }}
+                    ref={(node) => {
+                      if (node === null) {
+                        dayButtonRefs.current.delete(cell.isoDate);
+                      } else {
+                        dayButtonRefs.current.set(cell.isoDate, node);
+                      }
+                    }}
+                    role="gridcell"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      height: TextScaleResolver.resolveRoom(tokens, 40),
+                      borderRadius: tokens.radii.sm,
+                      borderWidth: 0,
+                      backgroundColor: monthBg,
+                      color: isCurrent ? schemeTokens.ramps[tone].onSolid : schemeTokens.foreground,
+                      fontSize: tokens.typography.sm.fontSize,
+                      fontWeight: isCurrent ? weights.semibold : weights.regular,
+                      cursor: buttonCursor,
+                      transition: reducedMotion
+                        ? undefined
+                        : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                    }}
+                    tabIndex={state.tabTargetIso === cell.isoDate ? 0 : -1}
+                    testId={
+                      prefix !== undefined ? `${prefix}month-${String(cell.month)}` : undefined
+                    }
+                    type="button"
+                  >
+                    <TextPrimitive as="span">{label}</TextPrimitive>
+                  </PressablePrimitive>
+                );
+              })}
+            </Box>
+          ))}
         </Box>
       ) : null}
 
@@ -673,8 +755,8 @@ export function Calendar(props: CalendarProps): ReactElement {
           ariaLabel={`Years ${String(state.decadeStart)} to ${String(state.decadeStart + 9)}`}
           role="grid"
           style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(3, 1fr)",
+            display: "flex",
+            flexDirection: "column",
             gap: tokens.spacing["1.5"] ?? 6,
             animation: reducedMotion
               ? undefined
@@ -682,56 +764,93 @@ export function Calendar(props: CalendarProps): ReactElement {
           }}
           testId={prefix !== undefined ? `${prefix}decade-grid` : undefined}
         >
-          {state.grid.cells.map((cell) => {
-            const isCurrent = cell.year === state.viewYear;
-            const periodKey = `year-${String(cell.year)}`;
-            const isHovered = state.hoveredPeriodKey === periodKey;
-            let yearBg = "transparent";
-            if (isCurrent) {
-              yearBg = schemeTokens.ramps[tone].step9;
-            } else if (isHovered) {
-              yearBg = schemeTokens.ramps.neutral.step3;
-            }
-            return (
-              <PressablePrimitive
-                ariaSelected={isCurrent}
-                key={cell.isoDate}
-                onHoverIn={() => {
-                  controller.setHoveredPeriodKey(periodKey);
-                }}
-                onHoverOut={() => {
-                  controller.clearHoveredPeriodKey(periodKey);
-                }}
-                onPress={() => {
-                  controller.updateYearMonth(cell.year, state.viewMonth, onMonthChange);
-                  controller.updateView("year", onViewChange);
-                }}
-                role="gridcell"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  height: 40,
-                  borderRadius: tokens.radii.sm,
-                  borderWidth: 0,
-                  backgroundColor: yearBg,
-                  color: isCurrent ? schemeTokens.ramps[tone].onSolid : schemeTokens.foreground,
-                  opacity: cell.isCurrentMonth ? 1 : 0.55,
-                  fontSize: tokens.typography.sm.fontSize,
-                  fontVariantNumeric: "tabular-nums",
-                  fontWeight: isCurrent ? weights.semibold : weights.regular,
-                  cursor: "pointer",
-                  transition: reducedMotion
-                    ? undefined
-                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-                }}
-                testId={prefix !== undefined ? `${prefix}year-${String(cell.year)}` : undefined}
-                type="button"
-              >
-                <TextPrimitive as="span">{String(cell.year)}</TextPrimitive>
-              </PressablePrimitive>
-            );
-          })}
+          {periodRows.map((row) => (
+            <Box
+              key={row.key}
+              role="row"
+              style={{
+                display: "grid",
+                gridTemplateColumns: `repeat(${String(CALENDAR_PERIOD_COLUMNS)}, 1fr)`,
+                gap: tokens.spacing["1.5"] ?? 6,
+              }}
+            >
+              {row.cells.map((cell) => {
+                const isCurrent = cell.year === state.viewYear;
+                const periodKey = `year-${String(cell.year)}`;
+                const isHovered = state.hoveredPeriodKey === periodKey;
+                let yearBg = "transparent";
+                let yearColor = cell.isCurrentMonth
+                  ? schemeTokens.foreground
+                  : schemeTokens.foregroundMuted;
+                if (isCurrent) {
+                  yearBg = schemeTokens.ramps[tone].step9;
+                  yearColor = schemeTokens.ramps[tone].onSolid;
+                } else if (isHovered) {
+                  yearBg = TonalFillResolver.resolve(schemeTokens);
+                }
+                return (
+                  <PressablePrimitive
+                    ariaSelected={isCurrent}
+                    disabled={isDisabled}
+                    key={cell.isoDate}
+                    onHoverIn={() => {
+                      controller.setHoveredPeriodKey(periodKey);
+                    }}
+                    onHoverOut={() => {
+                      controller.clearHoveredPeriodKey(periodKey);
+                    }}
+                    onFocus={() => {
+                      controller.focusPeriod(cell.isoDate);
+                    }}
+                    onPress={() => {
+                      controller.openPeriod(cell.isoDate, {
+                        dayNodes: dayButtonRefs.current,
+                        onMonthChange,
+                        onViewChange,
+                      });
+                    }}
+                    onKeyDown={(event) => {
+                      controller.handlePeriodKeyDown(cell.isoDate, event, {
+                        isRtl,
+                        dayNodes: dayButtonRefs.current,
+                        onMonthChange,
+                      });
+                    }}
+                    ref={(node) => {
+                      if (node === null) {
+                        dayButtonRefs.current.delete(cell.isoDate);
+                      } else {
+                        dayButtonRefs.current.set(cell.isoDate, node);
+                      }
+                    }}
+                    role="gridcell"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      height: TextScaleResolver.resolveRoom(tokens, 40),
+                      borderRadius: tokens.radii.sm,
+                      borderWidth: 0,
+                      backgroundColor: yearBg,
+                      color: yearColor,
+                      fontSize: tokens.typography.sm.fontSize,
+                      fontVariantNumeric: "tabular-nums",
+                      fontWeight: isCurrent ? weights.semibold : weights.regular,
+                      cursor: buttonCursor,
+                      transition: reducedMotion
+                        ? undefined
+                        : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                    }}
+                    tabIndex={state.tabTargetIso === cell.isoDate ? 0 : -1}
+                    testId={prefix !== undefined ? `${prefix}year-${String(cell.year)}` : undefined}
+                    type="button"
+                  >
+                    <TextPrimitive as="span">{String(cell.year)}</TextPrimitive>
+                  </PressablePrimitive>
+                );
+              })}
+            </Box>
+          ))}
         </Box>
       ) : null}
 
@@ -744,13 +863,15 @@ export function Calendar(props: CalendarProps): ReactElement {
             justifyContent: "flex-start",
             paddingTop: tokens.spacing["1.5"] ?? 6,
             borderWidth: 0,
-            borderTopWidth: 1,
+            borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
             borderStyle: "solid",
             borderTopColor: schemeTokens.borderSubtle,
           }}
         >
           <PressablePrimitive
-            ariaLabel="Jump to today"
+            ariaLabel={messages.jumpToToday}
+            disabled={isDisabled}
+            expandHitTarget
             onBlur={() => {
               controller.clearNavFocused("today");
             }}
@@ -780,23 +901,25 @@ export function Calendar(props: CalendarProps): ReactElement {
               justifyContent: "center",
               paddingInline: tokens.spacing["2"] ?? 8,
               paddingBlock: tokens.spacing["1"] ?? 4,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
                 state.navHovered === "today"
-                  ? schemeTokens.ramps[tone].step4
-                  : schemeTokens.ramps[tone].step3,
+                  ? TonalFillResolver.resolve(schemeTokens, "medium", tone)
+                  : TonalFillResolver.resolve(schemeTokens, "subtle", tone),
               color: schemeTokens.ramps[tone].step11,
               boxShadow: state.navFocused === "today" ? focusRingShadow : undefined,
               outline: "none",
-              cursor: "pointer",
+              cursor: buttonCursor,
               fontSize: tokens.typography.xs.fontSize,
               fontWeight: weights.medium,
             }}
             testId={prefix !== undefined ? `${prefix}today` : undefined}
             type="button"
           >
-            <TextPrimitive as="span">{messages.today}</TextPrimitive>
+            <TextPrimitive as="span" style={UiLabelStyleResolver.resolveButton(config)}>
+              {messages.today}
+            </TextPrimitive>
           </PressablePrimitive>
         </Box>
       ) : null}

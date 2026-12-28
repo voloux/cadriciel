@@ -1,4 +1,5 @@
-import { BaseController, RangeController } from "@voloux/ui/core";
+import { BaseController, RangeController, isBrowserShortcut } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { RangeSliderModel } from "../models/range_slider_model.js";
@@ -17,6 +18,7 @@ import type { RangeSliderSyncOptions } from "../types/range_slider_sync_options.
 export class RangeSliderController extends BaseController<RangeSliderState, RangeSliderModel> {
   #onChange: ((value: readonly [number, number]) => void) | undefined;
   #panSession: RangePanSession | null = null;
+  #pressedThumb: 0 | 1 = 0;
 
   constructor(
     modelOrOptions?:
@@ -104,7 +106,11 @@ export class RangeSliderController extends BaseController<RangeSliderState, Rang
     onTactile?: (event: HapticEvent) => void,
   ): void {
     const state = this.model.getState();
-    if (state.disabled || event.clientX === undefined) {
+    if (
+      state.disabled ||
+      event.clientX === undefined ||
+      DragOwnershipController.isSecondaryPress(event)
+    ) {
       return;
     }
     event.stopPropagation();
@@ -188,7 +194,7 @@ export class RangeSliderController extends BaseController<RangeSliderState, Rang
     onTactile?: (event: HapticEvent) => void,
   ): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
     const current = thumbIndex === 0 ? state.low : state.high;
@@ -241,7 +247,7 @@ export class RangeSliderController extends BaseController<RangeSliderState, Rang
     onTactile?: (event: HapticEvent) => void,
   ): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
     DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);
@@ -252,8 +258,23 @@ export class RangeSliderController extends BaseController<RangeSliderState, Rang
     if (distLow === distHigh && targetValue > state.high) {
       nearest = 1;
     }
+    this.#pressedThumb = nearest;
     this.model.setActiveThumb(nearest);
     this.commitThumb(nearest, targetValue, onTactile);
+  }
+
+  /** A thumb goes to the place of a press. The focus follows it, and with it the arrow keys. */
+  handleTrackMouseDown(
+    event: { readonly preventDefault: () => void },
+    thumbNodes: readonly [unknown, unknown],
+  ): void {
+    if (this.model.getState().disabled || DragOwnershipController.isSecondaryPress(event)) {
+      return;
+    }
+    event.preventDefault();
+    DomInteractionController.focusDomElement(thumbNodes[this.#pressedThumb], {
+      preventScroll: true,
+    });
   }
 
   handleTrackPointerMove(

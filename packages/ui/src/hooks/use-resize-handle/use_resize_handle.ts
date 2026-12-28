@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useVolouxConfig } from "@voloux/ui/surface";
+import { DragOwnershipController } from "@voloux/ui/primitives";
+import { useVolouxConfig, useVolouxContext } from "@voloux/ui/surface";
 
 import { ResizeHandleController } from "../../shared/controllers/resize_handle_controller.js";
 import { useTactileFeedback } from "../use-tactile-feedback/index.js";
@@ -22,7 +23,9 @@ export function useResizeHandle(options: ResizeHandleOptions): ResizeHandleResul
   const showDimensionHud = resizingConfig.showDimensionHud;
   const baseStep = Math.max(1, options.step ?? ResizeHandleController.DEFAULT_KEYBOARD_STEP);
 
-  const isRtl = options.orientation === "horizontal" && config.layout.direction === "rtl";
+  const context = useVolouxContext();
+  const direction = options.direction ?? context.direction;
+  const isRtl = options.orientation === "horizontal" && direction === "rtl";
   const invertSign = options.invertDelta === true ? -1 : 1;
   const rtlSign = isRtl ? -1 : 1;
   const deltaSign = invertSign * rtlSign;
@@ -42,6 +45,13 @@ export function useResizeHandle(options: ResizeHandleOptions): ResizeHandleResul
     onSizeChangeRef.current = options.onSizeChange;
     onResizeEndRef.current = options.onResizeEnd;
   }, [options.onResizeEnd, options.onSizeChange]);
+
+  // A panel that closes while it is resized would go on with the next mouse that moves over it.
+  useEffect(() => {
+    if (!isEnabled) {
+      controllerRef.current?.cancel(setIsResizing);
+    }
+  }, [isEnabled]);
 
   const onPointerDown = useCallback(
     (event: ResizePointerEvent): void => {
@@ -68,8 +78,19 @@ export function useResizeHandle(options: ResizeHandleOptions): ResizeHandleResul
     ],
   );
 
+  const endResize = useCallback(
+    (event: ResizePointerEvent): void => {
+      getController().handlePointerEnd(event, setIsResizing, onResizeEndRef.current);
+    },
+    [getController],
+  );
+
   const onPointerMove = useCallback(
     (event: ResizePointerEvent): void => {
+      if (DragOwnershipController.isReleased(event)) {
+        endResize(event);
+        return;
+      }
       getController().handlePointerMove(event, {
         enabled: isEnabled,
         orientation: options.orientation,
@@ -88,6 +109,7 @@ export function useResizeHandle(options: ResizeHandleOptions): ResizeHandleResul
     },
     [
       deltaSign,
+      endResize,
       getController,
       isEnabled,
       options.maxSize,
@@ -97,13 +119,6 @@ export function useResizeHandle(options: ResizeHandleOptions): ResizeHandleResul
       snapToGridPx,
       tactile,
     ],
-  );
-
-  const endResize = useCallback(
-    (event: ResizePointerEvent): void => {
-      getController().handlePointerEnd(event, setIsResizing, onResizeEndRef.current);
-    },
-    [getController],
   );
 
   const onKeyDown = useCallback(

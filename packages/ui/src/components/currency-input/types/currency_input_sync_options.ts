@@ -3,7 +3,8 @@ export interface CurrencyInputSyncOptions {
   readonly minorUnits?: number | undefined;
   readonly controlledCurrency: boolean;
   readonly currency?: string | undefined;
-  readonly exponent: number;
+  /** Digits of the smallest unit; the currency's own by default. */
+  readonly exponent?: number | undefined;
   readonly allowNegative: boolean;
   readonly disabled: boolean;
   readonly readOnly: boolean;

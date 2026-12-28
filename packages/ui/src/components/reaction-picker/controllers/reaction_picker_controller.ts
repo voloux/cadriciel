@@ -1,13 +1,19 @@
-import { BaseController, DisclosureController } from "@voloux/ui/core";
+import {
+  BaseController,
+  DisclosureController,
+  isComposingKeyEvent,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
 
+import { DomInteractionController, ReleaseClickController } from "../../../shared/index.js";
 import { ReactionPickerModel } from "../models/reaction_picker_model.js";
 
-import type { BoundingRect } from "@voloux/ui/core";
-
+import type { ReleasedPointer } from "../../../shared/index.js";
 import type { ReactionItem } from "../types/reaction_item.js";
 import type { ReactionPickerKeyEvent } from "../types/reaction_picker_key_event.js";
 import type { ReactionPickerState } from "../types/reaction_picker_state.js";
 import type { ReactionPickerSyncOptions } from "../types/reaction_picker_sync_options.js";
+import type { ReactionPressTarget } from "../types/reaction_press_target.js";
 
 export class ReactionPickerController extends BaseController<
   ReactionPickerState,
@@ -17,8 +23,8 @@ export class ReactionPickerController extends BaseController<
 
   #onToggleReaction: ((reactionId: string, selected: boolean) => void) | undefined;
   #onLongPressReaction: ((reactionId: string) => void) | undefined;
-  #longPressTargetId: string | null = null;
-  #suppressNextToggle = false;
+  #longPressTarget: ReactionPressTarget | null = null;
+  readonly #releaseClick = new ReleaseClickController();
   readonly #disclosure = new DisclosureController();
 
   constructor(
@@ -39,32 +45,6 @@ export class ReactionPickerController extends BaseController<
     );
   }
 
-  static #hasBoundingRect(
-    node: unknown,
-  ): node is {
-    readonly getBoundingClientRect: () => {
-      readonly left: number;
-      readonly top: number;
-      readonly width: number;
-      readonly height: number;
-    };
-  } {
-    return (
-      typeof node === "object" &&
-      node !== null &&
-      "getBoundingClientRect" in node &&
-      typeof node.getBoundingClientRect === "function"
-    );
-  }
-
-  static readAnchorRect(node: unknown): BoundingRect {
-    if (ReactionPickerController.#hasBoundingRect(node)) {
-      const rect = node.getBoundingClientRect();
-      return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
-    }
-    return ReactionPickerModel.DEFAULT_ANCHOR_RECT;
-  }
-
   syncOptions(options: ReactionPickerSyncOptions): void {
     this.#onToggleReaction = options.onToggleReaction;
     this.#onLongPressReaction = options.onLongPressReaction;
@@ -80,22 +60,23 @@ export class ReactionPickerController extends BaseController<
     );
   }
 
-  prepareLongPressTarget(reactionId: string): void {
-    this.#suppressNextToggle = false;
-    this.#longPressTargetId = reactionId;
+  prepareLongPressTarget(reactionId: string, event: ReleasedPointer): void {
+    this.#releaseClick.end();
+    // React takes the element away from the event once it has been handled.
+    const { currentTarget, pointerId, pointerType } = event;
+    this.#longPressTarget = { reactionId, pointer: { currentTarget, pointerId, pointerType } };
   }
 
   triggerLongPress(): void {
-    const targetId = this.#longPressTargetId;
-    if (targetId !== null) {
-      this.#suppressNextToggle = true;
-      this.#onLongPressReaction?.(targetId);
+    const target = this.#longPressTarget;
+    if (target !== null) {
+      this.#releaseClick.expectAfterRelease(target.pointer);
+      this.#onLongPressReaction?.(target.reactionId);
     }
   }
 
   handleToggle(reactionId: string, onTactile?: () => void): boolean | null {
-    if (this.#suppressNextToggle) {
-      this.#suppressNextToggle = false;
+    if (this.#releaseClick.consumeClick()) {
       return null;
     }
     const nextSelected = this.model.toggleReaction(reactionId);
@@ -116,7 +97,7 @@ export class ReactionPickerController extends BaseController<
     this.model.setExpanded(false);
   }
 
-  handleToggleExpand(containerNode: unknown, onTactile?: () => void): void {
+  handleToggleExpand(onTactile?: () => void): void {
     const state = this.model.getState();
     if (state.disabled) {
       return;
@@ -128,41 +109,65 @@ export class ReactionPickerController extends BaseController<
       return;
     }
     this.#disclosure.open(ReactionPickerController.#POPOVER_ID);
-    this.model.setExpanded(true, ReactionPickerController.readAnchorRect(containerNode));
+    this.model.setExpanded(true);
   }
 
-  handlePopoverKeyDown(event: ReactionPickerKeyEvent, onTactile?: () => void): void {
+  /** How many tiles of at least `tileWidth` fit next to each other. */
+  static countColumns(gridWidth: number, tileWidth: number, gap: number): number {
+    return Math.max(1, Math.floor((gridWidth + gap) / (tileWidth + gap)));
+  }
+
+  handlePopoverKeyDown(
+    event: ReactionPickerKeyEvent,
+    grid: {
+      readonly columns: number;
+      readonly isRtl: boolean;
+      readonly panelNode?: unknown;
+      /** Gets the focus from the panel once it closes. */
+      readonly returnNode?: unknown;
+    },
+    onTactile?: () => void,
+  ): void {
     const state = this.model.getState();
-    if (!state.expanded) {
+    // An input method uses the same keys for its list of words.
+    if (!state.expanded || isComposingKeyEvent(event) || isBrowserShortcut(event)) {
       return;
     }
     if (event.key === "Escape") {
       event.preventDefault();
       this.closePopover(onTactile);
+      const { panelNode, returnNode } = grid;
+      if (
+        DomInteractionController.isHtmlElement(panelNode) &&
+        panelNode.contains(DomInteractionController.getActiveElement(panelNode))
+      ) {
+        DomInteractionController.focusDomElement(returnNode);
+      }
       return;
     }
     if (state.filteredGridReactions.length === 0) {
       return;
     }
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      this.model.moveActiveGridIndex(1);
+      this.model.moveActiveGridRow(event.key === "ArrowDown" ? 1 : -1, grid.columns);
       return;
     }
-    if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
-      this.model.moveActiveGridIndex(-1);
+      const movesForward = (event.key === "ArrowRight") !== grid.isRtl;
+      this.model.moveActiveGridIndex(movesForward ? 1 : -1);
     }
   }
 
   handleSearchKeyDown(event: ReactionPickerKeyEvent, onTactile?: () => void): void {
     const state = this.model.getState();
-    if (!state.expanded || event.key !== "Enter") {
+    if (!state.expanded || event.key !== "Enter" || isComposingKeyEvent(event)) {
       return;
     }
+    event.preventDefault();
     const chosen = state.filteredGridReactions[state.activeGridIndex];
     if (chosen !== undefined) {
-      event.preventDefault();
       this.handleToggle(chosen.id, onTactile);
     }
   }
@@ -184,7 +189,7 @@ export class ReactionPickerController extends BaseController<
   }
 
   protected override onUnmount(): void {
-    this.#longPressTargetId = null;
-    this.#suppressNextToggle = false;
+    this.#longPressTarget = null;
+    this.#releaseClick.end();
   }
 }

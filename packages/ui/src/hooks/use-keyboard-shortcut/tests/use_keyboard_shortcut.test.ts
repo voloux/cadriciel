@@ -43,6 +43,12 @@ function useShortcutProbe(props: {
   return null;
 }
 
+function press(key: string, code: string): void {
+  act(() => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, code, key }));
+  });
+}
+
 await describe("useKeyboardShortcut", async () => {
   await it("triggers single-key and modifier shortcuts and honors preventDefault", () => {
     ShortcutRegistryController.clearForTests();
@@ -184,6 +190,66 @@ await describe("useKeyboardShortcut", async () => {
       });
       assert.equal(chordCount, 1);
     } finally {
+      view.unmount();
+      ShortcutRegistryController.clearForTests();
+    }
+  });
+
+  await it("passes a press on once, however many shortcuts are listening", () => {
+    ShortcutRegistryController.clearForTests();
+    const fired: string[] = [];
+    const shortcuts = ["g d", "Mod+K", "x", "g i"].map((combo) =>
+      createElement(useShortcutProbe, {
+        combo,
+        key: combo,
+        preventDefault: false,
+        handler: () => {
+          fired.push(combo);
+        },
+      }),
+    );
+    const view = DomTestController.renderWeb(
+      createElement(VolouxProvider, { config: createTestConfig() }, ...shortcuts),
+    );
+    try {
+      press("x", "KeyX");
+      assert.deepEqual(fired.splice(0), ["x"]);
+      press("g", "KeyG");
+      press("d", "KeyD");
+      assert.deepEqual(fired.splice(0), ["g d"]);
+      // The same places on a Russian keyboard.
+      press("п", "KeyG");
+      press("ш", "KeyI");
+      assert.deepEqual(fired.splice(0), ["g i"]);
+    } finally {
+      view.unmount();
+      ShortcutRegistryController.clearForTests();
+    }
+  });
+
+  await it("leaves the events alone that Chrome sends for a field that it fills in", () => {
+    ShortcutRegistryController.clearForTests();
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: createTestConfig() },
+        createElement(useShortcutProbe, { combo: "x", handler: () => undefined }),
+      ),
+    );
+    const errors: unknown[] = [];
+    const record = (event: Event): void => {
+      errors.push(event);
+    };
+    const window = document.defaultView;
+    assert.ok(window);
+    window.addEventListener("error", record);
+    try {
+      act(() => {
+        document.dispatchEvent(new Event("keydown", { bubbles: true }));
+      });
+      assert.deepEqual(errors, []);
+    } finally {
+      window.removeEventListener("error", record);
       view.unmount();
       ShortcutRegistryController.clearForTests();
     }

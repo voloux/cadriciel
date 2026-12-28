@@ -1,14 +1,24 @@
 import { useCollapsible } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  estimateWordWidth,
+  FirstLineStyleResolver,
+  FoldStyleResolver,
+  FontWeightStyleResolver,
+  TextSlot,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { TIMELINE_NODE_SIZE } from "../constants/timeline_node_size.js";
 import { TimelineStyleResolver } from "../styles/timeline_style_resolver.js";
 import { resolveTimelineNodeStatusLabel } from "../utils/resolve_timeline_node_status_label.js";
 import { resolveTimelineTone } from "../utils/resolve_timeline_tone.js";
 
 import type { ReactElement } from "react";
+
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { TimelineItemRowProps } from "../types/timeline_item_row_props.js";
 import type { TimelineStatus } from "../types/timeline_status.js";
@@ -21,6 +31,11 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const bodyTextStyle = {
+    fontFamily,
+    fontSize: tokens.typography.sm.fontSize,
+    lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+  };
   const animateLayout = config.motion.layoutTransitions && !reducedMotion;
   const detailsCollapsible = useCollapsible({
     open: isExpanded,
@@ -34,18 +49,34 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
   const connectorColor =
     status === "completed" ? schemeTokens.ramps[tone].step9 : schemeTokens.borderSubtle;
 
+  const nodeSize = TextScaleResolver.resolve(tokens, TIMELINE_NODE_SIZE);
+  const dotSize = TextScaleResolver.resolve(tokens, 8);
+  const connectorGap = tokens.spacing["2"] ?? 8;
+  const connectorMinWidth = 20;
+  const { sm, xs } = tokens.typography;
+  const horizontalStyle: PrimitiveStyle = {
+    flex: 1,
+    minContentWidth: Math.max(
+      nodeSize + connectorGap + connectorMinWidth,
+      estimateWordWidth(item.title, sm.fontSize),
+      estimateWordWidth(item.timestamp, xs.fontSize),
+      estimateWordWidth(item.description, sm.fontSize),
+    ),
+    paddingInlineEnd: isLast ? 0 : (tokens.spacing["4"] ?? 16),
+  };
+
   let nodeIcon: ReactElement | null = null;
   if (status === "completed") {
-    nodeIcon = <Icon name="check-lg" size={12} />;
+    nodeIcon = <Icon name="check-lg" size="xs" />;
   } else if (status === "error") {
-    nodeIcon = <Icon name="exclamation-circle" size={12} />;
+    nodeIcon = <Icon name="exclamation-circle" size="xs" />;
   } else if (status === "active") {
     nodeIcon = (
       <Box
         as="span"
         style={{
-          width: 8,
-          height: 8,
+          width: dotSize,
+          height: dotSize,
           borderRadius: tokens.radii.full,
           backgroundColor: schemeTokens.ramps[tone].step9,
         }}
@@ -62,9 +93,8 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
         flexDirection: isHorizontal ? "column" : "row",
         alignItems: isHorizontal ? "flex-start" : "stretch",
         gap: tokens.spacing["3"] ?? 12,
-        flex: isHorizontal ? 1 : undefined,
         position: "relative",
-        paddingInlineEnd: isHorizontal && !isLast ? (tokens.spacing["4"] ?? 16) : 0,
+        ...(isHorizontal ? horizontalStyle : { paddingInlineEnd: 0 }),
       }}
       testId={testId !== undefined ? `${testId}-item-${item.id}` : undefined}
     >
@@ -74,7 +104,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
           flexDirection: isHorizontal ? "row" : "column",
           alignItems: "center",
           alignSelf: isHorizontal ? undefined : "stretch",
-          width: isHorizontal ? "100%" : TIMELINE_NODE_SIZE,
+          width: isHorizontal ? "100%" : nodeSize,
           flexShrink: 0,
         }}
       >
@@ -82,6 +112,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
           <SurfaceFrame
             ariaLabel={statusLabel}
             as="span"
+            distinct
             emphasis={emphasis}
             radius={tokens.radii.full}
             role={statusLabel !== undefined ? "img" : undefined}
@@ -89,12 +120,14 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              width: TIMELINE_NODE_SIZE,
-              height: TIMELINE_NODE_SIZE,
+              width: nodeSize,
+              height: nodeSize,
               flexShrink: 0,
               boxSizing: "border-box",
               boxShadow:
-                status === "active" ? `0 0 0 3px ${schemeTokens.ramps[tone].step4}` : undefined,
+                status === "active"
+                  ? `0 0 0 3px ${TonalFillResolver.resolve(schemeTokens, "medium", tone)}`
+                  : undefined,
             }}
             tier="base"
             tone={tone}
@@ -111,8 +144,8 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
                 ? {
                     flex: 1,
                     height: 2,
-                    minWidth: 20,
-                    marginInlineStart: tokens.spacing["2"] ?? 8,
+                    minWidth: connectorMinWidth,
+                    marginInlineStart: connectorGap,
                     backgroundColor: connectorColor,
                     borderRadius: tokens.radii.full,
                   }
@@ -130,6 +163,9 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
           flex: 1,
           minWidth: 0,
           paddingBottom: !isHorizontal && !isLast ? (tokens.spacing["4"] ?? 16) : 0,
+          ...(isHorizontal
+            ? undefined
+            : FirstLineStyleResolver.resolveText(tokens.typography.sm.lineHeight, nodeSize)),
         }}
       >
         <Box
@@ -179,13 +215,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
         {item.description !== undefined ? (
           <TextPrimitive
             as="p"
-            style={{
-              margin: 0,
-              fontFamily,
-              fontSize: tokens.typography.sm.fontSize,
-              lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-              color: schemeTokens.foregroundMuted,
-            }}
+            style={{ ...bodyTextStyle, margin: 0, color: schemeTokens.foregroundMuted }}
           >
             {item.description}
           </TextPrimitive>
@@ -196,8 +226,9 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
             style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["1.5"] ?? 6 }}
           >
             <PressablePrimitive
-              ariaControls={detailsId}
+              ariaControls={detailsCollapsible.isMounted ? detailsId : undefined}
               ariaExpanded={isExpanded}
+              expandHitTarget
               onPress={() => {
                 onToggle(item.id);
               }}
@@ -218,7 +249,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
               testId={testId !== undefined ? `${testId}-toggle-${item.id}` : undefined}
               type="button"
             >
-              <TextPrimitive as="span">
+              <TextPrimitive as="span" style={UiLabelStyleResolver.resolveButton(config)}>
                 {isExpanded ? "Hide details" : "Show details"}
               </TextPrimitive>
               <Box
@@ -234,7 +265,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
                     : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                 }}
               >
-                <Icon name="chevron-down" size={12} />
+                <Icon name="chevron-down" size="xs" />
               </Box>
             </PressablePrimitive>
 
@@ -250,7 +281,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
                     : "grid-template-rows var(--vx-motion-duration-base) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
                 }}
               >
-                <Box style={{ overflow: "hidden", minHeight: 0 }}>
+                <Box style={FoldStyleResolver.resolveInner(detailsCollapsible.isSettled)}>
                   <SurfaceFrame
                     emphasis="soft"
                     id={detailsId}
@@ -260,7 +291,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
                     tier="recessed"
                     tone="neutral"
                   >
-                    {item.details}
+                    <TextSlot content={item.details} style={bodyTextStyle} />
                   </SurfaceFrame>
                 </Box>
               </Box>

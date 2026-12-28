@@ -5,19 +5,30 @@ Computes spring press scale, opacity, and hover lift transforms for interactive 
 ## Usage
 
 ```tsx
+import { useState } from "react";
+
 import { usePressMotion } from "@voloux/ui/motion";
 
 export function Example() {
-  const result = usePressMotion({
-    pressed: false,
-    hovered: false,
-    disabled: false,
-    pressScale: 0.97,
-    pressOpacity: 0.95,
-    hoverLift: 2,
-    reducedMotion: false,
-  });
-  return <pre>{String(result !== undefined)}</pre>;
+  const [isPressed, setIsPressed] = useState(false);
+  const { opacity, scale, translateY } = usePressMotion({ pressed: isPressed });
+  return (
+    <button
+      onPointerCancel={() => {
+        setIsPressed(false);
+      }}
+      onPointerDown={() => {
+        setIsPressed(true);
+      }}
+      onPointerUp={() => {
+        setIsPressed(false);
+      }}
+      style={{ opacity, transform: `translateY(${String(translateY)}px) scale(${String(scale)})` }}
+      type="button"
+    >
+      Like
+    </button>
+  );
 }
 ```
 

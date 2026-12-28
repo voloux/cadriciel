@@ -12,7 +12,8 @@ import { useClipboard } from "../../../../../dist/primitives/hooks/use-clipboard
 import type { ReactElement } from "react";
 
 await describe("useClipboard", async () => {
-  await it("starts uncopied, copies via ClipboardAdapterContext, and resets after delay", async () => {
+  await it("starts uncopied, copies via ClipboardAdapterContext, and resets after delay", async (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
     const written: string[] = [];
     let triggerCopy: ((text: string) => Promise<boolean>) | null = null;
 
@@ -51,10 +52,12 @@ await describe("useClipboard", async () => {
       assert.deepEqual(written, ["voloux-token"]);
       assert.equal(status.textContent, "copied:true");
 
-      await act(async () => {
-        await new Promise<void>((resolve) => {
-          setTimeout(resolve, 40);
-        });
+      act(() => {
+        context.mock.timers.tick(19);
+      });
+      assert.equal(status.textContent, "copied:true");
+      act(() => {
+        context.mock.timers.tick(1);
       });
       assert.equal(status.textContent, "copied:false");
     } finally {

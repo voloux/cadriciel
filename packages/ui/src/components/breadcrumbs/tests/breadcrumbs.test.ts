@@ -13,7 +13,66 @@ import {
   BreadcrumbsModel,
 } from "../../../../dist/components/breadcrumbs/index.js";
 
+import type { ReactElement } from "react";
+
+const trailOf = (labels: readonly string[], maxItems?: number): ReactElement =>
+  createElement(
+    VolouxProvider,
+    null,
+    createElement(Breadcrumbs, {
+      items: labels.map((label) => ({ label, onPress: () => {} })),
+      maxItems,
+      testId: "path",
+    }),
+  );
+
+const readItems = (selector: string): readonly HTMLElement[] => [
+  ...document.querySelectorAll<HTMLElement>(selector),
+];
+
 await describe("Breadcrumbs", async () => {
+  await it("shows every page of a trail in which names repeat", () => {
+    const tree = DomTestController.renderWeb(trailOf(["Home"]));
+    try {
+      for (const labels of [
+        ["src", "app", "app", "src"],
+        ["src", "src", "app", "src", "lib"],
+        ["Home", "src"],
+        ["src", "Home", "src"],
+      ]) {
+        tree.rerender(trailOf(labels));
+        const shown = readItems('[data-testid="path"] li').map((item) => item.textContent);
+        assert.deepEqual(shown, labels);
+      }
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("highlights only the page under the pointer, also if another one has its name", () => {
+    const tree = DomTestController.renderWeb(trailOf(["src", "app", "src", "Home"]));
+    try {
+      const links = readItems('[data-testid="path"] button');
+      const atRest = links.map((link) => link.style.color);
+      DomTestController.dispatchPointer(links[0] ?? tree.container, "pointerover");
+      const hovered = links.map((link) => link.style.color);
+      assert.notEqual(hovered[0], atRest[0]);
+      assert.deepEqual(hovered.slice(1), atRest.slice(1));
+
+      tree.rerender(trailOf(["Home", "src", "src", "src", "app"], 3));
+      act(() => {
+        tree.getByTestId("path-ellipsis").click();
+      });
+      const hidden = readItems('[role="menuitem"]');
+      assert.deepEqual(
+        hidden.map((item) => item.getAttribute("data-testid")),
+        ["path-hidden-src", "path-hidden-src-2", "path-hidden-src-3"],
+      );
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("collapses middle ancestors into interactive ellipsis menu and marks terminal page", () => {
     const clicked: string[] = [];
 

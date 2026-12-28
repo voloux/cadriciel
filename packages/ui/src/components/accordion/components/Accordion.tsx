@@ -7,7 +7,11 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+  toIdPart,
+} from "../../../shared/index.js";
 import { AccordionController } from "../controllers/accordion_controller.js";
 import { AccordionStyleResolver } from "../styles/accordion_style_resolver.js";
 import { AccordionItemPanel } from "./AccordionItemPanel.js";
@@ -27,7 +31,7 @@ export function Accordion(props: AccordionProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const animateLayout = config.motion.layoutTransitions && !reducedMotion;
-  const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
+  const focusRingShadow = SurfaceEffectsResolver.resolveInsetFocusRingShadow(
     config.interaction.focusRing,
     schemeTokens,
   );
@@ -90,8 +94,8 @@ export function Accordion(props: AccordionProps): ReactElement {
           const isDisabled = item.disabled === true;
           const isHovered = state.hoveredId === item.id && !isDisabled;
           const isPressed = state.pressedId === item.id && !isDisabled;
-          const headerId = `${baseId}-header-${item.id}`;
-          const panelId = `${baseId}-panel-${item.id}`;
+          const headerId = `${baseId}-header-${toIdPart(item.id)}`;
+          const panelId = `${baseId}-panel-${toIdPart(item.id)}`;
           const triggerBg = AccordionStyleResolver.resolveTriggerBackground(
             isPressed,
             isHovered,
@@ -113,7 +117,7 @@ export function Accordion(props: AccordionProps): ReactElement {
               testId={props.testId !== undefined ? `${props.testId}-item-${item.id}` : undefined}
             >
               <PressablePrimitive
-                ariaControls={panelId}
+                ariaControls={isOpen ? panelId : undefined}
                 ariaExpanded={isOpen}
                 disabled={isDisabled}
                 id={headerId}
@@ -159,10 +163,15 @@ export function Accordion(props: AccordionProps): ReactElement {
                   paddingBlock: tokens.spacing["3"] ?? 12,
                   borderWidth: 0,
                   outlineStyle: "none",
+                  ...AccordionStyleResolver.resolveTriggerCorners({
+                    radius: Math.max(0, tokens.radii.lg - config.surface.border.width),
+                    isFirst: idx === 0,
+                    isLast: idx === items.length - 1 && !isOpen,
+                  }),
                   backgroundColor: triggerBg,
                   boxShadow: state.focusedId === item.id ? focusRingShadow : undefined,
                   textAlign: "start",
-                  opacity: isDisabled ? 0.5 : 1,
+                  opacity: isDisabled ? config.interaction.disabledOpacity : 1,
                   transition: reducedMotion
                     ? undefined
                     : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -175,7 +184,12 @@ export function Accordion(props: AccordionProps): ReactElement {
               >
                 <Box
                   as="span"
-                  style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: tokens.spacing["0.5"] ?? 2,
+                    flex: 1,
+                  }}
                 >
                   <TextPrimitive
                     as="span"
@@ -219,7 +233,7 @@ export function Accordion(props: AccordionProps): ReactElement {
                       : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                   }}
                 >
-                  <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={16} />
+                  <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size="md" />
                 </Box>
               </PressablePrimitive>
 
@@ -233,6 +247,7 @@ export function Accordion(props: AccordionProps): ReactElement {
                 open={isOpen}
                 paddingBottom={tokens.spacing["4"] ?? 16}
                 paddingInline={tokens.spacing["4"] ?? 16}
+                paddingTop={tokens.spacing["1"] ?? 4}
                 panelId={panelId}
                 testId={props.testId !== undefined ? `${props.testId}-panel-${item.id}` : undefined}
               >

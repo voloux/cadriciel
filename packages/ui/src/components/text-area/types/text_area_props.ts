@@ -17,6 +17,12 @@ export interface TextAreaProps {
   readonly autoGrow?: boolean | undefined;
   readonly resizable?: "none" | "vertical" | "both" | undefined;
   readonly maxLength?: number | undefined;
+  /** Which letters an on-screen keyboard writes as capitals by itself. */
+  readonly autoCapitalize?: "none" | "sentences" | "words" | "characters" | undefined;
+  /** Whether a keyboard may replace a word that it takes for a typing error. */
+  readonly autoCorrect?: boolean | undefined;
+  /** Whether unknown words are marked. Some browsers send the text to a service for that. */
+  readonly spellCheck?: boolean | undefined;
   readonly countMode?: "characters" | "words" | "both" | undefined;
   readonly invalid?: boolean | undefined;
   readonly disabled?: boolean | undefined;

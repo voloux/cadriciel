@@ -1,5 +1,6 @@
 import { useCallback, useRef, useSyncExternalStore } from "react";
 
+import { isBrowserShortcut } from "@voloux/ui/core";
 import { Box } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxTokens } from "@voloux/ui/surface";
 
@@ -32,6 +33,9 @@ export function RichTextToolbar(props: RichTextToolbarProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: PrimitiveKeyEvent): void => {
+      if (isBrowserShortcut(event)) {
+        return;
+      }
       const next = RichTextEditorController.nextToolbarIndex(event.key, focusIndex, actions.length);
       if (next === null) {
         return;
@@ -51,7 +55,7 @@ export function RichTextToolbar(props: RichTextToolbarProps): ReactElement {
         <Box
           ariaHidden
           key={`separator-${String(index)}`}
-          style={RichTextEditorStyleResolver.toolbarSeparatorStyle(schemeTokens)}
+          style={RichTextEditorStyleResolver.toolbarSeparatorStyle(tokens, schemeTokens)}
         />,
       );
       previousGroup = action.group;
@@ -61,6 +65,7 @@ export function RichTextToolbar(props: RichTextToolbarProps): ReactElement {
       action.shortcut === undefined
         ? action.label
         : `${action.label} (${RichTextEditorController.shortcutLabel(action.shortcut, apple)})`;
+    const enabled = RichTextEditorController.isActionEnabled(action.id, engineState);
     children.push(
       <RichTextToolbarButton
         action={action}
@@ -68,7 +73,8 @@ export function RichTextToolbar(props: RichTextToolbarProps): ReactElement {
         buttonRef={(node: unknown) => {
           buttonNodes.current[index] = node;
         }}
-        enabled={RichTextEditorController.isActionEnabled(action.id, engineState)}
+        enabled={enabled}
+        faded={!enabled && !engineState.disabled}
         focusable={index === focusIndex}
         hovered={uiState.hoveredControl === controlId}
         key={action.id}
@@ -99,7 +105,7 @@ export function RichTextToolbar(props: RichTextToolbarProps): ReactElement {
       onKeyDown={handleKeyDown}
       onMouseDown={RichTextEditorController.preventDefault}
       role="toolbar"
-      style={RichTextEditorStyleResolver.toolbarStyle(schemeTokens)}
+      style={RichTextEditorStyleResolver.toolbarStyle(tokens, schemeTokens)}
       testId={testId === undefined ? undefined : `${testId}-toolbar`}
     >
       {children}

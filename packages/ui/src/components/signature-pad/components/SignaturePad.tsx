@@ -1,14 +1,30 @@
 import { useCallback, useContext, useMemo, useState } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { matchesShortcutKey, useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  FittedWidthStyleResolver,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+  MinimumWidth,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SignaturePadController } from "../controllers/signature_pad_controller.js";
 
 import type { ReactElement } from "react";
@@ -21,6 +37,7 @@ import type { SignaturePadState } from "../types/signature_pad_state.js";
 
 export function SignaturePad(props: SignaturePadProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
@@ -35,8 +52,15 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
   const showBaseline = props.showBaseline !== false;
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isInvalid = props.invalid === true || formField?.invalid === true;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, config.defaults.input.emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis: config.defaults.input.emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
-  const strokeColor = props.strokeColor ?? schemeTokens.ramps.neutral.step12;
+  const strokeColor = props.strokeColor ?? fieldTokens.foreground;
   const tactile = useTactileFeedback();
 
   const [hoveredAction, setHoveredAction] = useState<"undo" | "redo" | "clear" | "export" | null>(
@@ -46,6 +70,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
     null,
   );
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<SignaturePadState, SignaturePadController>(
     () => new SignaturePadController(width, height, minStrokeWidth, maxStrokeWidth),
     (instance) => {
@@ -56,13 +81,15 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
         maxStrokeWidth,
         disabled: isDisabled,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onExport: props.onExport,
       });
     },
   );
 
   const { strokes, canUndo, canRedo, activePoints, activePressure, drawing } = state;
+  const shownPaths = useMemo(() => strokes.map((stroke) => stroke.d), [strokes]);
+  useFormFieldValue(shownPaths, drawing);
 
   const handlePointerDown = useCallback(
     (event: SignatureCanvasPointerEvent): void => {
@@ -112,6 +139,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
   const handleRootKeyDown = useCallback(
     (event: {
       readonly key: string;
+      readonly code?: string | undefined;
       readonly metaKey: boolean;
       readonly ctrlKey: boolean;
       readonly shiftKey: boolean;
@@ -120,7 +148,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
       if (isDisabled) {
         return;
       }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
+      if ((event.metaKey || event.ctrlKey) && matchesShortcutKey(event, "z")) {
         event.preventDefault();
         if (event.shiftKey) {
           handleRedo();
@@ -129,7 +157,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
         }
         return;
       }
-      if (event.ctrlKey && event.key.toLowerCase() === "y") {
+      if (event.ctrlKey && matchesShortcutKey(event, "y")) {
         event.preventDefault();
         handleRedo();
       }
@@ -150,8 +178,8 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
         maxStrokeWidth,
         showBaseline,
         strokeColor,
-        baselineActiveColor: schemeTokens.ramps.brand.step9,
-        baselineRestColor: schemeTokens.ramps.neutral.step6,
+        baselineActiveColor: fieldTokens.ramps.brand.step9,
+        baselineRestColor: fieldTokens.ramps.neutral.step6,
       }),
     [
       activePoints,
@@ -160,8 +188,8 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
       height,
       maxStrokeWidth,
       minStrokeWidth,
-      schemeTokens.ramps.brand.step9,
-      schemeTokens.ramps.neutral.step6,
+      fieldTokens.ramps.brand.step9,
+      fieldTokens.ramps.neutral.step6,
       showBaseline,
       strokeColor,
       strokes,
@@ -173,9 +201,10 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
     const base: PrimitiveStyle = {
       display: "inline-flex",
       flexDirection: "column",
-      gap: 8,
-      width,
-      maxWidth: "100%",
+      gap: tokens.spacing["2"] ?? 8,
+      ...FittedWidthStyleResolver.resolve(width),
+      // The app's own width holds next to long text. The usual one gives way.
+      flexShrink: props.width === undefined ? undefined : 0,
       boxSizing: "border-box",
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
     };
@@ -183,21 +212,36 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
       return { ...base, ...props.style };
     }
     return base;
-  }, [config.typography.fontFamily, config.typography.roles.ui, props.style, width]);
+  }, [
+    config.typography.fontFamily,
+    config.typography.roles.ui,
+    props.style,
+    props.width,
+    width,
+    tokens.spacing,
+  ]);
 
   const isActiveDrawing = drawing && !isDisabled;
   const canvasSurfaceState = controller.deriveCanvasSurfaceState();
 
   return (
     <Box
-      id={props.id}
+      ariaDescribedBy={formField?.describedBy}
+      ariaInvalid={isInvalid ? true : undefined}
+      ariaLabel={
+        props.ariaLabel ?? (formField?.labelId === undefined ? "Signature pad" : undefined)
+      }
+      ariaLabelledBy={props.ariaLabel === undefined ? formField?.labelId : undefined}
+      id={props.id ?? formField?.fieldId}
       onKeyDown={handleRootKeyDown}
+      role="group"
       style={rootStyle}
       tabIndex={isDisabled ? undefined : 0}
       testId={props.testId}
     >
       <SurfaceFrame
         emphasis={config.defaults.input.emphasis}
+        fill={fieldFill}
         focused={isActiveDrawing}
         invalid={isInvalid}
         radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape, true)}
@@ -255,8 +299,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
                 as="span"
                 style={{
                   fontSize: tokens.typography.sm.fontSize,
-                  color: schemeTokens.foregroundMuted,
-                  opacity: 0.6,
+                  color: fieldTokens.foregroundMuted,
                   userSelect: "none",
                 }}
               >
@@ -280,12 +323,20 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
         style={{
           display: "flex",
           flexDirection: "row",
+          flexWrap: "wrap",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 8,
+          gap: tokens.spacing["2"] ?? 8,
         }}
       >
-        <Box style={{ display: "flex", flexDirection: "row", gap: 6 }}>
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: tokens.spacing["1.5"] ?? 6,
+          }}
+        >
           <PressablePrimitive
             ariaLabel="Undo stroke"
             disabled={isDisabled || !canUndo}
@@ -308,17 +359,18 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               setPressedAction((prev) => (prev === "undo" ? null : prev));
             }}
             style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
               paddingBlock: 5,
-              paddingInline: 10,
-              borderRadius: tokens.radii.sm,
-              borderWidth: 1,
-              borderStyle: "solid",
-              borderColor: schemeTokens.ramps.neutral.step6,
+              paddingInline: tokens.spacing["2.5"] ?? 10,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+              ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderStrong),
               backgroundColor:
                 hoveredAction === "undo" && canUndo
-                  ? schemeTokens.ramps.neutral.step3
+                  ? TonalFillResolver.resolve(schemeTokens)
                   : "transparent",
-              opacity: canUndo ? 1 : 0.45,
+              opacity: canUndo ? 1 : config.interaction.disabledOpacity,
               cursor: isDisabled || !canUndo ? "not-allowed" : "pointer",
               transform:
                 pressedAction === "undo" && canUndo && !reducedMotion ? "scale(0.95)" : undefined,
@@ -333,11 +385,13 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               as="span"
               style={{
                 fontSize: tokens.typography.xs.fontSize,
+                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                color: schemeTokens.ramps.neutral.step12,
+                color: schemeTokens.foreground,
+                ...UiLabelStyleResolver.resolveButton(config),
               }}
             >
-              Undo
+              {messages.undo}
             </TextPrimitive>
           </PressablePrimitive>
 
@@ -363,17 +417,18 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               setPressedAction((prev) => (prev === "redo" ? null : prev));
             }}
             style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
               paddingBlock: 5,
-              paddingInline: 10,
-              borderRadius: tokens.radii.sm,
-              borderWidth: 1,
-              borderStyle: "solid",
-              borderColor: schemeTokens.ramps.neutral.step6,
+              paddingInline: tokens.spacing["2.5"] ?? 10,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+              ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderStrong),
               backgroundColor:
                 hoveredAction === "redo" && canRedo
-                  ? schemeTokens.ramps.neutral.step3
+                  ? TonalFillResolver.resolve(schemeTokens)
                   : "transparent",
-              opacity: canRedo ? 1 : 0.45,
+              opacity: canRedo ? 1 : config.interaction.disabledOpacity,
               cursor: isDisabled || !canRedo ? "not-allowed" : "pointer",
               transform:
                 pressedAction === "redo" && canRedo && !reducedMotion ? "scale(0.95)" : undefined,
@@ -388,8 +443,10 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               as="span"
               style={{
                 fontSize: tokens.typography.xs.fontSize,
+                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                color: schemeTokens.ramps.neutral.step12,
+                color: schemeTokens.foreground,
+                ...UiLabelStyleResolver.resolveButton(config),
               }}
             >
               Redo
@@ -418,17 +475,18 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               setPressedAction((prev) => (prev === "clear" ? null : prev));
             }}
             style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
               paddingBlock: 5,
-              paddingInline: 10,
-              borderRadius: tokens.radii.sm,
-              borderWidth: 1,
-              borderStyle: "solid",
-              borderColor: schemeTokens.ramps.neutral.step6,
+              paddingInline: tokens.spacing["2.5"] ?? 10,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+              ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderStrong),
               backgroundColor:
                 hoveredAction === "clear" && strokes.length > 0
-                  ? schemeTokens.ramps.neutral.step3
+                  ? TonalFillResolver.resolve(schemeTokens)
                   : "transparent",
-              opacity: strokes.length > 0 ? 1 : 0.45,
+              opacity: isDisabled || strokes.length === 0 ? config.interaction.disabledOpacity : 1,
               cursor: isDisabled || strokes.length === 0 ? "not-allowed" : "pointer",
               transform:
                 pressedAction === "clear" && strokes.length > 0 && !reducedMotion
@@ -445,11 +503,13 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               as="span"
               style={{
                 fontSize: tokens.typography.xs.fontSize,
+                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                color: schemeTokens.ramps.neutral.step12,
+                color: schemeTokens.foreground,
+                ...UiLabelStyleResolver.resolveButton(config),
               }}
             >
-              Clear
+              {messages.clear}
             </TextPrimitive>
           </PressablePrimitive>
         </Box>
@@ -476,17 +536,18 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
             setPressedAction((prev) => (prev === "export" ? null : prev));
           }}
           style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
             paddingBlock: 5,
-            paddingInline: 10,
-            borderRadius: tokens.radii.sm,
-            borderWidth: 1,
-            borderStyle: "solid",
-            borderColor: schemeTokens.ramps.brand.step7,
+            paddingInline: tokens.spacing["2.5"] ?? 10,
+            borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+            ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.ramps.brand.step7),
             backgroundColor:
               hoveredAction === "export" && strokes.length > 0
-                ? schemeTokens.ramps.brand.step4
-                : schemeTokens.ramps.brand.step3,
-            opacity: strokes.length > 0 ? 1 : 0.45,
+                ? TonalFillResolver.resolve(schemeTokens, "medium", "brand")
+                : TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
+            opacity: isDisabled || strokes.length === 0 ? config.interaction.disabledOpacity : 1,
             cursor: isDisabled || strokes.length === 0 ? "not-allowed" : "pointer",
             transform:
               pressedAction === "export" && strokes.length > 0 && !reducedMotion
@@ -503,14 +564,18 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
             as="span"
             style={{
               fontSize: tokens.typography.xs.fontSize,
+              lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+              whiteSpace: "nowrap",
               fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
               color: schemeTokens.ramps.brand.step11,
+              ...UiLabelStyleResolver.resolveButton(config),
             }}
           >
             Export SVG
           </TextPrimitive>
         </PressablePrimitive>
       </Box>
+      <MinimumWidth gap={tokens.spacing["2"] ?? 8} width={width} />
     </Box>
   );
 }

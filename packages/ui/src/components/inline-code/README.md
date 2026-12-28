@@ -23,7 +23,7 @@ export function Example() {
 | ------------- | ---------------------- | ----------- | ------------------------------------------------------------------------ |
 | `children`    | `ReactNode`            | `undefined` | Nested content rendered inside the component                             |
 | `tone`        | `SemanticTone`         | `undefined` | Semantic color ramp applied to background, border, and foreground tokens |
-| `size`        | `"xs" \| "sm" \| "md"` | `undefined` | Control sizing step scaled by active geometry density                    |
+| `size`        | `"xs" \| "sm" \| "md"` | `undefined` | Step of the type scale                                                   |
 | `copyable`    | `boolean`              | `undefined` | Configures copyable behavior                                             |
 | `copyValue`   | `string`               | `undefined` | Configures copy value behavior                                           |
 | `copiedLabel` | `string`               | `undefined` | Configures copied label behavior                                         |

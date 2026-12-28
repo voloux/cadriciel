@@ -1,3 +1,9 @@
+/**
+ * SVG path of an arc, clockwise from 12 o'clock.
+ *
+ * Arcs of more than half a turn are split in two. The end of a full turn is also its start, and SVG
+ * draws nothing for an arc whose ends coincide, not even when they only do so after rounding.
+ */
 export function buildRingArcPath(options: {
   readonly cx: number;
   readonly cy: number;
@@ -6,19 +12,19 @@ export function buildRingArcPath(options: {
   readonly endAngleDeg: number;
 }): string {
   const { cx, cy, radius, startAngleDeg, endAngleDeg } = options;
-  const sweep = endAngleDeg - startAngleDeg;
+  const sweep = Math.min(360, endAngleDeg - startAngleDeg);
   if (sweep <= 0 || radius <= 0) {
     return "";
   }
-  const clampedSweep = Math.min(359.99, sweep);
-  const startRad = ((startAngleDeg - 90) * Math.PI) / 180;
-  const endRad = ((startAngleDeg + clampedSweep - 90) * Math.PI) / 180;
+  const pointAt = (offsetDeg: number): string => {
+    const radians = ((startAngleDeg + offsetDeg - 90) * Math.PI) / 180;
+    const x = cx + radius * Math.cos(radians);
+    const y = cy + radius * Math.sin(radians);
+    return `${x.toFixed(2)} ${y.toFixed(2)}`;
+  };
+  const arcTo = (offsetDeg: number): string =>
+    `A ${radius.toFixed(2)} ${radius.toFixed(2)} 0 0 1 ${pointAt(offsetDeg)}`;
+  const stops = sweep > 180 ? [sweep / 2, sweep] : [sweep];
 
-  const x1 = cx + radius * Math.cos(startRad);
-  const y1 = cy + radius * Math.sin(startRad);
-  const x2 = cx + radius * Math.cos(endRad);
-  const y2 = cy + radius * Math.sin(endRad);
-  const largeArc = clampedSweep > 180 ? 1 : 0;
-
-  return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${radius.toFixed(2)} ${radius.toFixed(2)} 0 ${String(largeArc)} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+  return [`M ${pointAt(0)}`, ...stops.map(arcTo)].join(" ");
 }

@@ -1,6 +1,11 @@
-import { BaseController, RovingFocusController } from "@voloux/ui/core";
+import { BaseController, RovingFocusController, isBrowserShortcut } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import {
+  DomInteractionController,
+  ReleaseClickController,
+  findClosestNodeIndex,
+} from "../../../shared/index.js";
 import { SegmentedControlModel } from "../models/segmented_control_model.js";
 import { isSegmentRovingKey } from "../utils/is_segment_roving_key.js";
 
@@ -17,8 +22,8 @@ export class SegmentedControlController extends BaseController<
   SegmentedControlModel
 > {
   #onChange: ((value: string) => void) | undefined;
-  #suppressNextPress = false;
   #scrubSession: SegmentScrubSession | null = null;
+  readonly #releaseClick = new ReleaseClickController();
 
   constructor(
     modelOrOptions:
@@ -43,8 +48,10 @@ export class SegmentedControlController extends BaseController<
     this.model.syncExternal(options);
   }
 
+  /** Choosing the chosen option again changes nothing, so nothing is reported. */
   selectOption(optionValue: string, onTactile?: () => void): boolean {
-    if (!this.model.selectOption(optionValue)) {
+    const isChosen = this.getState().selectedValue === optionValue;
+    if (isChosen || !this.model.selectOption(optionValue)) {
       return false;
     }
     onTactile?.();
@@ -53,16 +60,19 @@ export class SegmentedControlController extends BaseController<
   }
 
   handleSegmentPress(optionValue: string, onTactile?: () => void): boolean {
-    if (this.#suppressNextPress) {
-      this.#suppressNextPress = false;
+    if (this.#releaseClick.consumeClick()) {
       return false;
     }
     return this.selectOption(optionValue, onTactile);
   }
 
   handleTrackPointerDown(event: SegmentPointerEvent, scrubEnabled: boolean): void {
-    this.#suppressNextPress = false;
-    if (!scrubEnabled || event.clientX === undefined) {
+    this.#releaseClick.end();
+    if (
+      !scrubEnabled ||
+      event.clientX === undefined ||
+      DragOwnershipController.isSecondaryPress(event)
+    ) {
       return;
     }
     this.#scrubSession = {
@@ -77,7 +87,6 @@ export class SegmentedControlController extends BaseController<
     event: SegmentPointerEvent,
     context: {
       readonly scrubEnabled: boolean;
-      readonly isRtl: boolean;
       readonly itemNodes: readonly unknown[];
       readonly onActiveSegmentNode?: ((node: unknown) => void) | undefined;
       readonly onTactile?: (() => void) | undefined;
@@ -100,21 +109,11 @@ export class SegmentedControlController extends BaseController<
       session.activated = true;
       DomInteractionController.safeSetPointerCapture(event.currentTarget, session.pointerId);
     }
-    const options = this.model.getOptions();
-    const rect = event.currentTarget?.getBoundingClientRect?.();
-    if (rect === undefined || rect.width <= 0 || options.length === 0) {
-      return;
-    }
-    const rawRatio = Math.max(0, Math.min(0.9999, (event.clientX - rect.left) / rect.width));
-    const ratio = context.isRtl ? 1 - rawRatio : rawRatio;
-    const targetIndex = Math.min(
-      options.length - 1,
-      Math.max(0, Math.floor(ratio * options.length)),
-    );
+    const targetIndex = findClosestNodeIndex(context.itemNodes, event.clientX);
     if (targetIndex === session.lastIndex) {
       return;
     }
-    const targetOption = options[targetIndex];
+    const targetOption = this.model.getOptions()[targetIndex];
     if (targetOption === undefined || targetOption.disabled === true) {
       return;
     }
@@ -134,7 +133,7 @@ export class SegmentedControlController extends BaseController<
     }
     if (session.activated) {
       DomInteractionController.safeReleasePointerCapture(event.currentTarget, session.pointerId);
-      this.#suppressNextPress = true;
+      this.#releaseClick.expect(event);
     }
     this.#scrubSession = null;
   }
@@ -148,9 +147,8 @@ export class SegmentedControlController extends BaseController<
       readonly onTactile?: (() => void) | undefined;
     },
   ): void {
-    this.#suppressNextPress = false;
     const state = this.model.getState();
-    if (state.disabled || !isSegmentRovingKey(event.key)) {
+    if (state.disabled || !isSegmentRovingKey(event.key) || isBrowserShortcut(event)) {
       return;
     }
     const options = this.model.getOptions();
@@ -218,6 +216,6 @@ export class SegmentedControlController extends BaseController<
 
   protected override onUnmount(): void {
     this.#scrubSession = null;
-    this.#suppressNextPress = false;
+    this.#releaseClick.end();
   }
 }

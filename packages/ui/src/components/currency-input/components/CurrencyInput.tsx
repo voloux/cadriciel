@@ -1,16 +1,40 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
 
-import { CurrencyFormatter, useMvcController } from "@voloux/ui/core";
+import {
+  CurrencyFormatter,
+  NestedEventGuard,
+  composeRefs,
+  useMvcController,
+} from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextInputPrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
+import {
+  ButtonRadiusResolver,
+  FieldPressController,
+  FieldReachStyleResolver,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+  PaintStyleResolver,
+} from "../../../shared/index.js";
+import {
+  FormFieldContext,
+  mergeDescribedBy,
+  useFormFieldChange,
+  useFormFieldValue,
+} from "../../form-field/index.js";
 import { CurrencyInputController } from "../controllers/currency_input_controller.js";
 
 import type { ReactElement } from "react";
@@ -34,24 +58,34 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const isControlled = props.minorUnits !== undefined;
   const isCurrencyControlled = props.currency !== undefined;
   const locale = props.locale ?? i18nLocale;
-  const exponent = props.minorUnitExponent ?? 2;
   const allowNegative = props.allowNegative !== false;
 
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
   const isInvalid = props.invalid === true || formField?.invalid === true;
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isReadOnly = props.readOnly === true;
   const isRequired = props.required === true || formField?.required === true;
   const inputId = props.id ?? formField?.fieldId ?? `vx-currency-input-${generatedId}`;
   const describedBy = mergeDescribedBy(props.ariaDescribedBy, formField?.describedBy);
   const tactile = useTactileFeedback();
+  const inputRef = useRef<unknown>(null);
+  const assignInputRef = useMemo(() => composeRefs(inputRef, props.ref), [props.ref]);
 
+  const onChangeMinorUnits = useFormFieldChange(props.onChangeMinorUnits);
   const [state, controller] = useMvcController<CurrencyInputState, CurrencyInputController>(
     () =>
       new CurrencyInputController(
         props.minorUnits ?? props.defaultMinorUnits ?? 0,
         props.currency ?? props.currencies?.[0] ?? "USD",
-        exponent,
+        props.minorUnitExponent,
         allowNegative,
       ),
     (instance) => {
@@ -61,12 +95,12 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
         minorUnits: props.minorUnits,
         controlledCurrency: isCurrencyControlled,
         currency: props.currency,
-        exponent,
+        exponent: props.minorUnitExponent,
         allowNegative,
         disabled: isDisabled,
         readOnly: isReadOnly,
         invalid: isInvalid,
-        onChangeMinorUnits: props.onChangeMinorUnits,
+        onChangeMinorUnits,
         onCurrencyChange: props.onCurrencyChange,
       });
     },
@@ -74,7 +108,8 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
 
   const currentMinorUnits = state.minorUnits;
   const activeCurrency = state.currency;
-  const { focused } = state;
+  const { exponent, focused } = state;
+  useFormFieldValue(currentMinorUnits, focused);
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
@@ -104,10 +139,14 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const commitMinorUnits = useCallback(
     (nextRaw: number): void => {
       controller.commitMinorUnits(nextRaw);
-      formField?.notifyChange(controller.getState().minorUnits);
     },
-    [controller, formField],
+    [controller],
   );
+
+  // Before anything is painted, so that nobody sees the old number in the new currency.
+  useLayoutEffect(() => {
+    controller.settleChosenCurrency();
+  }, [activeCurrency, controller]);
 
   const scrubEnabled =
     props.scrubbable !== false &&
@@ -183,9 +222,8 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const handleChangeText = useCallback(
     (nextText: string): void => {
       controller.handleChangeText(nextText);
-      formField?.notifyChange(controller.getState().minorUnits);
     },
-    [controller, formField],
+    [controller],
   );
 
   const handleFocus = useCallback((): void => {
@@ -193,8 +231,8 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   }, [controller]);
 
   const handleBlur = useCallback((): void => {
-    controller.handleBlur();
-    formField?.notifyBlur(controller.getState().minorUnits);
+    controller.handleBlur(inputRef.current);
+    formField?.notifyBlur();
   }, [controller, formField]);
 
   const handleSelectCurrency = useCallback(
@@ -219,6 +257,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const isNegative = currentMinorUnits < 0;
   const displayValue = state.draftText ?? formattedDisplay;
+  const paddingInline = tokens.spacing["3"] ?? 12;
 
   const uniqueCurrencies = useMemo(
     () => CurrencyInputController.getUniqueCurrencies(props.currencies),
@@ -227,11 +266,8 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
 
   const rootStyle = useMemo<PrimitiveStyle>(() => {
     const base: PrimitiveStyle = { display: "inline-flex", width: "100%", boxSizing: "border-box" };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [props.style]);
+    return { ...base, ...given.outer };
+  }, [given.outer]);
 
   return (
     <Box
@@ -242,20 +278,26 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
     >
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape)}
+        ref={FieldPressController.observe}
         state={surfaceState}
         style={{
           display: "flex",
           flexDirection: "row",
+          // In a narrow field the currencies move below the amount instead of covering it.
+          flexWrap: "wrap",
           alignItems: "center",
           minHeight: tokens.controlHeights.md,
-          paddingInline: tokens.spacing["3"] ?? 12,
-          gap: tokens.spacing["2"] ?? 8,
+          paddingInline,
+          paddingBlock: tokens.spacing["1"] ?? 4,
+          columnGap: tokens.spacing["2"] ?? 8,
           width: "100%",
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           fontVariantNumeric: "tabular-nums",
           animation: shakeAnimation,
           transition: reducedMotion
@@ -267,6 +309,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}
@@ -286,23 +329,27 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
           onChangeText={handleChangeText}
           onFocus={handleFocus}
           onKeyDown={handleKeyDown}
-          placeholder={props.placeholder}
+          placeholder={props.placeholder ?? controller.formatPlaceholder()}
           readOnly={isReadOnly}
-          ref={props.ref}
+          ref={assignInputRef}
           style={{
             flexGrow: 1,
+            flexShrink: 1,
+            // Room for about ten digits.
+            flexBasis: Math.round(inputFontSize * 6) + paddingInline,
             width: "100%",
             minWidth: 0,
             borderWidth: 0,
             outline: "none",
             backgroundColor: "transparent",
-            color: isNegative ? schemeTokens.ramps.danger.step11 : schemeTokens.foreground,
+            color: isNegative ? fieldTokens.ramps.danger.step11 : fieldTokens.foreground,
             fontFamily,
             fontSize: inputFontSize,
             lineHeight: `${String(inputLineHeight)}px`,
             fontVariantNumeric: "tabular-nums",
-            padding: 0,
+            paddingBlock: 0,
             boxSizing: "border-box",
+            ...FieldReachStyleResolver.resolve({ start: paddingInline }),
             transition: reducedMotion
               ? undefined
               : "color var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
@@ -314,6 +361,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
         {uniqueCurrencies.length > 0 ? (
           <Box
             ariaLabel="Currency selector"
+            dataAttributes={scrubEnabled ? NestedEventGuard.PRESS_AREA : undefined}
             onLostPointerCapture={
               scrubEnabled
                 ? (event) => {
@@ -376,19 +424,22 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
                 <PressablePrimitive
                   ariaPressed={isSelected}
                   disabled={isDisabled || isReadOnly}
+                  expandHitTarget
                   key={code}
                   onPress={() => {
                     handleSelectCurrency(code);
                   }}
                   style={{
                     borderWidth: 0,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     paddingInline: tokens.spacing["1.5"] ?? 6,
                     paddingBlock: tokens.spacing["1"] ?? 4,
-                    backgroundColor: isSelected ? schemeTokens.ramps.brand.step3 : "transparent",
+                    backgroundColor: isSelected
+                      ? TonalFillResolver.resolve(fieldTokens, "subtle", "brand")
+                      : "transparent",
                     color: isSelected
-                      ? schemeTokens.ramps.brand.step11
-                      : schemeTokens.foregroundMuted,
+                      ? fieldTokens.ramps.brand.step11
+                      : fieldTokens.foregroundMuted,
                     fontFamily,
                     fontSize: tokens.typography.xs.fontSize,
                     letterSpacing: "0.06em",
@@ -414,6 +465,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
           </Box>
         ) : (
           <Box
+            dataAttributes={scrubEnabled ? NestedEventGuard.PRESS_AREA : undefined}
             onLostPointerCapture={
               scrubEnabled
                 ? (event) => {
@@ -471,8 +523,8 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                 color:
                   focused || scrub.isScrubbing
-                    ? schemeTokens.foreground
-                    : schemeTokens.foregroundMuted,
+                    ? fieldTokens.foreground
+                    : fieldTokens.foregroundMuted,
                 flexShrink: 0,
                 transition: reducedMotion
                   ? undefined

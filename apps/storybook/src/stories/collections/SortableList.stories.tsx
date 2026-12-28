@@ -76,7 +76,7 @@ export const Playground: Story = {
     return (
       <Stack gap="3" style={{ maxWidth: 480 }}>
         <Stack align="center" direction="horizontal" justify="between">
-          <Text size="xs" tone="secondary">
+          <Text muted size="xs">
             {status}
           </Text>
           <Button
@@ -117,7 +117,7 @@ export const HorizontalOrder: Story = {
 
     return (
       <Stack gap="3">
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           Column order: {columns.map((item) => item.label).join(" -> ")}
         </Text>
         <SortableList

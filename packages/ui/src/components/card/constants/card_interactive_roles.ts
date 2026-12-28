@@ -20,4 +20,5 @@ export const CARD_INTERACTIVE_ROLES: ReadonlySet<string> = new Set([
   "combobox",
   "listbox",
   "treeitem",
+  "application",
 ]);

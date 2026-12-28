@@ -1,11 +1,12 @@
-import { BaseController, RovingFocusController } from "@voloux/ui/core";
+import { BaseController, RovingFocusController, isBrowserShortcut } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 import { ColorSpaceController } from "@voloux/ui/tokens";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { ColorPickerModel } from "../models/color_picker_model.js";
-import { hsvToHex } from "../utils/hsv_to_hex.js";
 import { isSwatchRovingKey } from "../utils/is_swatch_roving_key.js";
 import { isValidHexColor } from "../utils/is_valid_hex_color.js";
+import { toHexColor } from "../utils/to_hex_color.js";
 
 import type { OklchColor } from "@voloux/ui/tokens";
 
@@ -17,6 +18,9 @@ import type { ColorPickerSyncOptions } from "../types/color_picker_sync_options.
 import type { ColorPointerEvent } from "../types/color_pointer_event.js";
 
 export class ColorPickerController extends BaseController<ColorPickerState, ColorPickerModel> {
+  /** The widest contrast label: the longest rating with as many digits as it can have. */
+  static readonly WIDEST_CONTRAST_LABEL = "AA Large · 4.44:1 · Lc 44.4";
+
   static readonly CHECKERBOARD_IMAGE =
     "repeating-conic-gradient(rgba(128, 128, 128, 0.25) 0% 25%, transparent 0% 50%)";
 
@@ -130,20 +134,27 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
   }
 
   commitHex(nextHex: string, onTactile?: () => void): string | null {
-    const normalized = this.model.commitHex(nextHex);
-    if (normalized === null) {
-      return null;
-    }
-    onTactile?.();
-    this.#onChange?.(normalized);
-    return normalized;
+    const { currentHex } = this.getState();
+    return this.#report(currentHex, this.model.commitHex(nextHex), onTactile);
   }
 
-  commitOklch(next: OklchColor, onTactile?: () => void): string | null {
-    const showAlpha = this.model.getState().showAlpha;
-    const resolved = showAlpha ? next : { ...next, alpha: 1 };
-    const hex = ColorSpaceController.oklchToSrgbHex(resolved);
-    return this.commitHex(hex, onTactile);
+  commitChannels(patch: Partial<OklchColor>, onTactile?: () => void): string | null {
+    const { currentHex } = this.getState();
+    return this.#report(currentHex, this.model.commitChannels(patch), onTactile);
+  }
+
+  commitPlane(saturation: number, brightness: number, onTactile?: () => void): string | null {
+    const { currentHex } = this.getState();
+    return this.#report(currentHex, this.model.commitPlane(saturation, brightness), onTactile);
+  }
+
+  /** The sliders can also move without changing the color, for example the hue of a grey. */
+  #report(previousHex: string, nextHex: string | null, onTactile?: () => void): string | null {
+    if (nextHex !== null && nextHex !== previousHex) {
+      onTactile?.();
+      this.#onChange?.(nextHex);
+    }
+    return nextHex;
   }
 
   handleEyeDropper(onTactile?: () => void): void {
@@ -154,70 +165,46 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
     const run = async (): Promise<void> => {
       const sampled = await ColorPickerController.sampleEyeDropperColor();
       if (sampled !== null) {
-        const latest = this.model.getState();
-        const parsed = ColorSpaceController.parseToOklch(sampled);
-        this.commitOklch(
-          { ...parsed, alpha: latest.showAlpha ? latest.oklch.alpha : 1 },
-          onTactile,
-        );
+        this.#commitOpaque(sampled, onTactile);
       }
     };
     void run();
   }
 
+  /** Takes over a color without alpha, and keeps the alpha that was chosen. */
+  #commitOpaque(color: string, onTactile?: () => void): void {
+    const { oklch, showAlpha } = this.getState();
+    const parsed = ColorSpaceController.parseToOklch(color);
+    this.commitHex(
+      ColorSpaceController.oklchToSrgbHex({ ...parsed, alpha: showAlpha ? oklch.alpha : 1 }),
+      onTactile,
+    );
+  }
+
   handlePlaneKeyDown(event: ColorChannelKeyEvent, onTactile?: () => void): void {
-    const state = this.model.getState();
-    if (state.disabled) {
+    const { disabled, hsv } = this.model.getState();
+    if (disabled || isBrowserShortcut(event)) {
       return;
     }
-    const alphaChannel = state.showAlpha ? state.oklch.alpha : undefined;
-    const stepDelta = event.shiftKey === true ? 0.01 : 0.04;
-    if (event.key === "ArrowRight") {
+    const step = event.shiftKey === true ? 0.01 : 0.04;
+    const targets: Readonly<Record<string, readonly [number, number]>> = {
+      ArrowRight: [hsv.s + step, hsv.v],
+      ArrowLeft: [hsv.s - step, hsv.v],
+      ArrowUp: [hsv.s, hsv.v + step],
+      ArrowDown: [hsv.s, hsv.v - step],
+      Home: [0, 0],
+      End: [1, 1],
+    };
+    const target = targets[event.key];
+    if (target !== undefined) {
       event.preventDefault();
-      this.commitHex(
-        hsvToHex(state.planeHue, Math.min(1, state.hsv.s + stepDelta), state.hsv.v, alphaChannel),
-        onTactile,
-      );
-      return;
-    }
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      this.commitHex(
-        hsvToHex(state.planeHue, Math.max(0, state.hsv.s - stepDelta), state.hsv.v, alphaChannel),
-        onTactile,
-      );
-      return;
-    }
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      this.commitHex(
-        hsvToHex(state.planeHue, state.hsv.s, Math.min(1, state.hsv.v + stepDelta), alphaChannel),
-        onTactile,
-      );
-      return;
-    }
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      this.commitHex(
-        hsvToHex(state.planeHue, state.hsv.s, Math.max(0, state.hsv.v - stepDelta), alphaChannel),
-        onTactile,
-      );
-      return;
-    }
-    if (event.key === "Home") {
-      event.preventDefault();
-      this.commitHex(hsvToHex(state.planeHue, 0, 0, alphaChannel), onTactile);
-      return;
-    }
-    if (event.key === "End") {
-      event.preventDefault();
-      this.commitHex(hsvToHex(state.planeHue, 1, 1, alphaChannel), onTactile);
+      this.commitPlane(target[0], target[1], onTactile);
     }
   }
 
   handleAlphaKeyDown(event: ColorChannelKeyEvent, onTactile?: () => void): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
     const currentPercent = Math.round(state.oklch.alpha * 100);
@@ -231,13 +218,13 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
     );
     if (nextPercent !== null) {
       event.preventDefault();
-      this.commitOklch({ ...state.oklch, alpha: nextPercent / 100 }, onTactile);
+      this.commitChannels({ alpha: nextPercent / 100 }, onTactile);
     }
   }
 
   handleHueKeyDown(event: ColorChannelKeyEvent, onTactile?: () => void): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
     const stepSize = event.shiftKey === true ? 1 : 5;
@@ -250,13 +237,13 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
     );
     if (nextHue !== null) {
       event.preventDefault();
-      this.commitOklch({ ...state.oklch, h: nextHue }, onTactile);
+      this.commitChannels({ h: nextHue }, onTactile);
     }
   }
 
   handleLightnessKeyDown(event: ColorChannelKeyEvent, onTactile?: () => void): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
     const currentPercent = Math.round(state.oklch.l * 100);
@@ -270,13 +257,13 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
     );
     if (nextPercent !== null) {
       event.preventDefault();
-      this.commitOklch({ ...state.oklch, l: nextPercent / 100 }, onTactile);
+      this.commitChannels({ l: nextPercent / 100 }, onTactile);
     }
   }
 
   handleChromaKeyDown(event: ColorChannelKeyEvent, onTactile?: () => void): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
     const currentScaled = Number((state.oklch.c * 100).toFixed(2));
@@ -290,34 +277,53 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
     );
     if (nextScaled !== null) {
       event.preventDefault();
-      this.commitOklch({ ...state.oklch, c: nextScaled / 100 }, onTactile);
+      this.commitChannels({ c: nextScaled / 100 }, onTactile);
     }
   }
 
   handleHexChange(nextText: string, onTactile?: () => void): void {
     const trimmed = nextText.trim();
-    const digitCount = trimmed.length - 1;
-    if ((digitCount === 6 || digitCount === 8) && isValidHexColor(trimmed)) {
+    const digitCount = trimmed.replace("#", "").length;
+    const hex = digitCount === 6 || digitCount === 8 ? this.#readTypedColor(trimmed) : null;
+    if (hex !== null) {
       this.#committedHexDraft = trimmed;
-      this.commitOklch(ColorSpaceController.parseToOklch(trimmed), onTactile);
+      this.commitHex(hex, onTactile);
     }
     this.model.setHexDraft(nextText);
   }
 
-  handleHexFocus(focusVisible: boolean): void {
-    this.#committedHexDraft = null;
-    this.model.setHexFocus(true, focusVisible, this.model.getState().currentHex);
+  /** Without the alpha slider, typed colors are opaque like those of the other sliders. */
+  #readTypedColor(text: string): string | null {
+    const { currentHex, showAlpha } = this.getState();
+    const hex = toHexColor(text);
+    return showAlpha || hex === currentHex ? hex : (hex?.slice(0, 7) ?? null);
   }
 
-  handleHexBlur(onTactile?: () => void): void {
+  handleHexFocus(focusVisible: boolean): void {
+    const { currentHex, hexFocused } = this.model.getState();
+    if (hexFocused) {
+      // The focus comes back together with the window.
+      this.model.setHexFocus(true, focusVisible);
+      return;
+    }
+    this.#committedHexDraft = null;
+    this.model.setHexFocus(true, focusVisible, currentHex);
+  }
+
+  handleHexBlur(onTactile?: () => void, inputNode?: unknown): void {
     const state = this.model.getState();
+    if (!DomInteractionController.hasLostFocus(inputNode)) {
+      this.model.setHexFocus(true, false);
+      return;
+    }
     this.model.setHexFocus(false, false);
     const trimmed = state.hexDraft.trim();
     const isUnchanged =
       trimmed.toLowerCase() === state.currentHex.toLowerCase() ||
       trimmed === this.#committedHexDraft;
-    if (!isUnchanged && isValidHexColor(trimmed)) {
-      this.commitOklch(ColorSpaceController.parseToOklch(trimmed), onTactile);
+    const hex = isUnchanged ? null : this.#readTypedColor(trimmed);
+    if (hex !== null) {
+      this.commitHex(hex, onTactile);
     } else {
       this.model.setHexDraft(state.currentHex);
     }
@@ -328,7 +334,7 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
     event: ColorPointerEvent,
     onTactile?: () => void,
   ): void {
-    if (this.model.getState().disabled) {
+    if (this.model.getState().disabled || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
     DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);
@@ -359,7 +365,12 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
     swatchCount: number,
     swatchNodes: readonly unknown[],
   ): void {
-    if (this.model.getState().disabled || swatchCount === 0 || !isSwatchRovingKey(event.key)) {
+    if (
+      this.model.getState().disabled ||
+      swatchCount === 0 ||
+      !isSwatchRovingKey(event.key) ||
+      isBrowserShortcut(event)
+    ) {
       return;
     }
     const roving = new RovingFocusController({
@@ -406,8 +417,7 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
     if (channel === "plane") {
       const ratios = ColorPickerController.#resolvePlaneRatios(event);
       if (ratios !== null) {
-        const alphaChannel = state.showAlpha ? state.oklch.alpha : undefined;
-        this.commitHex(hsvToHex(state.planeHue, ratios.x, 1 - ratios.y, alphaChannel), onTactile);
+        this.commitPlane(ratios.x, 1 - ratios.y, onTactile);
       }
       return;
     }
@@ -416,17 +426,17 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
       return;
     }
     if (channel === "hue") {
-      this.commitOklch({ ...state.oklch, h: ratio * 360 }, onTactile);
+      this.commitChannels({ h: ratio * 360 }, onTactile);
       return;
     }
     if (channel === "lightness") {
-      this.commitOklch({ ...state.oklch, l: ratio }, onTactile);
+      this.commitChannels({ l: ratio }, onTactile);
       return;
     }
     if (channel === "alpha") {
-      this.commitOklch({ ...state.oklch, alpha: ratio }, onTactile);
+      this.commitChannels({ alpha: ratio }, onTactile);
       return;
     }
-    this.commitOklch({ ...state.oklch, c: ratio * 0.4 }, onTactile);
+    this.commitChannels({ c: ratio * 0.4 }, onTactile);
   }
 }

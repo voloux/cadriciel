@@ -3,6 +3,7 @@ import {
   GesturePhysicsController,
   RovingFocusController,
   TypeaheadController,
+  isBrowserShortcut,
 } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -70,15 +71,31 @@ export class DropdownMenuPanelController extends BaseController<
     this.#onSelectItem = options.onSelectItem;
 
     if (this.#items !== options.items) {
+      const activeItemId = this.getActiveItem()?.id;
       this.#items = options.items;
       this.#focusMap = buildFocusableMenuMap(options.items);
+      const { focusableToItemIndex, disabledFocusableIndices } = this.#focusMap;
+      const movedIndex = focusableToItemIndex.findIndex(
+        (itemIndex) => options.items[itemIndex]?.id === activeItemId,
+      );
       this.#roving = new RovingFocusController({
-        count: this.#focusMap.focusableToItemIndex.length,
+        count: focusableToItemIndex.length,
         orientation: "vertical",
         wrap: true,
-        disabledIndices: this.#focusMap.disabledFocusableIndices,
+        disabledIndices: disabledFocusableIndices,
+        initialIndex:
+          movedIndex === -1
+            ? Math.min(this.getState().activeFocusableIndex, focusableToItemIndex.length - 1)
+            : movedIndex,
       });
+      this.model.setActiveFocusableIndex(this.#roving.getActiveIndex());
     }
+  }
+
+  /** The item that the keyboard is on. */
+  getActiveItem(): DropdownMenuItem | undefined {
+    const itemIndex = this.#focusMap.focusableToItemIndex[this.getState().activeFocusableIndex];
+    return itemIndex === undefined ? undefined : this.#items[itemIndex];
   }
 
   getFocusMap(): FocusableMenuMap {
@@ -200,6 +217,9 @@ export class DropdownMenuPanelController extends BaseController<
   }
 
   handleKeyDown(event: DropdownMenuPanelKeyEvent): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -240,8 +260,7 @@ export class DropdownMenuPanelController extends BaseController<
     }
 
     const activeFocusableIndex = this.getState().activeFocusableIndex;
-    const currentItemIndex = this.#focusMap.focusableToItemIndex[activeFocusableIndex];
-    const activeItem = currentItemIndex !== undefined ? this.#items[currentItemIndex] : undefined;
+    const activeItem = this.getActiveItem();
 
     if (event.key === openSubmenuKey) {
       if (
@@ -266,7 +285,7 @@ export class DropdownMenuPanelController extends BaseController<
       return;
     }
 
-    if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (event.key.length === 1) {
       event.stopPropagation();
       let session = this.#typeaheadSession;
       if (

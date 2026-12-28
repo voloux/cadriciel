@@ -9,6 +9,7 @@ export interface CalendarModelOptions {
   readonly defaultView?: CalendarView | undefined;
   readonly firstDayOfWeek: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   readonly todayDate?: string | undefined;
+  readonly timeZone?: string | undefined;
   readonly minDate?: string | undefined;
   readonly maxDate?: string | undefined;
   readonly disabledDates?: readonly string[] | undefined;

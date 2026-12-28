@@ -4,8 +4,6 @@ export { SORTABLE_PENDING_FOCUS_TTL_MS } from "./constants/sortable_pending_focu
 export { SortableListController } from "./controllers/sortable_list_controller.js";
 export { SortableListModel } from "./models/sortable_list_model.js";
 export { SortableListStyleResolver } from "./styles/sortable_list_style_resolver.js";
-export { applySortableDragStyle } from "./utils/apply_sortable_drag_style.js";
-export { applySortableEdgeScroll } from "./utils/apply_sortable_edge_scroll.js";
 export { readSortableItemRect } from "./utils/read_sortable_item_rect.js";
 export { reorderSortableItems } from "./utils/reorder_sortable_items.js";
 

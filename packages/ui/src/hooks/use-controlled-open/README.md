@@ -7,9 +7,29 @@ Coordinates controlled and uncontrolled disclosure state with cancellable `OpenC
 ```tsx
 import { useControlledOpen } from "./index.js";
 
-export function Example() {
-  const result = useControlledOpen();
-  return <pre>{String(result !== undefined)}</pre>;
+import type { OpenChangeDetails } from "@voloux/ui/core";
+
+/** Works with `open` and `onOpenChange` from the outside, and also without them. */
+export function Example(props: {
+  readonly open?: boolean;
+  readonly onOpenChange?: (open: boolean, details?: OpenChangeDetails) => void;
+}) {
+  const { open, setOpen } = useControlledOpen({
+    componentName: "Example",
+    onOpenChange: props.onOpenChange,
+    open: props.open,
+  });
+  return (
+    <button
+      aria-expanded={open}
+      onClick={(event) => {
+        setOpen(!open, "trigger-press", event);
+      }}
+      type="button"
+    >
+      {open ? "Hide details" : "Show details"}
+    </button>
+  );
 }
 ```
 

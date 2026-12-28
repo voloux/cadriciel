@@ -16,6 +16,7 @@ import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { usePinchPanZoom } from "../../../hooks/use-pinch-pan-zoom/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { ComponentTokenOverrideResolver, MinimumWidth } from "../../../shared/index.js";
 import { mapSurfaceDefaults } from "../constants/map_surface_defaults.js";
 import { MapSurfaceController } from "../controllers/map_surface_controller.js";
 import { MapSurfaceStyleResolver } from "../styles/map_surface_style_resolver.js";
@@ -102,12 +103,6 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
     [controller, onCenterChange, onZoomChange],
   );
 
-  const viewportDoubleTap = useDoubleTap({
-    onDoubleTap: (_zone, point) => {
-      handleDoubleTapMap(point.clientX, point.clientY);
-    },
-  });
-
   const pinchPan = usePinchPanZoom({
     zoom: state.zoomScaleValue,
     minZoom: 1,
@@ -117,10 +112,18 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
     onZoomChange: (nextScale) => {
       controller.handlePinchScaleChange(nextScale, onZoomChange);
     },
-    onPanChange: (nextPanX, nextPanY) => {
-      controller.handlePinchPanChange(nextPanX, nextPanY, onCenterChange);
+    onPanChange: (nextPanX, nextPanY, nextScale) => {
+      controller.handlePinchPanChange(nextPanX, nextPanY, onCenterChange, nextScale);
     },
+    snapZoom: (nextScale) => controller.snapPinchScale(nextScale),
     onDoubleTap: handleDoubleTapMap,
+  });
+
+  const viewportDoubleTap = useDoubleTap({
+    enabled: !pinchPan.isEnabled,
+    onDoubleTap: (_zone, point) => {
+      handleDoubleTapMap(point.clientX, point.clientY);
+    },
   });
 
   const isPanning = pinchPan.isPanning || pinchPan.isPinching;
@@ -168,6 +171,10 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
             controller.handleViewportFocus(event, shouldShowFocusRing());
           }}
           onKeyDown={(event) => {
+            // A key shows the ring of a map that a press has focused.
+            if (shouldShowFocusRing()) {
+              controller.handleViewportFocus(event, true);
+            }
             controller.handleKeyDown(event, {
               onCenterChange,
               onZoomChange,
@@ -178,6 +185,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
           }}
           onWheel={(event) => {
             controller.handleWheel(event, {
+              onCenterChange,
               onZoomChange,
               onHaptic: (haptic) => {
                 tactile.trigger(haptic);
@@ -201,16 +209,18 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
             onPointerDown={pinchPan.handlers.onPointerDown}
             onPointerMove={pinchPan.handlers.onPointerMove}
             onPointerUp={pinchPan.handlers.onPointerUp}
-            style={styles.backdropStyle}
+            style={styles.gestureStyle}
           >
-            <VectorCanvas
-              ariaHidden
-              height={state.height * 3}
-              paths={styles.mapGridPaths}
-              style={styles.canvasStyle}
-              testId={testId !== undefined ? `${testId}-canvas` : undefined}
-              width={state.width * 3}
-            />
+            <Box style={styles.backdropStyle}>
+              <VectorCanvas
+                ariaHidden
+                height={state.height * 3}
+                paths={styles.mapGridPaths}
+                style={styles.canvasStyle}
+                testId={testId !== undefined ? `${testId}-canvas` : undefined}
+                width={state.width * 3}
+              />
+            </Box>
           </Box>
 
           {markers.map((marker) => {
@@ -287,7 +297,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
               testId={testId !== undefined ? `${testId}-zoom-in` : undefined}
               type="button"
             >
-              <Icon color={styles.foregroundColor} name="plus-lg" size={14} />
+              <Icon color={styles.foregroundColor} name="plus-lg" size="sm" />
             </PressablePrimitive>
 
             <TextPrimitive
@@ -310,7 +320,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
               testId={testId !== undefined ? `${testId}-zoom-out` : undefined}
               type="button"
             >
-              <Icon color={styles.foregroundColor} name="dash-lg" size={14} />
+              <Icon color={styles.foregroundColor} name="dash-lg" size="sm" />
             </PressablePrimitive>
 
             <PressablePrimitive
@@ -328,13 +338,17 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
               testId={testId !== undefined ? `${testId}-recenter` : undefined}
               type="button"
             >
-              <Icon color={styles.foregroundColor} name="arrow-clockwise" size={14} />
+              <Icon color={styles.foregroundColor} name="arrow-clockwise" size="sm" />
             </PressablePrimitive>
           </SurfaceFrame>
 
           {selectedMarker !== undefined ? (
             <SurfaceFrame
-              radius={tokens.radii.md}
+              radius={ComponentTokenOverrideResolver.resolveRadius(
+                tokens,
+                "popoverRadius",
+                tokens.radii.md,
+              )}
               style={styles.detailCardStyle}
               testID={testId !== undefined ? `${testId}-detail-card` : undefined}
               tier="floating"
@@ -348,7 +362,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
                     {selectedMarker.description}
                   </TextPrimitive>
                 ) : null}
-                <TextPrimitive as="span" style={styles.detailCoordsStyle}>
+                <TextPrimitive as="span" dir="ltr" style={styles.detailCoordsStyle}>
                   {`${selectedMarker.lat.toFixed(4)}, ${selectedMarker.lng.toFixed(4)}`}
                 </TextPrimitive>
               </Box>
@@ -368,7 +382,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
                 testId={testId !== undefined ? `${testId}-detail-close` : undefined}
                 type="button"
               >
-                <Icon color={styles.mutedColor} name="x-lg" size={14} />
+                <Icon color={styles.mutedColor} name="x-lg" size="sm" />
               </PressablePrimitive>
             </SurfaceFrame>
           ) : null}
@@ -382,6 +396,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
           ) : null}
         </Box>
       </MeasuredView>
+      <MinimumWidth width={280} />
     </SurfaceFrame>
   );
 }

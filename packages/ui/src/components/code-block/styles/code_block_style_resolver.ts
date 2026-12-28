@@ -1,6 +1,14 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  LineNumberStyleResolver,
+  SurfaceEffectsResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
@@ -95,7 +103,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
           flexDirection: "row",
           alignItems: "flex-start",
           paddingInline: padX,
-          backgroundColor: schemeTokens.ramps.brand.step3,
+          backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
           borderWidth: 0,
           borderInlineStartWidth: 2,
           borderInlineStartStyle: "solid",
@@ -132,18 +140,17 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
     const bodyFont = config.typography.fontFamily[config.typography.roles.body].join(", ");
     const monoFont = config.typography.fontFamily.mono.join(", ");
     const mediumWeight = FontWeightStyleResolver.resolve(config.typography.weights.medium);
-    const gutterWidth = Math.max(24, String(lineCount).length * 9 + 8);
 
     let wrapBorderColor = schemeTokens.borderSubtle;
     let wrapBgColor = "transparent";
     let wrapTextColor = schemeTokens.foregroundMuted;
     if (state.wrapped) {
       wrapBorderColor = schemeTokens.ramps.brand.step7;
-      wrapBgColor = schemeTokens.ramps.brand.step3;
+      wrapBgColor = TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
       wrapTextColor = schemeTokens.ramps.brand.step11;
     } else if (state.wrapHovered) {
       wrapBorderColor = schemeTokens.borderStrong;
-      wrapBgColor = schemeTokens.ramps.neutral.step3;
+      wrapBgColor = TonalFillResolver.resolve(schemeTokens);
       wrapTextColor = schemeTokens.foreground;
     }
 
@@ -156,7 +163,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       copyTextColor = schemeTokens.ramps.success.step11;
     } else if (state.copyHovered) {
       copyBorderColor = schemeTokens.borderStrong;
-      copyBgColor = schemeTokens.ramps.neutral.step3;
+      copyBgColor = TonalFillResolver.resolve(schemeTokens);
       copyTextColor = schemeTokens.foreground;
     }
 
@@ -165,12 +172,13 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
     const headerStyle: PrimitiveStyle = {
       display: "flex",
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
       justifyContent: "space-between",
       paddingInline: tokens.spacing["3"] ?? 12,
       paddingBlock: tokens.spacing["2"] ?? 8,
       borderWidth: 0,
-      borderBottomWidth: 1,
+      borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
       borderStyle: "solid",
       borderBottomColor: schemeTokens.borderSubtle,
       gap: tokens.spacing["2"] ?? 8,
@@ -180,10 +188,15 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       display: "flex",
       flexDirection: "row",
       alignItems: "center",
+      minWidth: 0,
       gap: tokens.spacing["2"] ?? 8,
     };
 
     const titleStyle: PrimitiveStyle = {
+      flexShrink: 1,
+      minWidth: 0,
+      // Titles are often file paths, which have no spaces to break at.
+      overflowWrap: "anywhere",
       fontFamily: bodyFont,
       fontSize: tokens.typography.xs.fontSize,
       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
@@ -204,10 +217,8 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       alignItems: "center",
       paddingInline: tokens.spacing["2"] ?? 8,
       paddingBlock: tokens.spacing["1"] ?? 4,
-      borderRadius: tokens.radii.sm,
-      borderWidth: 1,
-      borderStyle: "solid",
-      borderColor: wrapBorderColor,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+      ...BorderStyleResolver.resolve(tokens, schemeTokens, wrapBorderColor),
       backgroundColor: wrapBgColor,
       color: wrapTextColor,
       boxShadow: state.wrapFocused ? focusRingShadow : undefined,
@@ -220,6 +231,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       fontSize: tokens.typography.xs.fontSize,
       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
       color: wrapTextColor,
+      ...UiLabelStyleResolver.resolveButton(config),
     };
 
     const copyButtonStyle: PrimitiveStyle = {
@@ -228,10 +240,8 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       gap: tokens.spacing["1"] ?? 4,
       paddingInline: tokens.spacing["2"] ?? 8,
       paddingBlock: tokens.spacing["1"] ?? 4,
-      borderRadius: tokens.radii.sm,
-      borderWidth: 1,
-      borderStyle: "solid",
-      borderColor: copyBorderColor,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+      ...BorderStyleResolver.resolve(tokens, schemeTokens, copyBorderColor),
       backgroundColor: copyBgColor,
       color: copyTextColor,
       boxShadow: state.copyFocused ? focusRingShadow : undefined,
@@ -251,6 +261,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       fontSize: tokens.typography.xs.fontSize,
       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
       color: copyTextColor,
+      ...UiLabelStyleResolver.resolveButton(config),
     };
 
     const srStatusStyle: PrimitiveStyle = {
@@ -282,19 +293,19 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
     };
 
     const gutterBaseStyle: PrimitiveStyle = {
+      ...LineNumberStyleResolver.resolve(
+        lineCount,
+        tokens.typography.sm.fontSize,
+        tokens.spacing["3"] ?? 12,
+      ),
       display: "inline-block",
-      minWidth: gutterWidth,
-      paddingInlineEnd: tokens.spacing["3"] ?? 12,
-      textAlign: "right",
-      fontVariantNumeric: "tabular-nums",
       cursor: "pointer",
       userSelect: "none",
-      flexShrink: 0,
     };
 
     const diffMarkerBaseStyle: PrimitiveStyle = {
       display: "inline-block",
-      width: 14,
+      width: TextScaleResolver.resolve(tokens, 14),
       flexShrink: 0,
     };
 
@@ -309,7 +320,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       justifyContent: "center",
       paddingBlock: tokens.spacing["2"] ?? 8,
       borderWidth: 0,
-      borderTopWidth: 1,
+      borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
       borderStyle: "solid",
       borderTopColor: schemeTokens.borderSubtle,
     };
@@ -320,9 +331,11 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       gap: tokens.spacing["1"] ?? 4,
       paddingInline: tokens.spacing["3"] ?? 12,
       paddingBlock: tokens.spacing["1"] ?? 4,
-      borderRadius: tokens.radii.sm,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
-      backgroundColor: state.expandHovered ? schemeTokens.ramps.brand.step3 : "transparent",
+      backgroundColor: state.expandHovered
+        ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+        : "transparent",
       color: schemeTokens.ramps.brand.step11,
       boxShadow: state.expandFocused ? focusRingShadow : undefined,
       outline: "none",
@@ -338,6 +351,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
       fontWeight: mediumWeight,
       color: schemeTokens.ramps.brand.step11,
+      ...UiLabelStyleResolver.resolveButton(config),
     };
 
     const expandChevronStyle: PrimitiveStyle = {

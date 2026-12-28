@@ -20,7 +20,70 @@ const AFTER_TEXT = ["line 1", "line 2", "line 3", "line 4", "line 5", "line 6", 
   "\n",
 );
 
+const noop = (): void => {};
+
+/** Empty places of the size of a comment button. */
+function countSpacers(onAddComment?: () => void): number {
+  const view = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      null,
+      createElement(DiffViewer, {
+        before: BEFORE_TEXT,
+        after: AFTER_TEXT,
+        contextLines: 10,
+        mode: "split",
+        onAddComment,
+        testId: "diff",
+      }),
+    ),
+  );
+  try {
+    return view.queryAll('[aria-hidden="true"]').filter((node) => {
+      const hasNoContent = node.childElementCount === 0 && node.textContent === "";
+      return hasNoContent && node.style.width !== "" && node.style.flexShrink === "0";
+    }).length;
+  } finally {
+    view.unmount();
+  }
+}
+
+/** Whether a viewer of this width offers two columns, and whether it shows them. */
+function readColumns(width: number): { readonly offers: boolean; readonly shows: boolean } {
+  const view = DomTestController.renderWeb(createElement(VolouxProvider, null));
+  Object.defineProperty(HTMLElement.prototype, "getBoundingClientRect", {
+    configurable: true,
+    value: () => ({ x: 0, y: 0, left: 0, top: 0, right: width, bottom: 0, width, height: 0 }),
+  });
+  try {
+    view.rerender(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(DiffViewer, {
+          before: BEFORE_TEXT,
+          after: AFTER_TEXT,
+          defaultMode: "split",
+          testId: "diff",
+        }),
+      ),
+    );
+    return {
+      offers: view.query('[data-testid="diff-mode-split"]') !== null,
+      shows: view.query('[data-testid="diff-split-divider"]') !== null,
+    };
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, "getBoundingClientRect");
+    view.unmount();
+  }
+}
+
 await describe("DiffViewer", async () => {
+  await it("shows two columns only where there is room for them", () => {
+    assert.deepEqual(readColumns(480), { offers: true, shows: true });
+    assert.deepEqual(readColumns(479), { offers: false, shows: false });
+  });
+
   await it("folds unchanged lines, expands them on click, toggles unified/split mode, and triggers inline comments", () => {
     const comments: Array<{ readonly side: string; readonly lineNumber: number }> = [];
 
@@ -122,6 +185,35 @@ await describe("DiffViewer", async () => {
     }
   });
 
+  await it("wraps long lines inside their row instead of running into the other side", () => {
+    const longLine = `const endpoint = "https://example.com/${"path/".repeat(40)}";`;
+    for (const mode of ["unified", "split"] as const) {
+      const view = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { scheme: "light" },
+          createElement(DiffViewer, { before: longLine, after: `${longLine} // new`, mode }),
+        ),
+      );
+      try {
+        const code = [...view.container.querySelectorAll("*")].filter(
+          (node): node is HTMLElement =>
+            node instanceof HTMLElement &&
+            node.childElementCount === 0 &&
+            node.textContent.startsWith("const endpoint"),
+        );
+        assert.equal(code.length, 2, mode);
+        for (const text of code) {
+          assert.equal(text.style.whiteSpace, "pre-wrap", mode);
+          assert.equal(text.style.overflowWrap, "anywhere", mode);
+          assert.equal(text.parentElement?.style.minWidth, "0", mode);
+        }
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
   await it("manages diff rows, folding, split mode, and hunk navigation through DiffViewerModel and DiffViewerController", () => {
     const model = new DiffViewerModel({ defaultMode: "unified" });
     const controller = new DiffViewerController(model);
@@ -137,6 +229,16 @@ await describe("DiffViewer", async () => {
     controller.selectMode("split", {});
     assert.equal(controller.getActiveMode(), "split");
     assert.equal(controller.formatSplitHud(240), "40% / 60%");
+
+    // The handle moves as far as the mouse, however wide the viewer is.
+    controller.setSplitSpan(1000);
+    controller.setSplitSpan(0);
+    assert.equal(controller.formatSplitHud(300), "30% / 70%");
+    assert.equal(controller.formatSplitHud(990), "75% / 25%");
+  });
+
+  await it("keeps the line numbers of both kinds of lines in one column next to comment buttons", () => {
+    assert.ok(countSpacers(noop) >= countSpacers() + 6, "one for each unchanged line");
   });
 
   await it("supports SSR rendering", () => {

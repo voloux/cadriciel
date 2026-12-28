@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { Button, Carousel, Stack, Surface, Text } from "@voloux/ui";
+import { Button, Carousel, Stack, Text } from "@voloux/ui";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps } from "react";
@@ -12,48 +12,42 @@ const featureSlides: CarouselSlides = [
     id: "slide-1",
     label: "Adaptive Surfaces",
     content: (
-      <Surface padding="6" style={{ minHeight: 160 }} tier="raised">
-        <Stack gap="2">
-          <Text size="lg" weight="semibold">
-            1. Adaptive Surface Tiers
-          </Text>
-          <Text size="sm" tone="secondary">
-            Automatic contrast elevation across canvas, base, raised, overlay, and floating tiers.
-          </Text>
-        </Stack>
-      </Surface>
+      <Stack gap="2" style={{ paddingBlock: 32, paddingInline: 72 }}>
+        <Text size="lg" weight="semibold">
+          1. Adaptive Surface Tiers
+        </Text>
+        <Text muted size="sm">
+          Automatic contrast elevation across canvas, base, raised, overlay, and floating tiers.
+        </Text>
+      </Stack>
     ),
   },
   {
     id: "slide-2",
     label: "Spring Physics",
     content: (
-      <Surface padding="6" style={{ minHeight: 160 }} tier="raised">
-        <Stack gap="2">
-          <Text size="lg" weight="semibold">
-            2. Deterministic Spring Physics
-          </Text>
-          <Text size="sm" tone="secondary">
-            Interruptible gesture-driven transitions tuned for tactile responsiveness.
-          </Text>
-        </Stack>
-      </Surface>
+      <Stack gap="2" style={{ paddingBlock: 32, paddingInline: 72 }}>
+        <Text size="lg" weight="semibold">
+          2. Deterministic Spring Physics
+        </Text>
+        <Text muted size="sm">
+          Interruptible gesture-driven transitions tuned for tactile responsiveness.
+        </Text>
+      </Stack>
     ),
   },
   {
     id: "slide-3",
     label: "Accessibility First",
     content: (
-      <Surface padding="6" style={{ minHeight: 160 }} tier="raised">
-        <Stack gap="2">
-          <Text size="lg" weight="semibold">
-            3. Built-In Accessibility
-          </Text>
-          <Text size="sm" tone="secondary">
-            Keyboard navigation, live region announcements, and WCAG AA contrast by default.
-          </Text>
-        </Stack>
-      </Surface>
+      <Stack gap="2" style={{ paddingBlock: 32, paddingInline: 72 }}>
+        <Text size="lg" weight="semibold">
+          3. Built-In Accessibility
+        </Text>
+        <Text muted size="sm">
+          Keyboard navigation, live region announcements, and WCAG AA contrast by default.
+        </Text>
+      </Stack>
     ),
   },
 ];

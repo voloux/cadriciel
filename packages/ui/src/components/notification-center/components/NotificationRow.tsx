@@ -1,6 +1,9 @@
+import { useEffect } from "react";
+
 import { useMvcController } from "@voloux/ui/core";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
@@ -27,6 +30,18 @@ export function NotificationRow(props: NotificationRowProps): ReactElement {
   const [state, controller] = useMvcController<NotificationRowState, NotificationRowController>(
     () => NotificationRowController.create(),
   );
+
+  useEffect(() => {
+    if (!state.archiving) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      controller.clearArchiving();
+    }, NotificationRowController.ARCHIVING_MS);
+    return (): void => {
+      clearTimeout(timer);
+    };
+  }, [controller, state.archiving]);
 
   const canSwipeRead = !item.read && onMarkRead !== undefined;
   const canSwipeArchive = onArchive !== undefined;
@@ -56,7 +71,7 @@ export function NotificationRow(props: NotificationRowProps): ReactElement {
     rowHovered: state.rowHovered,
     showRowActions: controller.shouldShowRowActions(),
     hoveredButton: state.hoveredButton,
-    swipeEnabled,
+    touchAction: swipe.touchAction,
     isSwiping: swipe.isSwiping,
     swipeOffsetPx: swipe.offsetPx,
     isRevealingRead,
@@ -75,7 +90,7 @@ export function NotificationRow(props: NotificationRowProps): ReactElement {
           <Icon
             color={styles.swipeIconColor}
             name={isRevealingRead ? "check-lg" : "trash3"}
-            size={15}
+            size={TextScaleResolver.resolve(tokens, 15)}
           />
         </Box>
       ) : null}
@@ -92,6 +107,7 @@ export function NotificationRow(props: NotificationRowProps): ReactElement {
         onPointerMove={swipeEnabled ? swipe.handlers.onPointerMove : undefined}
         onPointerUp={swipeEnabled ? swipe.handlers.onPointerUp : undefined}
         style={styles.rowSurfaceStyle}
+        swipeDirections={swipe.swipeDirections}
       >
         <PressablePrimitive
           onPress={() => {
@@ -145,7 +161,7 @@ export function NotificationRow(props: NotificationRowProps): ReactElement {
               testId={testId !== undefined ? `${testId}-mark-read-${item.id}` : undefined}
               type="button"
             >
-              <Icon color={styles.actionIconColor} name="check-lg" size={12} />
+              <Icon color={styles.actionIconColor} name="check-lg" size="xs" />
             </PressablePrimitive>
           ) : null}
 
@@ -171,7 +187,7 @@ export function NotificationRow(props: NotificationRowProps): ReactElement {
               testId={testId !== undefined ? `${testId}-archive-${item.id}` : undefined}
               type="button"
             >
-              <Icon color={styles.actionIconColor} name="trash3" size={12} />
+              <Icon color={styles.actionIconColor} name="trash3" size="xs" />
             </PressablePrimitive>
           ) : null}
         </Box>

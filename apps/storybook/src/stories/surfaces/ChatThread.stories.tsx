@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { ChatThread, Stack, Text } from "@voloux/ui";
+import { ChatThread, Stack, Text, VolouxProvider } from "@voloux/ui";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps } from "react";
@@ -149,7 +149,7 @@ const UnreadBannerAndStatusesDemo = () => {
         unreadCount={unreadCount}
       />
       {replyTarget !== null ? (
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           Replying to {replyTarget}
         </Text>
       ) : null}
@@ -171,7 +171,7 @@ export const EmptyThread: Story = {
 export const RtlDirection: Story = {
   name: "RTL Direction",
   render: () => (
-    <div dir="rtl">
+    <VolouxProvider config={{ layout: { direction: "rtl" } }}>
       <ChatThread
         ariaLabel="رسائل فريق التصميم"
         currentUserId="me"
@@ -199,6 +199,6 @@ export const RtlDirection: Story = {
         typingUsers={["ليلى منصور"]}
         unreadCount={0}
       />
-    </div>
+    </VolouxProvider>
   ),
 };

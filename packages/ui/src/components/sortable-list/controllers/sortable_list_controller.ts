@@ -1,15 +1,18 @@
-import { BaseController, CollectionController, GesturePhysicsController } from "@voloux/ui/core";
+import { BaseController, CollectionController, isBrowserShortcut } from "@voloux/ui/core";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import {
+  applyDragStyle,
+  DomInteractionController,
+  EdgeScrollController,
+} from "../../../shared/index.js";
 import { isNestedInteractiveEvent } from "../../card/index.js";
 import { SORTABLE_DRAG_SETTLE_TRANSITION } from "../constants/sortable_drag_settle_transition.js";
 import { SORTABLE_PENDING_FOCUS_TTL_MS } from "../constants/sortable_pending_focus_ttl_ms.js";
 import { SortableListModel } from "../models/sortable_list_model.js";
-import { applySortableDragStyle } from "../utils/apply_sortable_drag_style.js";
-import { applySortableEdgeScroll } from "../utils/apply_sortable_edge_scroll.js";
 import { readSortableItemRect } from "../utils/read_sortable_item_rect.js";
 import { reorderSortableItems } from "../utils/reorder_sortable_items.js";
 
+import type { NodeBounds } from "@voloux/ui/core";
 import type { HapticEvent } from "@voloux/ui/motion";
 
 import type { SortableDragContext } from "../types/sortable_drag_context.js";
@@ -23,8 +26,10 @@ import type { SortablePointerEvent } from "../types/sortable_pointer_event.js";
 
 export class SortableListController extends BaseController<SortableListState, SortableListModel> {
   readonly #collectionController: CollectionController<SortableItem>;
+  readonly #edgeScroll = new EdgeScrollController();
   #drag: SortableDragState | null = null;
   #dropIndex: number | null = null;
+  #isGripPressed = false;
   #touchTimer: ReturnType<typeof setTimeout> | null = null;
   #pendingFocus: SortablePendingFocus | null = null;
 
@@ -89,6 +94,7 @@ export class SortableListController extends BaseController<SortableListState, So
     event?: SortablePointerEvent,
   ): void {
     this.clearTouchTimer();
+    this.#edgeScroll.end();
     const drag = this.#drag;
     try {
       DomInteractionController.safeReleasePointerCapture(
@@ -98,11 +104,7 @@ export class SortableListController extends BaseController<SortableListState, So
     } finally {
       if (drag !== null) {
         const itemNode = itemNodes.get(drag.item.id);
-        applySortableDragStyle(
-          itemNode,
-          "",
-          reducedMotion ? "none" : SORTABLE_DRAG_SETTLE_TRANSITION,
-        );
+        applyDragStyle(itemNode, "", reducedMotion ? "none" : SORTABLE_DRAG_SETTLE_TRANSITION);
       }
       this.#drag = null;
       this.#dropIndex = null;
@@ -120,12 +122,19 @@ export class SortableListController extends BaseController<SortableListState, So
     this.model.setAnnouncement("Reorder cancelled");
   }
 
+  /** Items are dragged by their grip at once, as nobody scrolls the page from there. */
+  handleGripPointerDown(): void {
+    this.#isGripPressed = true;
+  }
+
   handlePointerDown(
     event: SortablePointerEvent,
     index: number,
     item: SortableItem,
     context: SortableDragContext,
   ): void {
+    const isGripPressed = this.#isGripPressed;
+    this.#isGripPressed = false;
     if (
       !context.dndEnabled ||
       item.disabled === true ||
@@ -135,7 +144,8 @@ export class SortableListController extends BaseController<SortableListState, So
       return;
     }
     this.clearTouchTimer();
-    const isTouchPending = event.pointerType === "touch" && context.touchLongPressToDrag;
+    const isTouchPending =
+      event.pointerType === "touch" && context.touchLongPressToDrag && !isGripPressed;
     if (!isTouchPending) {
       DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);
     }
@@ -151,6 +161,7 @@ export class SortableListController extends BaseController<SortableListState, So
       active: false,
     };
     this.#drag = nextDrag;
+    this.#edgeScroll.begin(context.listNode, context.isRtl);
 
     if (isTouchPending) {
       this.#touchTimer = setTimeout(() => {
@@ -191,39 +202,36 @@ export class SortableListController extends BaseController<SortableListState, So
       this.model.setDragVisual(drag.item.id, this.#dropIndex);
       context.onTactile?.("dragStart");
     }
+    this.#dragItem(drag, event.clientX, event.clientY, context);
+  }
 
+  /** Keeps the item at the pointer, also while the list scrolls, and finds the place below it. */
+  #dragItem(
+    drag: SortableDragState,
+    clientX: number,
+    clientY: number,
+    context: SortableDragContext,
+  ): void {
+    const scrolled = this.#edgeScroll.readDistance();
+    const dx = clientX - drag.startX + scrolled.x;
+    const dy = clientY - drag.startY + scrolled.y;
     const itemNode = context.itemNodes.get(drag.item.id);
     const tilt = Math.max(-2, Math.min(2, (context.isHorizontal ? dy : dx) * 0.02));
     const dragTransform = context.reducedMotion
       ? `translate3d(${String(dx)}px, ${String(dy)}px, 0)`
       : `translate3d(${String(dx)}px, ${String(dy)}px, 0) scale(1.03) rotate(${tilt.toFixed(2)}deg)`;
-    applySortableDragStyle(itemNode, dragTransform, "none");
+    applyDragStyle(itemNode, dragTransform, "none");
 
-    if (context.autoScrollEdgePx > 0) {
-      const listRect = readSortableItemRect(context.listNode);
-      if (listRect !== null) {
-        const scrollDelta = GesturePhysicsController.computeEdgeAutoscroll({
-          pointerPos: context.isHorizontal ? event.clientX : event.clientY,
-          containerStart: context.isHorizontal ? listRect.left : listRect.top,
-          containerEnd: context.isHorizontal ? listRect.right : listRect.bottom,
-          edgePx: context.autoScrollEdgePx,
-        });
-        if (scrollDelta !== 0) {
-          applySortableEdgeScroll(
-            context.listNode,
-            context.isHorizontal ? scrollDelta : 0,
-            context.isHorizontal ? 0 : scrollDelta,
-          );
-        }
-      }
-    }
+    this.#edgeScroll.follow({
+      axis: context.isHorizontal ? "x" : "y",
+      pointerPos: context.isHorizontal ? clientX : clientY,
+      edgePx: context.autoScrollEdgePx,
+      onScroll: () => {
+        this.#dragItem(drag, clientX, clientY, context);
+      },
+    });
 
-    const nextDropIndex = this.#resolveDropIndex(
-      event.clientX,
-      event.clientY,
-      drag.fromIndex,
-      context,
-    );
+    const nextDropIndex = this.#resolveDropIndex(clientX, clientY, drag.fromIndex, context);
     if (this.#dropIndex !== nextDropIndex) {
       this.#dropIndex = nextDropIndex;
       this.model.setDragVisual(drag.item.id, nextDropIndex);
@@ -294,6 +302,9 @@ export class SortableListController extends BaseController<SortableListState, So
       this.handleGlobalEscape(context.itemNodes, context.reducedMotion, context.onTactile);
       return;
     }
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     let prevKey = "ArrowUp";
     let nextKey = "ArrowDown";
     if (context.isHorizontal) {
@@ -351,34 +362,38 @@ export class SortableListController extends BaseController<SortableListState, So
     fromIndex: number,
     context: SortableDragContext,
   ): number {
-    const items = this.model.getItems();
-    const pointer = context.isHorizontal ? clientX : clientY;
-    let slot = 0;
-    let measured = false;
-    for (let index = 0; index < items.length; index += 1) {
-      const entry = items[index];
-      if (entry === undefined || index === fromIndex) {
-        continue;
-      }
-      const rect = readSortableItemRect(context.itemNodes.get(entry.id));
-      if (rect === null) {
-        continue;
-      }
-      measured = true;
-      const midpoint = context.isHorizontal
-        ? (rect.left + rect.right) / 2
-        : (rect.top + rect.bottom) / 2;
-      const isBeforePointer =
-        context.isHorizontal && context.isRtl ? midpoint > pointer : midpoint < pointer;
-      if (isBeforePointer) {
-        slot += 1;
-      }
+    const rects = this.model
+      .getItems()
+      .filter((_entry, index) => index !== fromIndex)
+      .map((entry) => readSortableItemRect(context.itemNodes.get(entry.id)))
+      .filter((rect) => rect !== null);
+    const [firstRect] = rects;
+    if (firstRect === undefined) {
+      return fromIndex;
     }
-    return measured ? slot : fromIndex;
+    if (!context.isHorizontal) {
+      return rects.filter((rect) => (rect.top + rect.bottom) / 2 < clientY).length;
+    }
+
+    // A horizontal list goes on in further rows when it has no room. The closest one counts.
+    const measureGap = (rect: NodeBounds): number =>
+      Math.max(rect.top - clientY, clientY - rect.bottom, 0);
+    const row = rects.reduce(
+      (closest, rect) => (measureGap(rect) < measureGap(closest) ? rect : closest),
+      firstRect,
+    );
+    return rects.filter((rect) => {
+      if (rect.bottom <= row.top || rect.top >= row.bottom) {
+        return rect.bottom <= row.top;
+      }
+      const midpoint = (rect.left + rect.right) / 2;
+      return context.isRtl ? midpoint > clientX : midpoint < clientX;
+    }).length;
   }
 
   protected override onUnmount(): void {
     this.clearTouchTimer();
+    this.#edgeScroll.end();
     this.#drag = null;
     this.#dropIndex = null;
     this.#pendingFocus = null;

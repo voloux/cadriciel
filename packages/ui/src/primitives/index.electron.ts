@@ -5,6 +5,10 @@ export {
 } from "@voloux/ui/core";
 
 export {
+  AnchorLayerPrimitive,
+  AnchorLayerPrimitiveController,
+} from "./components/anchor-layer-primitive/index.electron.js";
+export {
   AudioPrimitive,
   AudioPrimitiveController,
   AudioPrimitiveModel,
@@ -67,6 +71,7 @@ export {
   SafeAreaPrimitiveController,
   SafeAreaPrimitiveModel,
 } from "./components/safe-area-primitive/index.electron.js";
+export { ScrimCutout } from "./components/scrim-cutout/index.electron.js";
 export {
   ScrollViewPrimitive,
   ScrollViewPrimitiveController,
@@ -104,6 +109,7 @@ export {
 export { VisuallyHidden } from "./components/visually-hidden/index.electron.js";
 export { ClipboardAdapterContext } from "./context/clipboard_adapter_context.js";
 export { ClipboardController } from "./controllers/clipboard_controller.js";
+export { DragOwnershipController } from "./controllers/drag_ownership_controller.js";
 export { KeyboardHeightController } from "./controllers/keyboard_height_controller.js";
 export { NativeStyleNormalizerController } from "./controllers/native_style_normalizer_controller.js";
 export { OutsidePressController } from "./controllers/outside_press_controller.js";
@@ -126,8 +132,10 @@ export type {
   ElectronWindowInsets,
   RuntimePlatformKind,
   RuntimePlatformState,
+  SwipeDirection,
 } from "@voloux/ui/core";
 
+export type { AnchorLayerPrimitiveProps } from "./components/anchor-layer-primitive/index.electron.js";
 export type {
   AudioPrimitiveProps,
   AudioPrimitiveState,
@@ -166,6 +174,7 @@ export type {
   WindowMeasurable,
 } from "./components/measured-view/index.electron.js";
 export type {
+  MediaNaturalSize,
   MediaPrimitiveProps,
   MediaPrimitiveState,
 } from "./components/media-primitive/index.electron.js";
@@ -194,6 +203,7 @@ export type {
   SafeAreaPrimitiveProps,
   SafeAreaPrimitiveState,
 } from "./components/safe-area-primitive/index.electron.js";
+export type { ScrimCutoutProps } from "./components/scrim-cutout/index.electron.js";
 export type {
   ScrollMetrics,
   ScrollViewPrimitiveProps,
@@ -209,6 +219,7 @@ export type {
   StructuralIconState,
 } from "./components/structural-icon/index.electron.js";
 export type {
+  TextInputEnterKeyHint,
   TextInputKeyEvent,
   TextInputPrimitiveProps,
   TextInputPrimitiveState,
@@ -230,6 +241,7 @@ export type {
 export type { VisuallyHiddenProps } from "./components/visually-hidden/index.electron.js";
 export type { ClipboardAdapter } from "./types/clipboard_adapter.js";
 export type { ClipboardState } from "./types/clipboard_state.js";
+export type { FocusRingPlacement } from "./types/focus_ring_placement.js";
 export type { KeyboardHeightState } from "./types/keyboard_height_state.js";
 export type { NormalizedNativeViewStyle } from "./types/normalized_native_view_style.js";
 export type { OutsidePressState } from "./types/outside_press_state.js";

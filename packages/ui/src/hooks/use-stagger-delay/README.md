@@ -7,9 +7,10 @@ Computes staggered entrance animation delays scaled by active motion duration se
 ```tsx
 import { useStaggerDelay } from "./index.js";
 
-export function Example() {
-  const result = useStaggerDelay(0);
-  return <pre>{String(result !== undefined)}</pre>;
+/** Rows that appear one after the other. */
+export function Example({ index, label }: { readonly index: number; readonly label: string }) {
+  const animationDelay = useStaggerDelay(index, { maxMs: 240, stepMs: 30 });
+  return <li style={{ animation: "fade-in 200ms both", animationDelay }}>{label}</li>;
 }
 ```
 

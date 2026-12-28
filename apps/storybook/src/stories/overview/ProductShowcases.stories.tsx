@@ -941,7 +941,7 @@ const INITIAL_COPILOT_MESSAGES: readonly ChatMessage[] = [
     senderName: "Voloux Copilot",
     avatarText: "VC",
     timestamp: "10:12",
-    body: "Completed schema validation and OKLCH ramp audit across all 8 semantic tones. Upgrading contrast to apca-strict verifies all 40 Light and Dark pairs while preserving your exact #122645 brand seed.",
+    body: "Completed schema validation and OKLCH ramp audit across all 8 semantic tones. Upgrading contrast to apca-strict verifies all 94 Light and Dark pairs while preserving your exact #122645 brand seed.",
   },
 ];
 
@@ -1837,7 +1837,9 @@ export const CommerceAndBillingPortal: Story = {
     const annualRadio = within(cadenceGroup).getByRole("radio", { name: "Annual" });
     await userEvent.click(annualRadio);
     await expect(annualRadio).toHaveAttribute("aria-checked", "true");
-    await expect(canvas.getByText("Annual (20% off)")).toBeVisible();
+    await waitFor(async () => {
+      await expect(canvas.getByText("Annual (20% off)")).toBeVisible();
+    });
 
     const billingDetailsTab = canvas.getByRole("tab", { name: /Billing Details/i });
     await userEvent.click(billingDetailsTab);

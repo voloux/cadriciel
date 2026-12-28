@@ -7,8 +7,12 @@
 ```tsx
 import { NoJitterLabel } from "../../index.js";
 
-export function Example() {
-  return <NoJitterLabel />;
+export function Example({ isActive }: { readonly isActive: boolean }) {
+  return (
+    <span style={{ fontWeight: isActive ? 600 : 400 }}>
+      <NoJitterLabel active={isActive} label="Inbox" reserveWeight={600} />
+    </span>
+  );
 }
 ```
 

@@ -4,7 +4,9 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { ConfigController } from "@voloux/ui/config";
 import { VolouxProvider } from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
   Spinner,
@@ -64,5 +66,11 @@ await describe("Spinner", async () => {
     controller.syncOptions({ variant: "dots", size: 8 });
     assert.equal(controller.getState().dimension, 12);
     assert.equal(controller.getState().dotSize, 4);
+
+    const tokens = TokenCompilerController.compile(
+      ConfigController.resolve({ preset: "elevated", typography: { baseSize: 22 } }),
+    );
+    assert.equal(SpinnerModel.resolveDimension("md", tokens), 34);
+    assert.equal(SpinnerModel.resolveDimension(24, tokens), 24);
   });
 });

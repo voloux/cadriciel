@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useHaptics, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
@@ -17,6 +18,7 @@ import type { HeadingStyles } from "../types/heading_styles.js";
 export function Heading(props: HeadingProps): ReactElement {
   const tokens = useVolouxTokens();
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const scheme = useColorScheme();
   const systemReducedMotion = useReducedMotion();
   const { copied, copy } = useClipboard();
@@ -30,7 +32,7 @@ export function Heading(props: HeadingProps): ReactElement {
         anchorId: props.anchorId,
         anchorHref: props.anchorHref,
         copyAnchorLabel: props.copyAnchorLabel,
-        copiedAnchorLabel: props.copiedAnchorLabel,
+        copiedAnchorLabel: props.copiedAnchorLabel ?? messages.copied,
         systemReducedMotion,
         configReducedMotion: config.motion.reducedMotion,
         durationScale: config.motion.durationScale,
@@ -42,7 +44,7 @@ export function Heading(props: HeadingProps): ReactElement {
         anchorId: props.anchorId,
         anchorHref: props.anchorHref,
         copyAnchorLabel: props.copyAnchorLabel,
-        copiedAnchorLabel: props.copiedAnchorLabel,
+        copiedAnchorLabel: props.copiedAnchorLabel ?? messages.copied,
         systemReducedMotion,
         configReducedMotion: config.motion.reducedMotion,
         durationScale: config.motion.durationScale,
@@ -138,7 +140,7 @@ export function Heading(props: HeadingProps): ReactElement {
         testId={props.testId !== undefined ? `${props.testId}-anchor` : undefined}
         type="button"
       >
-        <Icon color={styles.anchorColor} name={copied ? "check-lg" : "link-45deg"} size={14} />
+        <Icon color={styles.anchorColor} name={copied ? "check-lg" : "link-45deg"} size="sm" />
         {copied ? (
           <TextPrimitive as="span" style={styles.copiedTextStyle}>
             {state.copiedLabel}

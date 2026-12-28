@@ -6,12 +6,15 @@ export { CalendarController } from "./controllers/calendar_controller.js";
 export { CalendarModel } from "./models/calendar_model.js";
 export { CalendarStyleResolver } from "./styles/calendar_style_resolver.js";
 export { CalendarLocaleFormatter } from "./utils/calendar_locale_formatter.js";
+export { clampIsoDate } from "./utils/clamp_iso_date.js";
 export { formatIsoDate } from "./utils/format_iso_date.js";
 export { parseIsoDate } from "./utils/parse_iso_date.js";
 export { resolveInitialYearMonth } from "./utils/resolve_initial_year_month.js";
 export { resolveOrderedWeekdays } from "./utils/resolve_ordered_weekdays.js";
 export { resolveTodayIso } from "./utils/resolve_today_iso.js";
+export { ZonedDayResolver } from "./utils/zoned_day_resolver.js";
 export { shiftIsoDate } from "./utils/shift_iso_date.js";
+export { shiftIsoMonth } from "./utils/shift_iso_month.js";
 
 export type { CalendarEventEntry } from "./types/calendar_event_entry.js";
 export type { CalendarEventMarker } from "./types/calendar_event_marker.js";

@@ -11,13 +11,20 @@ import {
   TextPrimitive,
   VectorCanvas,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { formatMediaClock } from "../../video-player/index.js";
+import { BoxStyleResolver, MinimumWidth } from "../../../shared/index.js";
+import { formatMediaClock, formatMediaProgress } from "../../video-player/index.js";
 import { audioPlayerDefaults } from "../constants/audio_player_defaults.js";
 import { AudioPlayerController } from "../controllers/audio_player_controller.js";
 import { AudioPlayerStyleResolver } from "../styles/audio_player_style_resolver.js";
@@ -53,7 +60,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const tactile = useTactileFeedback();
@@ -62,6 +69,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
   const [state, controller] = useMvcController<AudioPlayerState, AudioPlayerController>(
     () =>
       new AudioPlayerController({
+        src,
         durationSec,
         currentTimeSec: controlledTime,
         variant,
@@ -71,6 +79,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
       }),
     (activeController) => {
       activeController.syncOptions({
+        src,
         durationSec,
         currentTimeSec: controlledTime,
         variant,
@@ -150,9 +159,10 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
     [controller],
   );
 
+  const box = useMemo(() => BoxStyleResolver.split(style), [style]);
   const styles = useMemo(
-    () => AudioPlayerStyleResolver.resolve({ tokens, config, scheme, state, style }),
-    [tokens, config, scheme, state, style],
+    () => AudioPlayerStyleResolver.resolve({ tokens, config, scheme, state, style: box.surface }),
+    [tokens, config, scheme, state, box],
   );
 
   const waveformPaths = useMemo(
@@ -198,6 +208,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
       }}
       ref={ref}
       role="region"
+      style={{ borderRadius: box.surface.borderRadius ?? tokens.radii.lg, ...box.outer }}
       tabIndex={0}
       testId={testId}
     >
@@ -205,7 +216,10 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
         currentTime={state.currentTime}
         muted={state.isMuted}
         onEnded={() => {
-          controller.handleEnded(onPlayChange);
+          controller.handleMediaPlayChange(false, onPlayChange);
+        }}
+        onPlayChange={(playing) => {
+          controller.handleMediaPlayChange(playing, onPlayChange);
         }}
         onTimeUpdate={(nextTime) => {
           controller.handleMediaTimeUpdate(nextTime);
@@ -257,7 +271,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                   <Icon
                     color={styles.playIconColor}
                     name={state.playing ? "pause-fill" : "play-fill"}
-                    size={14}
+                    size="sm"
                   />
                 </Box>
               </PressablePrimitive>
@@ -266,6 +280,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
             <Box style={styles.metaColumnStyle}>
               <TextPrimitive
                 as="span"
+                numberOfLines={2}
                 style={styles.titleStyle}
                 testId={testId !== undefined ? `${testId}-title` : undefined}
               >
@@ -274,6 +289,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
               {artist !== undefined ? (
                 <TextPrimitive
                   as="span"
+                  numberOfLines={1}
                   style={styles.artistStyle}
                   testId={testId !== undefined ? `${testId}-artist` : undefined}
                 >
@@ -318,8 +334,9 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
               >
                 <Icon
                   color={styles.muteIconColor}
+                  mirrorInRtl
                   name={state.isMuted ? "volume-mute" : "volume-up"}
-                  size={14}
+                  size="sm"
                 />
               </PressablePrimitive>
             </MotionView>
@@ -340,6 +357,10 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                 controller.setVolumeFocused(shouldShowFocusRing());
               }}
               onKeyDown={(event) => {
+                // A key shows the ring of a slider that a press has focused.
+                if (shouldShowFocusRing()) {
+                  controller.setVolumeFocused(true);
+                }
                 controller.handleVolumeKeyDown(event);
               }}
               onPointerCancel={(event) => {
@@ -429,6 +450,10 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                 controller.setWaveformFocused(shouldShowFocusRing());
               }}
               onKeyDown={(event) => {
+                // A key shows the ring of a slider that a press has focused.
+                if (shouldShowFocusRing()) {
+                  controller.setWaveformFocused(true);
+                }
                 controller.handleSliderKeyDown(event, onSeek);
               }}
               onPointerCancel={(event) => {
@@ -473,6 +498,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                 </Box>
               ) : null}
             </Box>
+            <MinimumWidth width={variant === "compact" ? 160 : 240} />
           </MeasuredView>
 
           <Box
@@ -485,6 +511,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
             <PressablePrimitive
               ariaLabel={state.showRemaining ? "Show elapsed time" : "Show remaining time"}
               ariaPressed={state.showRemaining}
+              expandHitTarget
               onPress={() => {
                 controller.toggleRemainingTime();
               }}
@@ -493,9 +520,12 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
               type="button"
             >
               <TextPrimitive as="span" style={styles.timeTextStyle}>
-                {state.showRemaining
-                  ? `-${formatMediaClock(Math.max(0, state.duration - state.currentTime))} / ${formatMediaClock(state.duration)}`
-                  : `${formatMediaClock(state.currentTime)} / ${formatMediaClock(state.duration)}`}
+                {formatMediaProgress({
+                  currentTime: state.currentTime,
+                  duration: state.duration,
+                  isRemaining: state.showRemaining,
+                  isRtl,
+                })}
               </TextPrimitive>
             </PressablePrimitive>
           </Box>

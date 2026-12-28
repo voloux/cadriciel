@@ -12,6 +12,7 @@ import { ConfigController, ConfigModel, ConfigSchemaModel, configSchema } from "
 
 | Item                    | Role                |
 | ----------------------- | ------------------- |
+| `ColorInputParser`      | Utility             |
 | `ConfigController`      | Controller          |
 | `ConfigModel`           | Model               |
 | `ConfigSchemaModel`     | Model               |
@@ -26,5 +27,5 @@ _Source: `packages/ui/src/config/index.ts`._
 
 ## Responsibilities
 
-- **Architecture and state:** Separates state in `ConfigModel`, `ConfigSchemaModel` and behavior in `ConfigController` under unidirectional `MVC` layer rules.
+- **Architecture and state:** Separates state in `ConfigModel`, `ConfigSchemaModel`, behavior in `ConfigController`, and the notations of colors in `ColorInputParser` under unidirectional `MVC` layer rules.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

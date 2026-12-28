@@ -2,7 +2,7 @@ import { useCallback, useContext, useId, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { usePressMotion, useReducedMotion } from "@voloux/ui/motion";
-import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { Box, Icon } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
   useColorScheme,
@@ -10,11 +10,21 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
+import {
+  BorderStyleResolver,
+  FirstLineStyleResolver,
+  LabeledControl,
+} from "../../../shared/index.js";
+import {
+  FormFieldContext,
+  mergeDescribedBy,
+  useFormFieldChange,
+  useFormFieldValue,
+} from "../../form-field/index.js";
 import { SwitchController } from "../controllers/switch_controller.js";
 import { SwitchMetricsStyleResolver } from "../styles/switch_metrics_style_resolver.js";
 
@@ -48,6 +58,7 @@ export function Switch(props: SwitchProps): ReactElement {
   const size = props.size ?? "md";
   const tone = props.tone ?? "brand";
 
+  const onCheckedChange = useFormFieldChange(props.onCheckedChange);
   const [state, controller] = useMvcController<SwitchState, SwitchController>(
     () => new SwitchController(props.checked ?? props.defaultChecked === true, isControlled),
     (instance) => {
@@ -56,15 +67,15 @@ export function Switch(props: SwitchProps): ReactElement {
         checked: props.checked,
         disabled: isDisabled,
         loading: isLoading,
-        onCheckedChange: props.onCheckedChange,
+        onCheckedChange,
       });
     },
   );
 
   const isChecked = state.checked;
-  const trackBorderInset = 1;
+  useFormFieldValue(isChecked);
   const metrics = useMemo(
-    () => SwitchMetricsStyleResolver.resolve({ tokens, size, borderInset: trackBorderInset }),
+    () => SwitchMetricsStyleResolver.resolve({ tokens, size }),
     [tokens, size],
   );
   const pressMotion = usePressMotion({
@@ -89,8 +100,7 @@ export function Switch(props: SwitchProps): ReactElement {
 
   const handlePress = useCallback((): void => {
     controller.handlePress(triggerImpact);
-    formField?.notifyChange(!state.checked);
-  }, [controller, formField, state.checked, triggerImpact]);
+  }, [controller, triggerImpact]);
 
   const handleTrackPointerDown = useCallback(
     (event: SwitchPointerEvent): void => {
@@ -139,27 +149,27 @@ export function Switch(props: SwitchProps): ReactElement {
 
   const handleBlur = useCallback((): void => {
     controller.handleBlur();
-    formField?.notifyBlur(state.checked);
-  }, [controller, formField, state.checked]);
+    formField?.notifyBlur();
+  }, [controller, formField]);
 
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       display: "inline-flex",
       flexDirection: "row",
-      alignItems: props.description !== undefined ? "flex-start" : "center",
+      alignItems: "flex-start",
       gap: tokens.spacing["2.5"] ?? 10,
       padding: 0,
       margin: 0,
       borderWidth: 0,
       backgroundColor: "transparent",
       textAlign: "start",
-      opacity: isDisabled ? 0.55 : 1,
+      opacity: isDisabled ? config.interaction.disabledOpacity : 1,
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [props.description, props.style, tokens.spacing, isDisabled]);
+  }, [config.interaction.disabledOpacity, props.style, tokens.spacing, isDisabled]);
 
   const descriptionId = mergeDescribedBy(
     props.ariaDescribedBy ?? (props.description !== undefined ? generatedDescriptionId : undefined),
@@ -171,8 +181,14 @@ export function Switch(props: SwitchProps): ReactElement {
   const thumbTransformOrigin = (visualChecked ? !isRtl : isRtl) ? "right center" : "left center";
 
   const uncheckedTrackBg = state.hovered
-    ? schemeTokens.ramps.neutral.step5
-    : schemeTokens.ramps.neutral.step4;
+    ? TonalFillResolver.resolve(schemeTokens, "strong")
+    : TonalFillResolver.resolve(schemeTokens, "medium");
+
+  // The thumb is light in both schemes: a dark one would look like a hole in a dark track.
+  const uncheckedThumb =
+    scheme === "dark"
+      ? { background: schemeTokens.foreground, icon: schemeTokens.ramps.neutral.step6 }
+      : { background: schemeTokens.ramps.neutral.step1, icon: schemeTokens.foregroundMuted };
 
   const switchShape = props.shape ?? config.defaults.switch.shape;
   let trackRadius = tokens.radii.full;
@@ -185,34 +201,35 @@ export function Switch(props: SwitchProps): ReactElement {
     thumbRadius = 0;
   }
 
-  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const firstLineHeight =
+    props.label === undefined ? tokens.typography.sm.lineHeight : metrics.lineHeight;
 
   return (
-    <PressablePrimitive
+    <LabeledControl
       ariaChecked={isChecked}
       ariaDescribedBy={descriptionId}
       ariaErrorMessage={isInvalid ? formField.errorId : undefined}
       ariaInvalid={isInvalid ? true : undefined}
       ariaLabel={props.ariaLabel}
       ariaRequired={isRequired ? true : undefined}
+      description={props.description}
+      descriptionId={generatedDescriptionId}
       disabled={isEffectivelyDisabled}
       id={props.id ?? formField?.fieldId}
+      label={props.label}
+      labelSize={metrics}
       onBlur={handleBlur}
       onFocus={handleFocus}
       onHoverIn={handleHoverIn}
       onHoverOut={handleHoverOut}
-      onKeyDown={() => {
-        controller.clearPressSuppression();
-      }}
       onPress={handlePress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       ref={props.ref}
       role="switch"
       style={rootStyle}
-      suppressDefaultFocusRing
       testId={props.testId}
-      type="button"
+      textStyle={FirstLineStyleResolver.resolveText(firstLineHeight, metrics.trackHeight)}
     >
       <Box
         as="span"
@@ -222,6 +239,7 @@ export function Switch(props: SwitchProps): ReactElement {
         onPointerMove={handleTrackPointerMove}
         onPointerUp={handleTrackPointerEnd}
         style={{
+          position: "relative",
           display: "inline-flex",
           flexShrink: 0,
           touchAction: dragEnabled ? "none" : undefined,
@@ -241,11 +259,17 @@ export function Switch(props: SwitchProps): ReactElement {
             height: metrics.trackHeight,
             boxSizing: "border-box",
             flexShrink: 0,
-            marginTop: props.description !== undefined ? 2 : 0,
-            borderWidth: trackBorderInset,
+            ...(props.label !== undefined || props.description !== undefined
+              ? FirstLineStyleResolver.resolveShape(firstLineHeight, metrics.trackHeight)
+              : undefined),
+            borderWidth: metrics.trackBorderWidth,
             borderStyle: "solid",
-            borderColor: visualChecked ? "transparent" : schemeTokens.ramps.neutral.step6,
+            borderColor: visualChecked
+              ? BorderStyleResolver.resolveColor(tokens, schemeTokens, "transparent")
+              : BorderStyleResolver.resolveControlColor(tokens, schemeTokens),
             backgroundColor: visualChecked ? undefined : uncheckedTrackBg,
+            // The whole control is already faded when disabled.
+            opacity: 1,
             transition: reducedMotion
               ? undefined
               : "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
@@ -267,7 +291,7 @@ export function Switch(props: SwitchProps): ReactElement {
               boxSizing: "border-box",
               backgroundColor: visualChecked
                 ? schemeTokens.ramps[tone].onSolid
-                : schemeTokens.ramps.neutral.step1,
+                : uncheckedThumb.background,
               boxShadow:
                 config.surface.elevation.model === "none" ||
                 config.surface.elevation.model === "hover-lift"
@@ -293,9 +317,7 @@ export function Switch(props: SwitchProps): ReactElement {
                 }}
               >
                 <Icon
-                  color={
-                    visualChecked ? schemeTokens.ramps[tone].step9 : schemeTokens.foregroundMuted
-                  }
+                  color={visualChecked ? schemeTokens.ramps[tone].step9 : uncheckedThumb.icon}
                   name="arrow-clockwise"
                   size={metrics.iconSize}
                 />
@@ -304,42 +326,6 @@ export function Switch(props: SwitchProps): ReactElement {
           </Box>
         </SurfaceFrame>
       </Box>
-
-      {props.label !== undefined || props.description !== undefined ? (
-        <Box
-          as="span"
-          style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["0.5"] ?? 2 }}
-        >
-          {props.label !== undefined ? (
-            <TextPrimitive
-              as="span"
-              style={{
-                fontFamily,
-                fontSize: metrics.fontSize,
-                lineHeight: `${String(metrics.lineHeight)}px`,
-                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                color: schemeTokens.foreground,
-              }}
-            >
-              {props.label}
-            </TextPrimitive>
-          ) : null}
-          {props.description !== undefined ? (
-            <TextPrimitive
-              as="span"
-              id={generatedDescriptionId}
-              style={{
-                fontFamily,
-                fontSize: tokens.typography.sm.fontSize,
-                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                color: schemeTokens.foregroundMuted,
-              }}
-            >
-              {props.description}
-            </TextPrimitive>
-          ) : null}
-        </Box>
-      ) : null}
-    </PressablePrimitive>
+    </LabeledControl>
   );
 }

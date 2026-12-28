@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 
-import { Stack, Switch, Text } from "@voloux/ui";
+import { Stack, Switch, Text, VolouxProvider } from "@voloux/ui";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
@@ -158,7 +158,7 @@ export const ControlledState: Story = {
 export const RtlDirection: Story = {
   name: "RTL Direction",
   render: () => (
-    <div dir="rtl">
+    <VolouxProvider config={{ layout: { direction: "rtl" } }}>
       <Stack gap="4">
         <Switch
           defaultChecked
@@ -172,7 +172,7 @@ export const RtlDirection: Story = {
           tone="brand"
         />
       </Stack>
-    </div>
+    </VolouxProvider>
   ),
 };
 

@@ -1,13 +1,17 @@
-import { BaseController, WebStyleNormalizer } from "@voloux/ui/core";
-import { ColorSpaceController } from "@voloux/ui/tokens";
+import { BaseController, NativeGradientReader, WebStyleNormalizer } from "@voloux/ui/core";
+import { ColorSpaceController, TonalFillResolver } from "@voloux/ui/tokens";
 
+import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
 import { SurfaceRecipeController } from "../../../controllers/surface_recipe_controller.js";
+import { BackdropColorResolver } from "../../../utils/backdrop_color_resolver.js";
+import { FocusRingShadowResolver } from "../../../utils/focus_ring_shadow_resolver.js";
 import { NativeSurfaceStyleNormalizer } from "../../../utils/native_surface_style_normalizer.js";
 import { SurfaceFrameModel } from "../models/surface_frame_model.js";
 
 import type { CSSProperties } from "react";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
+import type { NativeFlow } from "@voloux/ui/core";
 import type { CompiledTokenSet, SchemeTokenSet, SemanticTone } from "@voloux/ui/tokens";
 
 import type { SurfaceCoordinates } from "../../../types/surface_coordinates.js";
@@ -15,6 +19,7 @@ import type { SurfaceEmphasis } from "../../../types/surface_emphasis.js";
 import type { SurfaceInteractionState } from "../../../types/surface_interaction_state.js";
 import type { SurfaceRecipe } from "../../../types/surface_recipe.js";
 import type { PendingPointerVars } from "../types/pending_pointer_vars.js";
+import type { SurfaceContentVarsInput } from "../types/surface_content_vars_input.js";
 import type { SurfaceFrameProps } from "../types/surface_frame_props.js";
 import type { SurfaceFrameState } from "../types/surface_frame_state.js";
 
@@ -36,6 +41,11 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
 
   static resolveRecipe(tokens: CompiledTokenSet, coords: SurfaceCoordinates): SurfaceRecipe {
     return SurfaceRecipeController.resolve(tokens, coords);
+  }
+
+  /** Whether a surface shows what is behind it, blurred. */
+  static isGlass(style: CSSProperties): boolean {
+    return style.backdropFilter !== undefined && style.backdropFilter !== "none";
   }
 
   static buildWebSurfaceStyle(
@@ -80,16 +90,16 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
         : recipe.specularGradient;
     }
 
-    const combinedShadow = SurfaceFrameController.#combineShadows(
-      recipe.boxShadow,
-      recipe.fresnelRimGradient,
-      recipe.focusRingShadow,
-    );
-    if (combinedShadow !== undefined) {
-      style.boxShadow = combinedShadow;
+    const boxShadow = SurfaceFrameController.#resolveShadow(recipe, extraStyle?.boxShadow);
+    if (boxShadow !== undefined) {
+      style.boxShadow = boxShadow;
     }
 
-    const transition = SurfaceFrameController.#buildTransition(motion, suppressTransform);
+    const transition = SurfaceFrameController.#buildTransition(
+      motion,
+      suppressTransform,
+      recipe.backdropBlur > 0,
+    );
     if (transition !== undefined) {
       style.transition = transition;
     }
@@ -121,7 +131,10 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
 
     if (extraStyle !== undefined) {
       const baseBgImage = style.backgroundImage;
-      const merged = SurfaceFrameController.#assignDefinedEntries(style, extraStyle);
+      const merged: CSSProperties = WebStyleNormalizer.layer(
+        style,
+        extraStyle.boxShadow === undefined ? extraStyle : { ...extraStyle, boxShadow },
+      );
       if (
         typeof baseBgImage === "string" &&
         baseBgImage.length > 0 &&
@@ -135,6 +148,55 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
       return WebStyleNormalizer.normalize(merged);
     }
     return WebStyleNormalizer.normalize(style);
+  }
+
+  /** Adds a configured fill and its ink below the caller's own style, which still wins. */
+  static withFill(
+    style: SurfaceFrameProps["style"],
+    fill: string | undefined,
+    ink: string | undefined,
+  ): SurfaceFrameProps["style"] {
+    if (fill === undefined) {
+      return style;
+    }
+    return { backgroundColor: fill, ...(ink === undefined ? {} : { color: ink }), ...style };
+  }
+
+  /**
+   * Custom properties a surface publishes for its content: its own color, which separates nested
+   * focus rings from the element they surround, neutral fills that stand out from that color, and
+   * the full color set when the surface needs its own theme.
+   */
+  static buildContentVars(input: SurfaceContentVarsInput): CSSProperties {
+    const { fill, backdrop, contentTokens, activeTokens, contrast } = input;
+    const vars = contentTokens === null ? {} : SurfaceContentController.buildCssVars(contentTokens);
+    if (fill === undefined || fill === "transparent") {
+      return vars;
+    }
+    return Object.assign(
+      vars,
+      TonalFillResolver.buildCssVars(contentTokens ?? activeTokens, backdrop, contrast),
+      { [BackdropColorResolver.CSS_VAR]: backdrop },
+    );
+  }
+
+  /**
+   * The custom properties that the style of a frame reads on React Native. Like on the web, the
+   * frame's own ones win over those of the surface around it.
+   */
+  static resolveNativeVariables(
+    surfaceVariables: Readonly<Record<string, string>>,
+    input: Omit<SurfaceContentVarsInput, "contentTokens">,
+  ): Readonly<Record<string, string>> {
+    const { fill, backdrop, activeTokens, contrast } = input;
+    if (fill === undefined || fill === "transparent") {
+      return surfaceVariables;
+    }
+    return {
+      ...surfaceVariables,
+      ...TonalFillResolver.buildCssVars(activeTokens, backdrop, contrast),
+      [BackdropColorResolver.CSS_VAR]: backdrop,
+    };
   }
 
   static buildNoiseStyle(recipe: SurfaceRecipe): CSSProperties | null {
@@ -306,6 +368,9 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
     suppressTransform: boolean,
     extraStyle: SurfaceFrameProps["style"],
     hairlineWidth: number,
+    surfaceVariables?: Readonly<Record<string, string>>,
+    flow?: NativeFlow,
+    canDrawBoxShadow = false,
   ): Record<string, unknown> {
     const style: Record<string, unknown> = {
       position: "relative",
@@ -316,6 +381,11 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
       borderRadius: recipe.borderRadius,
     };
 
+    const gradient = NativeGradientReader.read(recipe.specularGradient);
+    if (gradient !== undefined) {
+      style.experimental_backgroundImage = gradient;
+    }
+
     if (padding !== undefined) {
       style.padding = padding;
     }
@@ -325,12 +395,12 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
       style.borderColor = recipe.borderColor;
     }
 
-    if (focused === true || state === "focus") {
+    if (!canDrawBoxShadow && (focused === true || state === "focus")) {
       style.borderColor = activeTokens.focusRing;
       style.borderWidth = Math.max(2, config.interaction.focusRing.width);
     }
 
-    if (recipe.elevationShadowOpacity > 0) {
+    if (!canDrawBoxShadow && recipe.elevationShadowOpacity > 0) {
       style.shadowColor = SurfaceFrameController.resolveNativeShadowColor(
         config,
         activeTokens,
@@ -366,29 +436,23 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
       style.opacity = recipe.opacity;
     }
 
-    if (extraStyle !== undefined) {
-      const normalizedExtra = NativeSurfaceStyleNormalizer.normalize(extraStyle);
-      return { ...style, ...normalizedExtra };
-    }
-    return style;
+    const boxShadow = canDrawBoxShadow
+      ? SurfaceFrameController.#resolveShadow(recipe, extraStyle?.boxShadow)
+      : undefined;
+    const webStyle = boxShadow === undefined ? extraStyle : { ...extraStyle, boxShadow };
+    return webStyle === undefined
+      ? style
+      : { ...style, ...NativeSurfaceStyleNormalizer.normalize(webStyle, surfaceVariables, flow) };
   }
 
-  static #combineShadows(
-    boxShadow: string,
-    fresnelRimShadow: string | null,
-    focusRingShadow: string | null,
-  ): string | undefined {
-    const parts: string[] = [];
-    if (focusRingShadow !== null && focusRingShadow.length > 0) {
-      parts.push(focusRingShadow);
-    }
-    if (fresnelRimShadow !== null && fresnelRimShadow.length > 0) {
-      parts.push(fresnelRimShadow);
-    }
-    if (boxShadow !== "none" && boxShadow.length > 0) {
-      parts.push(boxShadow);
-    }
-    return parts.length > 0 ? parts.join(", ") : undefined;
+  /** A shadow that an app gives replaces all but the focus ring. */
+  static #resolveShadow(recipe: SurfaceRecipe, given: unknown): string | undefined {
+    const { boxShadow, focusRingShadow, fresnelRimGradient } = recipe;
+    const own = [fresnelRimGradient, boxShadow]
+      .filter((part) => part !== null && part !== "" && part !== "none")
+      .join(", ");
+    const shadow = typeof given === "string" ? given : own;
+    return FocusRingShadowResolver.layer(focusRingShadow, shadow === "" ? undefined : shadow);
   }
 
   static #buildNoiseSvgDataUri(grainScale: number): string {
@@ -400,14 +464,17 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
   static #buildTransition(
     motion: ResolvedVolouxConfig["motion"],
     suppressTransform: boolean,
+    isBlurred: boolean,
   ): string | undefined {
     if (motion.reducedMotion === "instant" || motion.durationScale <= 0) {
       return undefined;
     }
     const baseTiming = "var(--vx-motion-duration-base) var(--vx-motion-ease-standard)";
-    const nonSpatial = suppressTransform
-      ? ["background-color", "border-color", "box-shadow", "backdrop-filter"]
-      : ["background-color", "border-color", "box-shadow", "opacity", "backdrop-filter"];
+    // The box that moves a pressed control fades with it, except around glass.
+    const nonSpatial =
+      suppressTransform && !isBlurred
+        ? ["background-color", "border-color", "box-shadow", "backdrop-filter"]
+        : ["background-color", "border-color", "box-shadow", "opacity", "backdrop-filter"];
     const parts = nonSpatial.map((prop) => `${prop} ${baseTiming}`);
     if (!suppressTransform) {
       parts.push(
@@ -415,20 +482,6 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
       );
     }
     return parts.join(", ");
-  }
-
-  static #assignDefinedEntries(
-    target: CSSProperties,
-    extraStyle: CSSProperties | Record<string, unknown>,
-  ): CSSProperties {
-    const definedEntries: Record<string, unknown> = {};
-    const entries: ReadonlyArray<readonly [string, unknown]> = Object.entries(extraStyle);
-    for (const [key, value] of entries) {
-      if (value !== undefined) {
-        definedEntries[key] = value;
-      }
-    }
-    return Object.assign(target, definedEntries);
   }
 
   handlePointerEnter(

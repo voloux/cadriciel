@@ -1,9 +1,13 @@
 import { useCallback, useContext, useMemo, useRef } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { NativeScrollStyleResolver, useMvcController } from "@voloux/ui/core";
 
 import { ConcentricRadiusContext } from "../../../context/concentric_radius_context.js";
+import { SurfaceBackdropContext } from "../../../context/surface_backdrop_context.js";
+import { VolouxContext } from "../../../context/voloux_context.js";
+import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
 import { useVolouxContext } from "../../../hooks/use-voloux-context/index.js";
+import { BackdropColorResolver } from "../../../utils/backdrop_color_resolver.js";
 import { SurfaceFrameController } from "../controllers/surface_frame_controller.js";
 
 import type { PointerEvent, ReactElement } from "react";
@@ -12,8 +16,10 @@ import type { SurfaceFrameProps } from "../types/surface_frame_props.js";
 import type { SurfaceFrameState } from "../types/surface_frame_state.js";
 
 export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
-  const { config, tokens, scheme, reducedTransparency } = useVolouxContext();
+  const context = useVolouxContext();
+  const { activeTokens, config, tokens, scheme, reducedTransparency } = context;
   const parentRadius = useContext(ConcentricRadiusContext);
+  const behind = useContext(SurfaceBackdropContext) ?? activeTokens.canvas;
   const [frameState, frameController] = useMvcController<SurfaceFrameState, SurfaceFrameController>(
     () => new SurfaceFrameController(),
   );
@@ -23,6 +29,17 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
   const tone = props.tone ?? "neutral";
   const state = props.state ?? "rest";
   const suppressTransform = props.suppressTransform === true;
+  const { fill } = props;
+  const contentContext = SurfaceContentController.resolveContext(context, {
+    tier,
+    emphasis,
+    tone,
+    selected: props.selected === true || state === "selected",
+    fill,
+    backdrop: behind,
+  });
+  const contentTokens = contentContext === context ? null : contentContext.activeTokens;
+  const emitsContentVars = props.emitContentVars !== false;
 
   const showSpotlight =
     config.surface.refraction.specularIntensity > 0 &&
@@ -107,6 +124,10 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
         focused: props.focused,
         invalid: props.invalid,
         selected: props.selected,
+        elevated: props.elevated,
+        backdrop: behind,
+        distinct: props.distinct,
+        opaque: props.opaque,
         scheme,
         reducedTransparency,
         pointerAngle: props.pointerAngle,
@@ -123,6 +144,10 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       props.focused,
       props.invalid,
       props.selected,
+      props.elevated,
+      behind,
+      props.distinct,
+      props.opaque,
       scheme,
       reducedTransparency,
       props.pointerAngle,
@@ -132,7 +157,9 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
     ],
   );
 
-  const computedStyle = useMemo(
+  const fillInk =
+    fill !== undefined && contentTokens !== null ? contentTokens.foreground : undefined;
+  const surfaceStyle = useMemo(
     () =>
       SurfaceFrameController.buildWebSurfaceStyle(
         recipe,
@@ -142,7 +169,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
         suppressTransform,
         enableTilt,
         useCssPointerAngle,
-        props.style,
+        SurfaceFrameController.withFill(props.style, fill, fillInk),
       ),
     [
       recipe,
@@ -153,7 +180,32 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       enableTilt,
       useCssPointerAngle,
       props.style,
+      fill,
+      fillInk,
     ],
+  );
+
+  const contentBackdrop = useMemo(
+    () => BackdropColorResolver.flatten(surfaceStyle.backgroundColor, behind),
+    [surfaceStyle.backgroundColor, behind],
+  );
+
+  const { contrast } = config.color;
+  const computedStyle = useMemo(
+    () =>
+      emitsContentVars
+        ? {
+            ...SurfaceFrameController.buildContentVars({
+              fill: surfaceStyle.backgroundColor,
+              backdrop: contentBackdrop,
+              activeTokens,
+              contentTokens,
+              contrast,
+            }),
+            ...surfaceStyle,
+          }
+        : surfaceStyle,
+    [emitsContentVars, surfaceStyle, contentBackdrop, activeTokens, contentTokens, contrast],
   );
 
   const noiseStyle = useMemo(() => SurfaceFrameController.buildNoiseStyle(recipe), [recipe]);
@@ -193,6 +245,8 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
   );
 
   const Tag = props.as ?? "div";
+  const isScroller = NativeScrollStyleResolver.resolveAxis(props.style ?? {}) !== undefined;
+  const isFocusable = props.tabIndex !== undefined || isScroller;
   const hasOverlays = noiseStyle !== null || spotlightStyle !== null || sheenStyle !== null;
 
   return (
@@ -206,8 +260,14 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       className={props.className}
       data-testid={props.testID}
       data-vx-emphasis={emphasis}
+      data-vx-focus-ring={isFocusable ? "outside" : undefined}
+      data-vx-glass={SurfaceFrameController.isGlass(surfaceStyle) ? "true" : undefined}
       data-vx-inner-radius={String(recipe.innerRadius)}
       data-vx-radius={String(recipe.borderRadius)}
+      data-vx-scroll-column={
+        NativeScrollStyleResolver.isScrollingColumn(props.style ?? {}) ? "true" : undefined
+      }
+      data-vx-scrollbar={isScroller ? config.layout.scrollbar : undefined}
       data-vx-state={state}
       data-vx-surface={tier}
       id={props.id}
@@ -216,6 +276,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       onPointerMove={trackPointer ? handlePointerMove : undefined}
       role={props.role}
       style={computedStyle}
+      tabIndex={props.tabIndex}
     >
       {hasOverlays ? (
         <span
@@ -234,7 +295,11 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
           ) : null}
         </span>
       ) : null}
-      <ConcentricRadiusContext value={recipe.innerRadius}>{props.children}</ConcentricRadiusContext>
+      <VolouxContext value={contentContext}>
+        <ConcentricRadiusContext value={recipe.innerRadius}>
+          <SurfaceBackdropContext value={contentBackdrop}>{props.children}</SurfaceBackdropContext>
+        </ConcentricRadiusContext>
+      </VolouxContext>
     </Tag>
   );
 }

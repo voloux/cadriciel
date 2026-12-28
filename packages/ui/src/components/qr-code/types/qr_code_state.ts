@@ -10,6 +10,8 @@ export interface QrCodeState extends PresentationState {
   readonly resolvedCorrection: QrErrorCorrection | null;
   readonly isOverCapacity: boolean;
   readonly showLogo: boolean;
+  /** Side of the logo as a share of the whole code. */
+  readonly logoShare: number;
   readonly foregroundColor: string;
   readonly backgroundColor: string;
   readonly resolvedAriaLabel: string;

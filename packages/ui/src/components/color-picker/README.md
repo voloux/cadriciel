@@ -40,5 +40,7 @@ _Source: `packages/ui/src/components/color-picker/types/color_picker_props.ts`._
 
 - **Architecture and state:** Separates state in `ColorPickerModel` and behavior in `ColorPickerController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.color.contrast`, `config.defaults.input`, `config.interaction.focusRing`, `config.typography.fontFamily`, `config.typography.roles`, `config.typography.weights` from the active `VolouxProvider` context.
+- **Choosing colors:** Every slider keeps its place while the color passes grey, white, or black, which tell no hue, and the chroma slider returns to the chosen strength once a hue can show it again. The hue of a grey can be chosen in advance. `onChange` reports a color only when it differs from the one before.
+- **Notations:** `value`, `defaultValue`, and the text box take hex colors with or without `#`, `rgb()`, `hsl()`, and `oklch()`. Colors are reported as lower-case hex with six digits, or eight when they are translucent. Without `showAlpha`, a typed color is taken without its alpha. An empty or unknown `value` shows the default color.
 - **Accessibility and keyboard support:** Automatically exposes `role="group"`, `role="slider"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

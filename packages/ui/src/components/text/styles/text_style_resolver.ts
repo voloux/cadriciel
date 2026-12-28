@@ -1,6 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, UiLabelStyleResolver } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet, SemanticTone } from "@voloux/ui/tokens";
@@ -39,8 +39,9 @@ export class TextStyleResolver extends BaseStyleResolver<TextStyleInput, TextSty
       state.variant === "label" || state.variant === "overline"
         ? config.typography.roles.ui
         : config.typography.roles.body;
-    const letterSpacing =
-      state.variant === "overline" ? scale.letterSpacing + 0.08 : scale.letterSpacing;
+    const isUppercase =
+      state.variant === "overline" && config.typography.overlineTransform === "uppercase";
+    const letterSpacing = isUppercase ? scale.letterSpacing + 0.08 : scale.letterSpacing;
     const fontFamily = config.typography.fontFamily[fontRole].join(", ");
 
     const baseStyle: PrimitiveStyle = {
@@ -53,7 +54,7 @@ export class TextStyleResolver extends BaseStyleResolver<TextStyleInput, TextSty
       fontVariantNumeric: useTabular ? "tabular-nums" : explicitProportional,
       color,
       textAlign: align,
-      textTransform: state.variant === "overline" ? "uppercase" : undefined,
+      textTransform: isUppercase ? "uppercase" : undefined,
     };
 
     const textStyle: PrimitiveStyle = style === undefined ? baseStyle : { ...baseStyle, ...style };
@@ -100,6 +101,7 @@ export class TextStyleResolver extends BaseStyleResolver<TextStyleInput, TextSty
       fontFamily: toggleFontFamily,
       fontSize: toggleFontSize,
       lineHeight: toggleLineHeight,
+      ...UiLabelStyleResolver.resolveButton(config),
     };
 
     const containerStyle: PrimitiveStyle = {

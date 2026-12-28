@@ -1,17 +1,36 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { NestedEventGuard, useMvcController, isBrowserShortcut } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextInputPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { InputSurfaceStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
-import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
+import {
+  ButtonRadiusResolver,
+  FieldPressController,
+  FieldReachStyleResolver,
+  InputSurfaceStyleResolver,
+  PaintStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
+import {
+  FormFieldContext,
+  mergeDescribedBy,
+  useFormFieldChange,
+  useFormFieldValue,
+} from "../../form-field/index.js";
 import { NumberInputController } from "../controllers/number_input_controller.js";
 
 import type { ReactElement } from "react";
@@ -43,6 +62,14 @@ export function NumberInput(props: NumberInputProps): ReactElement {
     props.shape !== undefined,
   );
   const isInvalid = props.invalid === true || formField?.invalid === true;
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isReadOnly = props.readOnly === true;
   const isRequired = props.required === true || formField?.required === true;
@@ -62,6 +89,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
   const holdStartedRef = useRef(false);
   const tactile = useTactileFeedback();
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<NumberInputState, NumberInputController>(
     () =>
       new NumberInputController(
@@ -84,7 +112,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
         disabled: isDisabled,
         readOnly: isReadOnly,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onFocus: props.onFocus,
         onBlur: props.onBlur,
       });
@@ -93,6 +121,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
 
   const currentNumber = state.value;
   const { focused } = state;
+  useFormFieldValue(currentNumber, focused);
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
@@ -152,10 +181,9 @@ export function NumberInput(props: NumberInputProps): ReactElement {
 
   const commitValue = useCallback(
     (nextRaw: number): void => {
-      const committed = controller.commitValue(nextRaw);
-      formField?.notifyChange(committed);
+      controller.commitValue(nextRaw);
     },
-    [controller, formField],
+    [controller],
   );
 
   const scrubEnabled =
@@ -272,9 +300,8 @@ export function NumberInput(props: NumberInputProps): ReactElement {
   const handleChangeText = useCallback(
     (nextText: string): void => {
       controller.handleChangeText(nextText);
-      formField?.notifyChange(controller.getState().value);
     },
-    [controller, formField],
+    [controller],
   );
 
   const handleKeyDown = useCallback(
@@ -283,7 +310,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
       readonly shiftKey: boolean;
       readonly preventDefault: () => void;
     }): void => {
-      if (isDisabled || isReadOnly) {
+      if (isDisabled || isReadOnly || isBrowserShortcut(event)) {
         return;
       }
       if (event.key === "ArrowUp") {
@@ -326,8 +353,8 @@ export function NumberInput(props: NumberInputProps): ReactElement {
   }, [controller]);
 
   const handleBlur = useCallback((): void => {
-    controller.handleBlur();
-    formField?.notifyBlur(controller.getState().value);
+    controller.handleBlur(inputNodeRef.current);
+    formField?.notifyBlur();
   }, [controller, formField]);
 
   const handlePointerEnter = useCallback((): void => {
@@ -355,8 +382,11 @@ export function NumberInput(props: NumberInputProps): ReactElement {
     rollAnimation =
       "vx-slide-down var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
   }
+  // Grouping signs would get in the way of typing, and years and codes are not grouped either.
+  const isGrouped = props.locale !== undefined && !focused;
   const displayValue =
-    state.draftText ?? NumberInputController.formatDisplay(currentNumber, precision, props.locale);
+    state.draftText ??
+    NumberInputController.formatDisplay(currentNumber, precision, activeLocale, isGrouped);
   const canDecrement = controller.canDecrement();
   const canIncrement = controller.canIncrement();
 
@@ -382,11 +412,8 @@ export function NumberInput(props: NumberInputProps): ReactElement {
 
   const rootStyle = useMemo<PrimitiveStyle>(() => {
     const base: PrimitiveStyle = { display: "inline-flex", width: "100%", boxSizing: "border-box" };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [props.style]);
+    return { ...base, ...given.outer };
+  }, [given.outer]);
 
   return (
     <Box
@@ -398,9 +425,11 @@ export function NumberInput(props: NumberInputProps): ReactElement {
     >
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={inputRadius}
+        ref={FieldPressController.observe}
         state={surfaceState}
         style={{
           display: "flex",
@@ -412,6 +441,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
           width: "100%",
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           fontVariantNumeric: "tabular-nums",
           animation: activeShake,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
@@ -420,6 +450,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}
@@ -485,18 +516,18 @@ export function NumberInput(props: NumberInputProps): ReactElement {
               width: stepperButtonSize,
               height: stepperButtonSize,
               borderWidth: 0,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               backgroundColor:
-                decHovered && canDecrement ? schemeTokens.ramps.neutral.step3 : "transparent",
-              color: canDecrement ? schemeTokens.foreground : schemeTokens.foregroundMuted,
+                decHovered && canDecrement ? TonalFillResolver.resolve(fieldTokens) : "transparent",
+              color: canDecrement ? fieldTokens.foreground : fieldTokens.foregroundMuted,
               boxShadow: decFocused
                 ? SurfaceEffectsResolver.resolveFocusRingShadow(
                     config.interaction.focusRing,
-                    schemeTokens,
+                    fieldTokens,
                   )
                 : undefined,
               outline: "none",
-              opacity: canDecrement ? 1 : 0.4,
+              opacity: canDecrement || isDisabled ? 1 : config.interaction.disabledOpacity,
               cursor: canDecrement ? "pointer" : "not-allowed",
               flexShrink: 0,
               transition: reducedMotion
@@ -507,13 +538,14 @@ export function NumberInput(props: NumberInputProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-decrement` : undefined}
             type="button"
           >
-            <Icon name="dash-lg" size={14} />
+            <Icon name="dash-lg" size="sm" />
           </PressablePrimitive>
         </MotionView>
 
         {scrubEnabled ? (
           <Box
             ariaHidden
+            dataAttributes={NestedEventGuard.PRESS_AREA}
             onLostPointerCapture={(event) => {
               scrub.handlers.onLostPointerCapture(NumberInputController.toScrubEvent(event));
             }}
@@ -534,41 +566,35 @@ export function NumberInput(props: NumberInputProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: 2,
-              paddingInline: 4,
+              paddingInline: tokens.spacing["1"] ?? 4,
               height: stepperButtonSize,
               cursor: "ew-resize",
               touchAction: "none",
               userSelect: "none",
               flexShrink: 0,
-              opacity: scrub.isScrubbing ? 1 : 0.55,
             }}
             testId={props.testId !== undefined ? `${props.testId}-scrub` : undefined}
           >
-            <Box
-              style={{
-                width: 2,
-                height: 10,
-                borderRadius: 1,
-                backgroundColor: scrub.isScrubbing
-                  ? schemeTokens.ramps.brand.step9
-                  : schemeTokens.foregroundMuted,
-              }}
-            />
-            <Box
-              style={{
-                width: 2,
-                height: 10,
-                borderRadius: 1,
-                backgroundColor: scrub.isScrubbing
-                  ? schemeTokens.ramps.brand.step9
-                  : schemeTokens.foregroundMuted,
-              }}
+            <Icon
+              color={
+                scrub.isScrubbing ? fieldTokens.ramps.brand.step11 : fieldTokens.foregroundMuted
+              }
+              name="arrows"
+              size="sm"
             />
           </Box>
         ) : null}
 
-        <Box style={{ flexGrow: 1, minWidth: 0, overflow: "hidden" }}>
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            flexGrow: 1,
+            minWidth: 0,
+            overflow: "hidden",
+            ...FieldReachStyleResolver.resolveBox(),
+          }}
+        >
           <TextInputPrimitive
             ariaDescribedBy={describedBy}
             ariaErrorMessage={isInvalid ? formField?.errorId : undefined}
@@ -589,12 +615,13 @@ export function NumberInput(props: NumberInputProps): ReactElement {
             ref={assignInputRef}
             role="spinbutton"
             style={{
+              flexGrow: 1,
               width: "100%",
               minWidth: 0,
               borderWidth: 0,
               outline: "none",
               backgroundColor: "transparent",
-              color: schemeTokens.foreground,
+              color: fieldTokens.foreground,
               fontFamily,
               fontSize: inputFontSize,
               lineHeight: `${String(inputLineHeight)}px`,
@@ -670,18 +697,18 @@ export function NumberInput(props: NumberInputProps): ReactElement {
               width: stepperButtonSize,
               height: stepperButtonSize,
               borderWidth: 0,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               backgroundColor:
-                incHovered && canIncrement ? schemeTokens.ramps.neutral.step3 : "transparent",
-              color: canIncrement ? schemeTokens.foreground : schemeTokens.foregroundMuted,
+                incHovered && canIncrement ? TonalFillResolver.resolve(fieldTokens) : "transparent",
+              color: canIncrement ? fieldTokens.foreground : fieldTokens.foregroundMuted,
               boxShadow: incFocused
                 ? SurfaceEffectsResolver.resolveFocusRingShadow(
                     config.interaction.focusRing,
-                    schemeTokens,
+                    fieldTokens,
                   )
                 : undefined,
               outline: "none",
-              opacity: canIncrement ? 1 : 0.4,
+              opacity: canIncrement || isDisabled ? 1 : config.interaction.disabledOpacity,
               cursor: canIncrement ? "pointer" : "not-allowed",
               flexShrink: 0,
               transition: reducedMotion
@@ -692,7 +719,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-increment` : undefined}
             type="button"
           >
-            <Icon name="plus-lg" size={14} />
+            <Icon name="plus-lg" size="sm" />
           </PressablePrimitive>
         </MotionView>
       </SurfaceFrame>

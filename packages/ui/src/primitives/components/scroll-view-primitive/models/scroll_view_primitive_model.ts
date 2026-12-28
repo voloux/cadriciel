@@ -58,6 +58,20 @@ export class ScrollViewPrimitiveModel extends BaseModel<ScrollViewPrimitiveState
     return scrollbar === "hidden" ? false : (showScrollIndicator ?? true);
   }
 
+  /** Of two nested scroll views each only knows its own way. The other one keeps its last values. */
+  static mergeMetrics(
+    known: ScrollMetrics | null,
+    metrics: ScrollMetrics,
+    axis: "horizontal" | "vertical",
+  ): ScrollMetrics {
+    if (known === null) {
+      return metrics;
+    }
+    const { offsetX, contentWidth, viewportWidth } = axis === "horizontal" ? metrics : known;
+    const { offsetY, contentHeight, viewportHeight } = axis === "vertical" ? metrics : known;
+    return { offsetX, offsetY, contentWidth, contentHeight, viewportWidth, viewportHeight };
+  }
+
   setMetrics(metrics: ScrollMetrics): void {
     this.syncStateSilent((prev) => (prev.metrics === metrics ? prev : { metrics }));
   }

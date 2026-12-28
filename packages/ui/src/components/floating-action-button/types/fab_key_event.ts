@@ -1,5 +1,6 @@
-export interface FabKeyEvent {
-  readonly key: string;
-  readonly preventDefault: () => void;
-  readonly stopPropagation: () => void;
-}
+import type { PrimitiveKeyEvent } from "@voloux/ui/primitives";
+
+export type FabKeyEvent = Pick<
+  PrimitiveKeyEvent,
+  "altKey" | "ctrlKey" | "key" | "metaKey" | "preventDefault" | "stopPropagation"
+>;

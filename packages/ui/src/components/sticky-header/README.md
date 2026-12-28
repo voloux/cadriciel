@@ -28,7 +28,7 @@ export function Example() {
 | `safeArea`       | `boolean`                    | `undefined` | Wraps layout edges with safe-area insets when enabled                    |
 | `pinnedEmphasis` | `SurfaceEmphasis`            | `undefined` | Configures pinned emphasis behavior                                      |
 | `pinnedTier`     | `SurfaceTier`                | `undefined` | Configures pinned tier behavior                                          |
-| `padding`        | `number \| string`           | `undefined` | Inner padding in pixels or spacing token key                             |
+| `padding`        | `number \| string`           | `undefined` | Inner space: pixels, a spacing step (`"3"`), or a size (`"md"`)          |
 | `as`             | `"header" \| "div" \| "nav"` | `"header"`  | Semantic host element tag rendered on web platforms                      |
 | `role`           | `string`                     | `undefined` | Explicit `ARIA` role override for the root element                       |
 | `id`             | `string`                     | `undefined` | Explicit element identifier used for label association and DOM targeting |

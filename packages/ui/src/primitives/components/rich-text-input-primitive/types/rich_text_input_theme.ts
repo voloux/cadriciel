@@ -25,6 +25,8 @@ export interface RichTextInputTheme {
   readonly checkboxCheckedBackground: string;
   readonly checkboxCheckColor: string;
   readonly radius: number;
+  /** Width of borders and dividers in pixels. Default `1`. */
+  readonly borderWidth?: number | undefined;
   readonly blockSpacing: number;
   readonly listIndent: number;
   readonly padding: number;

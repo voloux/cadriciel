@@ -44,7 +44,12 @@ export function RichTextBlockView(props: RichTextBlockViewProps): ReactElement {
     const href = RichTextLinkSanitizer.sanitize(span.link);
     const isCode = block.type !== "code" && span.marks.includes("code");
     const leaf = isCode ? (
-      <code data-vx-leaf="" key={href === undefined ? spanIndex : undefined} style={style}>
+      <code
+        data-vx-leaf=""
+        dir="ltr"
+        key={href === undefined ? spanIndex : undefined}
+        style={style}
+      >
         {span.text}
       </code>
     ) : (
@@ -115,6 +120,7 @@ export function RichTextBlockView(props: RichTextBlockViewProps): ReactElement {
         <pre
           data-vx-code-language={block.language}
           data-vx-content=""
+          dir="ltr"
           spellCheck={false}
           style={contentStyle}
         >
@@ -162,18 +168,23 @@ export function RichTextBlockView(props: RichTextBlockViewProps): ReactElement {
         style={RichTextInputStyleResolver.checkboxStyle(block.checked, theme, editable)}
         tabIndex={-1}
       >
-        {block.checked ? (
-          <svg aria-hidden="true" height="70%" viewBox="0 0 16 16" width="70%">
-            <path
-              d="M3.5 8.5l3 3 6-7"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-            />
-          </svg>
-        ) : null}
+        {/* In Chrome, the arrow keys would stop before and behind a box that is empty. */}
+        <svg
+          aria-hidden="true"
+          height="70%"
+          style={{ opacity: block.checked ? 1 : 0 }}
+          viewBox="0 0 16 16"
+          width="70%"
+        >
+          <path
+            d="M3.5 8.5l3 3 6-7"
+            fill="none"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="2"
+          />
+        </svg>
       </span>
     );
   } else if (block.type === "bullet") {

@@ -1,6 +1,14 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FirstLineStyleResolver,
+  FittedWidthStyleResolver,
+  FontWeightStyleResolver,
+  MicroTextStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -40,25 +48,41 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
       pinZIndex = 3;
     }
 
+    const isRaised = isHovered || isSelected;
+    // A pin is a square with one sharp corner, turned so the corner points straight down. Its tip
+    // lies 17px below the center of the square and marks the location; a cluster is centered on it.
+    const shapeStyle: PrimitiveStyle = isCluster
+      ? {
+          transform: `translate(-50%, -50%) scale(${isRaised ? "1.06" : "1"})`,
+          minWidth: TextScaleResolver.resolveRoom(tokens, 30),
+          height: TextScaleResolver.resolveRoom(tokens, 30),
+          paddingInline: tokens.spacing["2"] ?? 8,
+          borderRadius: tokens.radii.full,
+          boxShadow: "0 3px 8px rgba(0, 0, 0, 0.28)",
+        }
+      : {
+          transform: isRaised
+            ? "translate(-50%, -50%) translateY(-20px) rotate(-45deg) scale(1.06)"
+            : "translate(-50%, -50%) translateY(-17px) rotate(-45deg)",
+          width: TextScaleResolver.resolveRoom(tokens, 26),
+          height: TextScaleResolver.resolveRoom(tokens, 26),
+          paddingInline: 0,
+          borderRadius: "50% 50% 50% 4px",
+          boxShadow: "-2px 2px 8px rgba(0, 0, 0, 0.28)",
+        };
+
     return {
       buttonStyle: {
+        ...shapeStyle,
         position: "absolute",
         left: `${String(xPercent)}%`,
         top: `${String(yPercent)}%`,
-        transform:
-          isHovered || isSelected
-            ? "translate(-50%, -100%) translateY(-3px) scale(1.06)"
-            : "translate(-50%, -100%)",
-        minWidth: isCluster ? 30 : 26,
-        height: isCluster ? 30 : 26,
-        paddingInline: isCluster ? 8 : 6,
-        borderRadius: isCluster ? tokens.radii.full : "50% 50% 50% 4px",
+        boxSizing: "border-box",
         borderWidth: 2,
         borderStyle: "solid",
         borderColor: schemeTokens.canvas,
         backgroundColor: pinBg,
         color: pinFg,
-        boxShadow: "0 3px 8px rgba(0, 0, 0, 0.28)",
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
@@ -75,6 +99,8 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
         fontVariantNumeric: "tabular-nums",
         color: pinFg,
         lineHeight: 1,
+        display: "inline-block",
+        transform: isCluster ? undefined : "rotate(45deg)",
       },
     };
   }
@@ -181,17 +207,18 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
 
     const baseRootStyle: PrimitiveStyle = {
       position: "relative",
-      width: explicitWidth ?? "100%",
+      ...FittedWidthStyleResolver.resolveGiven(explicitWidth ?? "100%"),
       height: state.height,
       overflow: "hidden",
       boxSizing: "border-box",
       zIndex: 0,
     };
 
+    const detailCloseSize = TextScaleResolver.resolveRoom(tokens, 24);
     const baseControlBtnStyle: PrimitiveStyle = {
-      width: 28,
-      height: 28,
-      borderRadius: tokens.radii.sm,
+      width: TextScaleResolver.resolveRoom(tokens, 28),
+      height: TextScaleResolver.resolveRoom(tokens, 28),
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
       backgroundColor: "transparent",
       color: schemeTokens.foreground,
@@ -215,6 +242,7 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
         userSelect: "none",
         outline: "none",
       },
+      gestureStyle: { position: "absolute", inset: 0, touchAction: "none" },
       backdropStyle: {
         position: "absolute",
         inset: 0,
@@ -242,24 +270,24 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        gap: 4,
-        padding: 6,
+        gap: tokens.spacing["1"] ?? 4,
+        padding: tokens.spacing["1.5"] ?? 6,
         zIndex: 4,
       },
       zoomInStyle: {
         ...baseControlBtnStyle,
         cursor: state.activeZoom >= state.maxZoom ? "not-allowed" : "pointer",
-        opacity: state.activeZoom >= state.maxZoom ? 0.45 : 1,
+        opacity: state.activeZoom >= state.maxZoom ? config.interaction.disabledOpacity : 1,
       },
       zoomOutStyle: {
         ...baseControlBtnStyle,
         cursor: state.activeZoom <= state.minZoom ? "not-allowed" : "pointer",
-        opacity: state.activeZoom <= state.minZoom ? 0.45 : 1,
+        opacity: state.activeZoom <= state.minZoom ? config.interaction.disabledOpacity : 1,
       },
       recenterStyle: baseControlBtnStyle,
       zoomLevelStyle: {
         fontFamily: monoFontFamily,
-        fontSize: 10,
+        fontSize: MicroTextStyleResolver.resolveFontSize(tokens),
         fontVariantNumeric: "tabular-nums",
         color: schemeTokens.foregroundMuted,
       },
@@ -276,10 +304,15 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
         gap: tokens.spacing["2"] ?? 8,
         zIndex: 5,
       },
-      detailColumnStyle: { display: "flex", flexDirection: "column", gap: 2 },
+      detailColumnStyle: {
+        display: "flex",
+        flexDirection: "column",
+        gap: tokens.spacing["0.5"] ?? 2,
+      },
       detailTitleStyle: {
         fontFamily: uiFontFamily,
         fontSize: tokens.typography.sm.fontSize,
+        lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
         fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
         color: schemeTokens.foreground,
       },
@@ -295,9 +328,11 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
         color: schemeTokens.foregroundMuted,
       },
       detailCloseStyle: {
-        width: 24,
-        height: 24,
-        borderRadius: tokens.radii.sm,
+        width: detailCloseSize,
+        height: detailCloseSize,
+        flexShrink: 0,
+        ...FirstLineStyleResolver.resolveInFrame(tokens.typography.sm.lineHeight, detailCloseSize),
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor: "transparent",
         color: schemeTokens.foregroundMuted,
@@ -311,7 +346,10 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
         inset: 0,
         pointerEvents: "none",
         borderRadius: tokens.radii.lg,
-        boxShadow: `inset 0 0 0 ${String(Math.max(1, config.interaction.focusRing.width))}px ${schemeTokens.focusRing}`,
+        boxShadow: SurfaceEffectsResolver.resolveInsetFocusRingShadow(
+          config.interaction.focusRing,
+          schemeTokens,
+        ),
         zIndex: 6,
       },
       mapGridPaths: MapSurfaceStyleResolver.buildMapGridPaths({

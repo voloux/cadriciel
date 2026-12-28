@@ -1,6 +1,13 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { CornerRadiusResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -33,7 +40,7 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
     const monoFont = config.typography.fontFamily.mono.join(", ");
 
     let statusColor = schemeTokens.ramps.brand.step11;
-    let statusBg = schemeTokens.ramps.brand.step3;
+    let statusBg = TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
     if (status === "complete") {
       statusColor = schemeTokens.ramps.success.step11;
       statusBg = schemeTokens.ramps.success.step3;
@@ -57,6 +64,8 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         flexDirection: "row",
         alignItems: "center",
         gap: tokens.spacing["2"] ?? 8,
+        maxWidth: "100%",
+        boxSizing: "border-box",
         paddingInline: tokens.spacing["2"] ?? 8,
         paddingBlock: tokens.spacing["1"] ?? 4,
         borderRadius: tokens.radii.sm,
@@ -69,6 +78,9 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         animation,
       },
       nameStyle: {
+        flexShrink: 1,
+        minWidth: 0,
+        overflowWrap: "anywhere",
         fontFamily: monoFont,
         fontSize: tokens.typography.xs.fontSize,
         fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
@@ -104,14 +116,14 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
     if (state.selectedFeedback === "positive") {
       positiveBg = schemeTokens.ramps.success.step3;
     } else if (state.hoveredAction === "positive") {
-      positiveBg = schemeTokens.ramps.neutral.step3;
+      positiveBg = TonalFillResolver.resolve(schemeTokens);
     }
 
     let negativeBg = "transparent";
     if (state.selectedFeedback === "negative") {
       negativeBg = schemeTokens.ramps.danger.step3;
     } else if (state.hoveredAction === "negative") {
-      negativeBg = schemeTokens.ramps.neutral.step3;
+      negativeBg = TonalFillResolver.resolve(schemeTokens);
     }
 
     const baseActionButtonStyle: PrimitiveStyle = {
@@ -120,7 +132,7 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
       gap: tokens.spacing["1"] ?? 4,
       paddingInline: tokens.spacing["2"] ?? 8,
       paddingBlock: tokens.spacing["1"] ?? 4,
-      borderRadius: tokens.radii.sm,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
       outlineStyle: "none",
       cursor: "pointer",
@@ -156,8 +168,8 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         flexDirection: "column",
         gap: tokens.spacing["2"] ?? 8,
         padding: tokens.spacing["2"] ?? 8,
-        borderRadius: tokens.radii.md,
-        backgroundColor: schemeTokens.ramps.neutral.step2,
+        borderRadius: CornerRadiusResolver.fit(tokens.radii.md, tokens.spacing["2"] ?? 8),
+        backgroundColor: TonalFillResolver.resolve(schemeTokens),
       },
       reasoningToggleStyle: {
         display: "flex",
@@ -190,7 +202,6 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         opacity: reasoningExpanded ? 1 : 0,
         transition: reasoningTransition,
       },
-      reasoningInnerStyle: { overflow: "hidden", minHeight: 0 },
       reasoningBodyStyle: {
         margin: 0,
         fontFamily: sansFont,
@@ -241,12 +252,10 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         alignItems: "center",
         gap: tokens.spacing["1"] ?? 4,
         paddingInline: tokens.spacing["2"] ?? 8,
-        paddingBlock: 2,
+        paddingBlock: tokens.spacing["0.5"] ?? 2,
         borderRadius: tokens.radii.full,
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: schemeTokens.ramps.brand.step7,
-        backgroundColor: schemeTokens.ramps.brand.step3,
+        ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.ramps.brand.step7),
+        backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
         cursor: "pointer",
       },
       citationLabelStyle: {
@@ -258,11 +267,12 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
       actionsBarStyle: {
         display: "flex",
         flexDirection: "row",
+        flexWrap: "wrap",
         alignItems: "center",
         gap: tokens.spacing["2"] ?? 8,
         paddingTop: tokens.spacing["2"] ?? 8,
         borderWidth: 0,
-        borderTopWidth: 1,
+        borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
         borderStyle: "solid",
         borderTopColor: schemeTokens.borderSubtle,
         opacity: actionsEntered ? 1 : 0,
@@ -274,13 +284,15 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
       copyButtonStyle: {
         ...baseActionButtonStyle,
         backgroundColor:
-          state.hoveredAction === "copy" ? schemeTokens.ramps.neutral.step3 : "transparent",
+          state.hoveredAction === "copy" ? TonalFillResolver.resolve(schemeTokens) : "transparent",
         boxShadow: state.focusedAction === "copy" ? focusRingShadow : undefined,
       },
       regenerateButtonStyle: {
         ...baseActionButtonStyle,
         backgroundColor:
-          state.hoveredAction === "regenerate" ? schemeTokens.ramps.neutral.step3 : "transparent",
+          state.hoveredAction === "regenerate"
+            ? TonalFillResolver.resolve(schemeTokens)
+            : "transparent",
         boxShadow: state.focusedAction === "regenerate" ? focusRingShadow : undefined,
       },
       feedbackGroupStyle: {
@@ -298,6 +310,7 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
         color: positiveIconColor,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       negativeButtonStyle: {
         ...baseActionButtonStyle,
@@ -308,11 +321,13 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
         color: negativeIconColor,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       actionTextStyle: {
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
         color: schemeTokens.foregroundMuted,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
     };
   }

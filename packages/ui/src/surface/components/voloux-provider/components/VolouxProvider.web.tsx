@@ -11,7 +11,9 @@ import { WebCssView } from "@voloux/ui/tokens";
 
 import { ConcentricRadiusContext } from "../../../context/concentric_radius_context.js";
 import { LiveAnnouncerContext } from "../../../context/live_announcer_context.js";
+import { SurfaceBackdropContext } from "../../../context/surface_backdrop_context.js";
 import { VolouxContext } from "../../../context/voloux_context.js";
+import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
 import { usePrefersContrast } from "../../../hooks/use-prefers-contrast/index.web.js";
 import { useProviderTheme } from "../../../hooks/use-provider-theme/index.js";
 import { useReducedTransparency } from "../../../hooks/use-reduced-transparency/index.web.js";
@@ -30,7 +32,7 @@ import type { VolouxProviderProps } from "../types/voloux_provider_props.js";
 import type { VolouxProviderState } from "../types/voloux_provider_state.js";
 
 export function VolouxProvider(props: VolouxProviderProps): ReactElement {
-  const parentCtx = useContext(VolouxContext);
+  const parentCtx = SurfaceContentController.resolvePageContext(useContext(VolouxContext));
   const systemScheme = useSystemScheme();
   const systemReducedTransparency = useReducedTransparency();
   const prefersContrastMore = usePrefersContrast();
@@ -195,7 +197,9 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
     <VolouxContext value={contextValue}>
       <LiveAnnouncerContext value={announcerController}>
         <MotionConfigContext value={motionContextValue}>
-          <ConcentricRadiusContext value={null}>{wrappedI18n}</ConcentricRadiusContext>
+          <ConcentricRadiusContext value={null}>
+            <SurfaceBackdropContext value={null}>{wrappedI18n}</SurfaceBackdropContext>
+          </ConcentricRadiusContext>
         </MotionConfigContext>
       </LiveAnnouncerContext>
     </VolouxContext>

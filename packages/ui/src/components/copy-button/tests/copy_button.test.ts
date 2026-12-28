@@ -13,7 +13,8 @@ import {
 } from "../../../../dist/components/copy-button/index.js";
 
 await describe("CopyButton", async () => {
-  await it("copies value, announces in polite live region, and invokes onCopy", async () => {
+  await it("copies value, announces in polite live region, and invokes onCopy", async (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
     let copiedText = "";
     let callbackValue = "";
     const tree = DomTestController.renderWeb(

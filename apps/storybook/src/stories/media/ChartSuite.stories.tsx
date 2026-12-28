@@ -106,6 +106,7 @@ const meta = {
       description: "Accessible label describing the chart figure.",
       table: { category: "Accessibility" },
     },
+    formatValue: { table: { disable: true } },
     style: { table: { disable: true } },
   },
   args: {
@@ -166,6 +167,7 @@ export const DonutChart: Story = {
     width: 340,
     height: 260,
     title: "Workspace Plan Share (Donut)",
+    formatValue: (value: number) => `${value}%`,
     showLegend: true,
     showDataTableToggle: true,
   },

@@ -1,19 +1,28 @@
 import { useMemo, useRef, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
-  useColorScheme,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import {
+  BorderStyleResolver,
+  IconSlot,
+  PaintStyleResolver,
+  PillRadiusResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { SidebarController } from "../controllers/sidebar_controller.js";
 import { SidebarStyleResolver } from "../styles/sidebar_style_resolver.js";
 import { formatSidebarBadge } from "../utils/format_sidebar_badge.js";
@@ -27,10 +36,16 @@ import type { SidebarState } from "../types/sidebar_state.js";
 
 export function Sidebar(props: SidebarProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const { activeTokens: schemeTokens } = useSurfaceContent({
+    tier: "raised",
+    emphasis: "soft",
+    tone: "neutral",
+    fill: given.fill,
+  });
   const { direction } = useVolouxContext();
-  const schemeTokens = tokens[scheme];
   const tactile = useTactileFeedback();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
@@ -68,7 +83,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
 
   const tone = props.tone ?? "brand";
   const isRtl = direction === "rtl";
-  const collapseIconName = SidebarStyleResolver.resolveCollapseIconName(isCollapsed, isRtl);
+  const collapseIconName = SidebarStyleResolver.resolveCollapseIconName(isCollapsed);
   const expandedWidth = props.width ?? SidebarStyleResolver.defaultSidebarWidth;
   const collapsedWidth = props.collapsedWidth ?? SidebarStyleResolver.defaultCollapsedWidth;
   const minWidth = props.minWidth ?? 180;
@@ -118,7 +133,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
         layoutTransitions: config.motion.layoutTransitions,
         reducedMotion,
         isResizing: resize.isResizing,
-        style: props.style,
+        style: given.outer,
       }),
     [
       isCollapsed,
@@ -127,7 +142,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
       config.motion.layoutTransitions,
       reducedMotion,
       resize.isResizing,
-      props.style,
+      given.outer,
     ],
   );
   const weights = SidebarStyleResolver.resolveFontWeights(config);
@@ -162,6 +177,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
               ariaExpanded={hasChildren ? isGroupOpen : undefined}
               ariaLabel={isCollapsed ? item.label : undefined}
               disabled={isDisabled}
+              focusRing="inside"
               href={!hasChildren ? item.href : undefined}
               onPress={() => {
                 if (hasChildren) {
@@ -199,9 +215,11 @@ export function Sidebar(props: SidebarProps): ReactElement {
                 borderRadius: tokens.radii.md,
                 borderWidth: 0,
                 backgroundColor:
-                  isActive && !indicator.ready ? schemeTokens.ramps[tone].step3 : "transparent",
+                  isActive && !indicator.ready
+                    ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
+                    : "transparent",
                 color: foreground,
-                opacity: isDisabled ? 0.5 : 1,
+                opacity: isDisabled ? config.interaction.disabledOpacity : 1,
                 width: "100%",
                 boxSizing: "border-box",
                 transition: !isMotionReduced
@@ -221,7 +239,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                     flexShrink: 0,
                   }}
                 >
-                  {item.icon}
+                  <IconSlot icon={item.icon} size="md" />
                 </TextPrimitive>
               ) : null}
 
@@ -233,6 +251,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                     fontSize: tokens.typography.sm.fontSize,
                     lineHeight: `${tokens.typography.sm.lineHeight}px`,
                     fontWeight: isActive ? weights.semibold : weights.medium,
+                    ...UiLabelStyleResolver.resolve(config),
                     color: foreground,
                     flex: 1,
                     textAlign: "start",
@@ -256,8 +275,9 @@ export function Sidebar(props: SidebarProps): ReactElement {
                     fontVariantNumeric: "tabular-nums",
                     color: schemeTokens.foregroundMuted,
                     paddingInline: tokens.spacing["1.5"] ?? 6,
-                    borderRadius: tokens.radii.full,
-                    backgroundColor: schemeTokens.ramps.neutral.step3,
+                    borderRadius: PillRadiusResolver.resolveBadge(tokens),
+                    backgroundColor: TonalFillResolver.resolve(schemeTokens),
+                    ...UiLabelStyleResolver.resolveBadge(config),
                   }}
                 >
                   {badgeText}
@@ -279,8 +299,9 @@ export function Sidebar(props: SidebarProps): ReactElement {
                 >
                   <Icon
                     color={schemeTokens.foregroundMuted}
-                    name={isRtl ? "chevron-left" : "chevron-right"}
-                    size={14}
+                    mirrorInRtl
+                    name="chevron-right"
+                    size="sm"
                   />
                 </TextPrimitive>
               ) : null}
@@ -309,67 +330,42 @@ export function Sidebar(props: SidebarProps): ReactElement {
       as="aside"
       desktopDragRegion={props.desktopDragRegion}
       id={props.id}
-      onLostPointerCapture={(event) => {
-        edgeSwipe.handlers.onLostPointerCapture({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }}
-      onPointerCancel={(event) => {
-        edgeSwipe.handlers.onPointerCancel({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }}
-      onPointerDown={(event) => {
-        edgeSwipe.handlers.onPointerDown({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }}
-      onPointerMove={(event) => {
-        edgeSwipe.handlers.onPointerMove({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }}
-      onPointerUp={(event) => {
-        edgeSwipe.handlers.onPointerUp({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }}
+      onLostPointerCapture={edgeSwipe.handlers.onLostPointerCapture}
+      onPointerCancel={edgeSwipe.handlers.onPointerCancel}
+      onPointerDown={edgeSwipe.handlers.onPointerDown}
+      onPointerMove={edgeSwipe.handlers.onPointerMove}
+      onPointerUp={edgeSwipe.handlers.onPointerUp}
       ref={props.ref}
-      style={asideStyle}
+      style={{ touchAction: edgeSwipe.touchAction, ...asideStyle }}
+      swipeDirections={edgeSwipe.swipeDirections}
       testId={props.testId}
     >
       <SurfaceFrame
         emphasis="soft"
+        fill={given.fill}
         padding={tokens.spacing["3"] ?? 12}
         radius={tokens.radii.none}
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          height: "100%",
-          width: "100%",
-          gap: tokens.spacing["3"] ?? 12,
-          borderWidth: 0,
-          borderInlineEndWidth: 1,
-          borderInlineEndStyle: "solid",
-          borderInlineEndColor: schemeTokens.borderSubtle,
-          boxSizing: "border-box",
-        }}
+        style={PaintStyleResolver.apply(
+          {
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            flex: 1,
+            minHeight: 0,
+            width: "100%",
+            gap: tokens.spacing["3"] ?? 12,
+            borderWidth: 0,
+            borderInlineEndWidth: BorderStyleResolver.resolveWidth(tokens),
+            borderInlineEndStyle: "solid",
+            borderInlineEndColor: BorderStyleResolver.resolveColor(
+              tokens,
+              schemeTokens,
+              schemeTokens.borderSubtle,
+            ),
+            boxSizing: "border-box",
+          },
+          given.paint,
+        )}
         tier="raised"
         tone="neutral"
       >
@@ -425,7 +421,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                   }
                   type="button"
                 >
-                  <Icon color={schemeTokens.foregroundMuted} name={collapseIconName} size={16} />
+                  <Icon color={schemeTokens.foregroundMuted} name={collapseIconName} size="md" />
                 </PressablePrimitive>
               ) : null}
             </Box>
@@ -447,6 +443,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
           >
             {indicator.ready && indicator.rect !== null && props.activeId !== undefined ? (
               <SurfaceFrame
+                distinct
                 emphasis="soft"
                 radius={tokens.radii.md}
                 style={{
@@ -478,6 +475,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                   sectionHeader = (
                     <PressablePrimitive
                       ariaExpanded={isSectionOpen}
+                      focusRing="inside"
                       onPress={() => {
                         controller.toggleGroup(sectionKey, tactile.trigger);
                       }}
@@ -488,6 +486,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                         justifyContent: "space-between",
                         paddingInline: tokens.spacing["2.5"] ?? 10,
                         paddingBlock: tokens.spacing["1"] ?? 4,
+                        borderRadius: tokens.radii.sm,
                         borderWidth: 0,
                         backgroundColor: "transparent",
                         color: schemeTokens.foregroundMuted,
@@ -528,8 +527,9 @@ export function Sidebar(props: SidebarProps): ReactElement {
                       >
                         <Icon
                           color={schemeTokens.foregroundMuted}
-                          name={isRtl ? "chevron-left" : "chevron-right"}
-                          size={12}
+                          mirrorInRtl
+                          name="chevron-right"
+                          size="xs"
                         />
                       </TextPrimitive>
                     </PressablePrimitive>
@@ -587,7 +587,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
             style={{
               paddingTop: tokens.spacing["2"] ?? 8,
               borderWidth: 0,
-              borderTopWidth: 1,
+              borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
               borderStyle: "solid",
               borderTopColor: schemeTokens.borderSubtle,
             }}
@@ -599,7 +599,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
       </SurfaceFrame>
       {resizable && !isCollapsed ? (
         <Box
-          ariaLabel="Resize sidebar"
+          ariaLabel={messages.resizeSidebar}
           ariaOrientation="vertical"
           ariaValueMax={maxWidth}
           ariaValueMin={minWidth}
@@ -632,6 +632,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
           onPointerDown={(event) => {
             event.stopPropagation();
             resize.handlers.onPointerDown({
+              button: event.button,
               pointerId: event.pointerId ?? 0,
               clientX: event.clientX,
               clientY: event.clientY,
@@ -656,6 +657,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
               currentTarget: event.currentTarget,
             });
           }}
+          focusRing="inside"
           role="separator"
           style={{
             position: "absolute",
@@ -669,7 +671,6 @@ export function Sidebar(props: SidebarProps): ReactElement {
             justifyContent: "center",
             cursor: "col-resize",
             touchAction: "none",
-            outline: "none",
           }}
           tabIndex={0}
           testId={props.testId !== undefined ? `${props.testId}-resize-handle` : undefined}

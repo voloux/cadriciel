@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { NotificationCenterModel } from "../models/notification_center_model.js";
@@ -15,18 +15,18 @@ export class NotificationCenterController extends BaseController<
   NotificationCenterState,
   NotificationCenterModel
 > {
+  #listOffsetY = 0;
+
   static create(options: NotificationCenterOptions = {}): NotificationCenterController {
     return new NotificationCenterController(new NotificationCenterModel(options));
   }
 
-  static isListAtTop(node: unknown): boolean {
-    if (typeof node === "object" && node !== null && "scrollTop" in node) {
-      const top = node.scrollTop;
-      if (typeof top === "number") {
-        return top <= 0;
-      }
-    }
-    return true;
+  handleListScroll(offsetY: number): void {
+    this.#listOffsetY = offsetY;
+  }
+
+  isListAtTop(): boolean {
+    return this.#listOffsetY <= 0;
   }
 
   syncOptions(options: NotificationCenterOptions): void {
@@ -65,12 +65,15 @@ export class NotificationCenterController extends BaseController<
       readonly tabNode?: unknown;
     },
   ): void {
-    options.onHaptic?.("selection");
+    const isNew = nextFilter !== this.getActiveFilter();
     this.model.selectFilter(nextFilter);
     if (options.onActiveTabElementChange !== undefined) {
       options.onActiveTabElementChange(options.tabNode ?? null);
     }
-    options.onFilterChange?.(nextFilter);
+    if (isNew) {
+      options.onHaptic?.("selection");
+      options.onFilterChange?.(nextFilter);
+    }
   }
 
   handleFilterKeyDown(
@@ -83,7 +86,7 @@ export class NotificationCenterController extends BaseController<
       readonly onActiveTabElementChange?: ((node: unknown) => void) | undefined;
     },
   ): void {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+    if ((event.key !== "ArrowLeft" && event.key !== "ArrowRight") || isBrowserShortcut(event)) {
       return;
     }
     event.preventDefault();

@@ -8,8 +8,12 @@ Subscribes to the operating system reduced-transparency preference across platfo
 import { useReducedTransparency } from "@voloux/ui/surface";
 
 export function Example() {
-  const result = useReducedTransparency();
-  return <pre>{String(result !== undefined)}</pre>;
+  const isReduced = useReducedTransparency();
+  return (
+    <header style={isReduced ? { background: "Canvas" } : { backdropFilter: "blur(12px)" }}>
+      Orders
+    </header>
+  );
 }
 ```
 

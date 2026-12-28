@@ -61,6 +61,29 @@ await describe("ProgressRing", async () => {
     }
   });
 
+  await it("draws a full circle at every size", () => {
+    for (const size of [12, 16, 24, 48, 64, 200]) {
+      const view = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated" } },
+          createElement(ProgressRing, { testId: "ring", value: 40, size }),
+        ),
+      );
+      try {
+        for (const path of view.getByTestId("ring-svg").querySelectorAll("path")) {
+          // SVG skips an arc that ends where it starts, so consecutive points have to differ.
+          const points = [...(path.getAttribute("d") ?? "").matchAll(/([\d.]+ [\d.]+)(?= A|$)/g)];
+          assert.equal(points.length, 3);
+          assert.notEqual(points[0]?.[1], points[1]?.[1], `${String(size)}px`);
+          assert.notEqual(points[1]?.[1], points[2]?.[1], `${String(size)}px`);
+        }
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
   await it("renders indeterminate mode without aria-valuenow in SSR", () => {
     const html = DomTestController.renderSsr(
       createElement(

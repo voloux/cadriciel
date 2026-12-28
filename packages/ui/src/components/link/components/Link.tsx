@@ -2,11 +2,16 @@ import { useCallback, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
-import { Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import {
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
 import { LinkController } from "../controllers/link_controller.js";
 
 import type { ReactElement } from "react";
@@ -24,11 +29,11 @@ export function Link(props: LinkProps): ReactElement {
   const reducedMotion = useReducedMotion();
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
-  const tone = props.tone ?? "brand";
-  const underline = props.underline ?? "hover";
+  const tone = props.tone ?? config.defaults.link.tone;
+  const underline = props.underline ?? config.defaults.link.underline;
   const isExternal = props.external === true;
   const isDisabled = props.disabled === true;
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
 
   const [interactionState, controller] = useMvcController<InteractionState, LinkController>(
     () => new LinkController({ disabled: isDisabled }),
@@ -66,6 +71,10 @@ export function Link(props: LinkProps): ReactElement {
     controller.handleBlur();
   }, [controller]);
 
+  const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
+    config.interaction.focusRing,
+    schemeTokens,
+  );
   const showUnderline = controller.shouldShowUnderline(underline);
   const linkColor = hovered ? schemeTokens.ramps[tone].step12 : schemeTokens.ramps[tone].step11;
 
@@ -73,40 +82,51 @@ export function Link(props: LinkProps): ReactElement {
     const base: PrimitiveStyle = {
       position: "relative",
       display: "inline",
+      // Has no effect on inline text, but keeps the link its own size as a flex or grid item.
+      width: "fit-content",
+      // For React Native, where text and icon are boxes: side by side, the icon on the last line.
+      flexDirection: "row",
+      alignItems: "flex-end",
       color: linkColor,
-      fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-      textDecoration: "none",
-      opacity: isDisabled ? 0.5 : 1,
+      textDecoration: underline === "none" ? "none" : "underline",
+      textDecorationColor: showUnderline ? linkColor : "transparent",
+      textDecorationThickness: "from-font",
+      textUnderlineOffset: "0.18em",
+      opacity: isDisabled ? config.interaction.disabledOpacity : 1,
       borderRadius: tokens.radii.xs,
-      outline: focused
-        ? `${String(config.interaction.focusRing.width)}px solid ${schemeTokens.focusRing}`
-        : "none",
-      outlineOffset: focused ? config.interaction.focusRing.offset : undefined,
+      outline: "none",
+      // A link that wraps gets a complete ring around each line.
+      boxDecorationBreak: "clone",
       backgroundColor: "transparent",
       borderWidth: 0,
       padding: 0,
+      // Whoever copies a sentence also gets the words of its links.
+      userSelect: "auto",
       transition: reducedMotion
         ? undefined
-        : "color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+        : "color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), text-decoration-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
     };
 
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
+    return {
+      ...base,
+      ...props.style,
+      boxShadow: SurfaceEffectsResolver.layerFocusRing(
+        focused ? focusRingShadow : undefined,
+        props.style?.boxShadow,
+      ),
+    };
   }, [
     tokens.radii.xs,
     linkColor,
-    config.typography.fontFamily,
-    config.typography.roles.ui,
     config.typography.weights.medium,
-    config.interaction.focusRing.width,
-    config.interaction.focusRing.offset,
+    config.interaction.disabledOpacity,
+    focusRingShadow,
+    underline,
+    showUnderline,
     reducedMotion,
     isDisabled,
     focused,
-    schemeTokens.focusRing,
     props.style,
   ]);
 
@@ -133,6 +153,7 @@ export function Link(props: LinkProps): ReactElement {
       <TextPrimitive
         as="span"
         style={{
+          flexShrink: 1,
           color: linkColor,
           transition: reducedMotion
             ? undefined
@@ -142,42 +163,36 @@ export function Link(props: LinkProps): ReactElement {
         {props.children}
       </TextPrimitive>
       {isExternal ? (
-        <TextPrimitive
+        // A browser may start a new line before an icon. The joiner keeps this one with the last word.
+        <Box
+          ariaHidden
           as="span"
           style={{
-            display: "inline-flex",
+            flexDirection: "row",
             alignItems: "center",
-            verticalAlign: "middle",
-            marginInlineStart: tokens.spacing["1"] ?? 4,
-            transform:
-              hovered && !isDisabled && !reducedMotion
-                ? "translate(2px, -2px)"
-                : "translate(0px, 0px)",
-            transition: reducedMotion
-              ? undefined
-              : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+            whiteSpace: "nowrap",
+            userSelect: "none",
           }}
         >
-          <Icon color={linkColor} mirrorInRtl name="box-arrow-up-right" size={14} />
-        </TextPrimitive>
-      ) : null}
-      {underline !== "none" ? (
-        <TextPrimitive
-          as="span"
-          style={{
-            position: "absolute",
-            insetInline: 0,
-            bottom: 0,
-            height: 1.5,
-            backgroundColor: linkColor,
-            transformOrigin: isRtl ? "right center" : "left center",
-            transform: showUnderline ? "scaleX(1)" : "scaleX(0)",
-            transition: reducedMotion
-              ? undefined
-              : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-            pointerEvents: "none",
-          }}
-        />
+          <TextPrimitive as="span">{"\u2060"}</TextPrimitive>
+          <Icon
+            color={linkColor}
+            mirrorInRtl
+            name="box-arrow-up-right"
+            size="sm"
+            style={{
+              marginInlineStart: tokens.spacing["1"] ?? 4,
+              verticalAlign: "middle",
+              transform:
+                hovered && !isDisabled && !reducedMotion
+                  ? `translate(${isRtl ? "-2px" : "2px"}, -2px)`
+                  : "translate(0px, 0px)",
+              transition: reducedMotion
+                ? undefined
+                : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+            }}
+          />
+        </Box>
       ) : null}
     </PressablePrimitive>
   );

@@ -29,6 +29,7 @@ export function Example() {
 | `style`            | `PrimitiveStyle`                  | `undefined` | Inline style overrides merged onto the root element |
 | `onTimeUpdate`     | `((currentTime: number) => void)` | `undefined` | Callback invoked on time update                     |
 | `onEnded`          | `(() => void)`                    | `undefined` | Callback invoked on ended                           |
+| `onPlayChange`     | `((playing: boolean) => void)`    | `undefined` | Reports starts and stops other than by `playing`    |
 | `onDurationChange` | `((duration: number) => void)`    | `undefined` | Callback invoked on duration change                 |
 
 _Source: `packages/ui/src/primitives/components/audio-primitive/types/audio_primitive_props.ts`._

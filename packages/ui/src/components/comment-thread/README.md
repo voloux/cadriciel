@@ -23,6 +23,7 @@ export function Example() {
 | --------------------- | -------------------------------------------------- | ------------------ | ------------------------------------------------------------------------ |
 | `comments`            | `readonly CommentNode[]`                           | Required           | Configures comments behavior                                             |
 | `defaultCollapsedIds` | `readonly string[]`                                | `undefined`        | Initial uncontrolled collapsed ids                                       |
+| `emptyText`           | `string`                                           | `"No items"`       | Text shown while there are no comments, translated by default            |
 | `onReply`             | `((parentId: string, body: string) => void)`       | `undefined`        | Callback invoked on reply                                                |
 | `onToggleResolve`     | `((commentId: string, resolved: boolean) => void)` | `undefined`        | Callback invoked on toggle resolve                                       |
 | `onReact`             | `((commentId: string, emoji: string) => void)`     | `undefined`        | Callback invoked on react                                                |

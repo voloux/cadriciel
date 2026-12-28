@@ -4,7 +4,9 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { ConfigController } from "@voloux/ui/config";
 import { VolouxProvider } from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
   Switch,
@@ -18,6 +20,14 @@ function firePointer(element: Element, type: string, clientX: number, clientY = 
     element.dispatchEvent(
       new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY }),
     );
+  });
+}
+
+function metricsFor(width: number): ReturnType<typeof SwitchMetricsStyleResolver.resolve> {
+  const config = ConfigController.resolve({ preset: "flat", surface: { border: { width } } });
+  return SwitchMetricsStyleResolver.resolve({
+    tokens: TokenCompilerController.compile(config),
+    size: "md",
   });
 }
 
@@ -162,7 +172,8 @@ await describe("Switch", async () => {
     }
   });
 
-  await it("still toggles from the keyboard after a thumb drag that ended without a click", () => {
+  await it("ignores the click that ends a drag of its thumb, but no press after it", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
     const observed: boolean[] = [];
     const tree = DomTestController.renderWeb(
       createElement(
@@ -187,10 +198,25 @@ await describe("Switch", async () => {
       firePointer(track, "pointerdown", 0);
       firePointer(track, "pointermove", 60);
       firePointer(track, "pointerup", 60);
-      assert.equal(toggle.getAttribute("aria-checked"), "true");
+      act(() => {
+        toggle.click();
+      });
+      assert.deepEqual(observed.splice(0), [true]);
 
+      // Not every drag ends with a click.
+      firePointer(track, "pointerdown", 60);
+      firePointer(track, "pointermove", 0);
+      firePointer(track, "pointerup", 0);
+      assert.deepEqual(observed.splice(0), [false]);
+      act(() => {
+        context.mock.timers.tick(1);
+      });
+
+      // A screen reader clicks without a pointer.
+      act(() => {
+        toggle.click();
+      });
       DomTestController.dispatchKey(toggle, "Enter");
-      assert.equal(toggle.getAttribute("aria-checked"), "false");
       assert.deepEqual(observed, [true, false]);
     } finally {
       tree.unmount();
@@ -215,6 +241,50 @@ await describe("Switch", async () => {
     assert.deepEqual(observed, [true]);
     assert.equal(SwitchController.resolveTranslateSign("rtl"), -1);
     assert.equal(typeof SwitchMetricsStyleResolver.resolve, "function");
+  });
+
+  await it("keeps the thumb inside a track with a thick border", () => {
+    for (const width of [0, 1, 2, 3, 16]) {
+      const metrics = metricsFor(width);
+      const edge = metrics.trackBorderWidth + metrics.trackPadding;
+      assert.ok(metrics.trackBorderWidth >= 1);
+      assert.ok(metrics.thumbSize >= metrics.trackHeight / 3);
+      assert.equal(metrics.thumbSize + edge * 2, metrics.trackHeight);
+      assert.equal(metrics.translateDistance + metrics.thumbSize + edge * 2, metrics.trackWidth);
+    }
+    assert.equal(metricsFor(2).trackBorderWidth, 2);
+    assert.equal(metricsFor(2).thumbSize, metricsFor(1).thumbSize - 2);
+  });
+
+  await it("puts the first line of its label on the middle of the track", () => {
+    for (const description of [undefined, "You can change this later"]) {
+      const view = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated" } },
+          createElement(Switch, {
+            label: "Send me the news of this shop",
+            description,
+            size: "lg",
+            testId: "news",
+          }),
+        ),
+      );
+      try {
+        const row = view.getByTestId("news");
+        assert.equal(row.style.alignItems, "flex-start");
+        const parts = [...row.querySelectorAll<HTMLElement>("*")];
+        const track = parts.find((part) => part.style.height !== "");
+        const label = parts.find((part) => part.style.lineHeight !== "");
+        const trackHeight = Number.parseFloat(track?.style.height ?? "");
+        const lineHeight = Number.parseFloat(label?.style.lineHeight ?? "");
+        const offset = Number.parseFloat(label?.parentElement?.style.marginTop ?? "");
+        assert.ok(trackHeight > lineHeight, `${String(trackHeight)} ${String(lineHeight)}`);
+        assert.equal(offset + lineHeight / 2, trackHeight / 2);
+      } finally {
+        view.unmount();
+      }
+    }
   });
 
   await it("allows per-instance shape prop to override config.defaults.switch.shape", () => {

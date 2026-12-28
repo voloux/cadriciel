@@ -10,7 +10,6 @@ export interface StreamingMessageStyles {
   readonly reasoningLabelStyle: PrimitiveStyle;
   readonly reasoningChevronStyle: PrimitiveStyle;
   readonly reasoningGridStyle: PrimitiveStyle;
-  readonly reasoningInnerStyle: PrimitiveStyle;
   readonly reasoningBodyStyle: PrimitiveStyle;
   readonly toolsRowStyle: PrimitiveStyle;
   readonly contentBoxStyle: PrimitiveStyle;

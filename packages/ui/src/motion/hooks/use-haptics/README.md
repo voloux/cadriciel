@@ -6,10 +6,22 @@ Dispatches platform-appropriate haptic feedback patterns scaled by `config.inter
 
 ```tsx
 import { useHaptics } from "@voloux/ui/motion";
+import { useVolouxConfig } from "@voloux/ui/surface";
 
-export function Example() {
-  const result = useHaptics();
-  return <pre>{String(result !== undefined)}</pre>;
+export function Example({ onDelete }: { readonly onDelete: () => void }) {
+  const config = useVolouxConfig();
+  const haptics = useHaptics(config.interaction.haptics);
+  return (
+    <button
+      onClick={() => {
+        haptics.trigger("warningError");
+        onDelete();
+      }}
+      type="button"
+    >
+      Delete
+    </button>
+  );
 }
 ```
 

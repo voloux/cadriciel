@@ -10,7 +10,7 @@ import {
 } from "react";
 
 import { composeRefs, useMvcController } from "@voloux/ui/core";
-import { useVolouxMessages } from "@voloux/ui/i18n";
+import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -21,6 +21,7 @@ import {
   PressablePrimitive,
   TextInputPrimitive,
   TextPrimitive,
+  useKeyboardHeight,
 } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
@@ -29,12 +30,26 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
+import { useActiveOptionScroll } from "../../../hooks/use-active-option-scroll/index.js";
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useKeyboardShortcut } from "../../../hooks/use-keyboard-shortcut/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
+  DomInteractionController,
+  FieldPressController,
+  IconSlot,
+  PanelSizeStyleResolver,
+  UiLabelStyleResolver,
+  toIdPart,
+  literalTextInput,
+} from "../../../shared/index.js";
 import { Highlight } from "../../highlight/index.js";
 import { Kbd } from "../../kbd/index.js";
 import { CommandPaletteController } from "../controllers/command_palette_controller.js";
@@ -53,8 +68,9 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
-  const { direction, reducedTransparency } = useVolouxContext();
+  const { reducedTransparency } = useVolouxContext();
   const { messages } = useVolouxMessages();
+  const keyboardHeight = useKeyboardHeight();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const schemeTokens = tokens[scheme];
@@ -96,7 +112,6 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
   const generatedId = useId();
   const rootId = props.id ?? `voloux-command-palette-${generatedId}`;
   const listboxId = `${rootId}-listbox`;
-  const optionRefs = useRef<Map<string, unknown>>(new Map());
   const inputRef = useRef<unknown>(null);
   const panelRef = useRef<unknown>(null);
 
@@ -143,7 +158,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
             }
           } catch (error: unknown) {
             if (!abortController.signal.aborted) {
-              setAsyncError(error instanceof Error ? error.message : messages.loading);
+              setAsyncError(error instanceof Error ? error.message : messages.noResults);
               setAsyncLoading(false);
             }
           }
@@ -156,7 +171,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
       clearTimeout(timer);
       abortController.abort();
     };
-  }, [asyncDebounceMs, currentQuery, isOpen, messages.loading, onAsyncSearch]);
+  }, [asyncDebounceMs, currentQuery, isOpen, messages.noResults, onAsyncSearch]);
 
   const presence = usePresence(isOpen, { exitDurationMs: 140, elementRef: panelRef });
   const isExiting = presence.phase === "exiting";
@@ -173,16 +188,17 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
   );
 
   const activeOptionId = useMemo(
-    () => (state.activeItemId !== undefined ? `${rootId}-item-${state.activeItemId}` : undefined),
+    () =>
+      state.activeItemId !== undefined
+        ? `${rootId}-item-${toIdPart(state.activeItemId)}`
+        : undefined,
     [state.activeItemId, rootId],
   );
 
-  useEffect(() => {
-    if (!isOpen || state.activeItemId === undefined) {
-      return;
-    }
-    CommandPaletteController.scrollNodeIntoView(optionRefs.current.get(state.activeItemId));
-  }, [isOpen, state.activeItemId]);
+  useActiveOptionScroll({
+    containerRef: inputRef,
+    activeOptionId: isOpen ? activeOptionId : undefined,
+  });
 
   const handleClose = useCallback((): void => {
     controller.close({
@@ -205,13 +221,16 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
     allowPositive: true,
     allowNegative: false,
     onSwipeCommit: () => {
-      handleClose();
+      controller.close({
+        onOpenChange: forwardOpenChange,
+        onHaptic: tactile.trigger,
+        reason: "swipe-dismiss",
+      });
     },
   });
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const weights = CommandPaletteStyleResolver.resolveFontWeights(config);
-  const isRtl = direction === "rtl";
 
   const backdropBlurStyle = useMemo(
     () =>
@@ -223,16 +242,19 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
     [config, schemeTokens, reducedTransparency],
   );
 
-  const dialogStyle = useMemo(
+  const windowMargin = (tokens.spacing["4"] ?? 16) + keyboardHeight;
+  const { frame: frameStyle, panel: panelStyle } = useMemo(
     () =>
-      CommandPaletteStyleResolver.resolveDialogStyle({
+      CommandPaletteStyleResolver.resolvePanelStyles({
         fontFamily,
         isMotionReduced,
         isExiting,
+        bottom: windowMargin,
         style: props.style,
       }),
-    [fontFamily, isMotionReduced, isExiting, props.style],
+    [fontFamily, isMotionReduced, isExiting, props.style, windowMargin],
   );
+  const hasGivenHeight = props.style?.height !== undefined || props.style?.maxHeight !== undefined;
 
   if (!presence.isMounted) {
     return null;
@@ -247,12 +269,16 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
     state.pageDirection,
   );
 
+  const isSearching = state.query.trim().length > 0;
+  // A search and a sub page list the recent commands in their groups, like the others.
+  const listsRecent = !isSearching && state.pageStack.length === 0;
+
   const emptyMessage = (() => {
     if (props.emptyMessage !== undefined) {
       return props.emptyMessage;
     }
-    if (state.query.trim().length > 0) {
-      return `No commands match '${state.query.trim()}'`;
+    if (isSearching) {
+      return formatMessage(messages.noCommandsMatch, { query: state.query.trim() });
     }
     return "No matching commands";
   })();
@@ -261,7 +287,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
     <PortalPrimitive
       disabled={props.portalDisabled}
       layer={config.layout.zIndex.modal}
-      onRequestClose={handleClose}
+      onRequestClose={isOpen ? handleClose : undefined}
       visible={presence.isMounted}
     >
       <Box
@@ -273,7 +299,8 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
           display: "flex",
           alignItems: "flex-start",
           justifyContent: "center",
-          paddingTop: 72,
+          paddingTop: CommandPaletteStyleResolver.TOP,
+          paddingBottom: windowMargin,
           paddingInline: tokens.spacing["4"] ?? 16,
           zIndex: config.layout.zIndex.modal,
           pointerEvents: presence.exitingProps.style?.pointerEvents,
@@ -298,9 +325,15 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
 
         <FocusScopePrimitive
           autoFocus
-          onEscapeKeyDown={handleEscapeClose}
+          onEscapeKeyDown={isOpen ? handleEscapeClose : undefined}
           restoreFocus
-          style={{ position: "relative", width: "100%", maxWidth: 560, zIndex: 1 }}
+          style={{
+            position: "relative",
+            zIndex: 1,
+            ...PanelSizeStyleResolver.FRAME,
+            maxHeight: "100%",
+            ...frameStyle,
+          }}
           trapped={isOpen}
         >
           <Box
@@ -312,52 +345,20 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
               controller.handlePanelClick();
               event.stopPropagation();
             }}
-            onLostPointerCapture={(event) => {
-              swipe.handlers.onPointerCancel({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }}
-            onPointerCancel={(event) => {
-              swipe.handlers.onPointerCancel({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }}
+            onLostPointerCapture={swipe.handlers.onLostPointerCapture}
+            onPointerCancel={swipe.handlers.onPointerCancel}
             onPointerDown={(event) => {
               controller.markPanelPointerDown();
               event.stopPropagation();
-              swipe.handlers.onPointerDown({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
+              swipe.handlers.onPointerDown(event);
             }}
-            onPointerMove={(event) => {
-              swipe.handlers.onPointerMove({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }}
-            onPointerUp={(event) => {
-              swipe.handlers.onPointerUp({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }}
+            onPointerMove={swipe.handlers.onPointerMove}
+            onPointerUp={swipe.handlers.onPointerUp}
             ref={composeRefs(props.ref, panelRef)}
             role="dialog"
             style={{
-              ...dialogStyle,
+              ...PanelSizeStyleResolver.FRAME,
+              touchAction: swipe.touchAction,
               transform:
                 swipe.offsetPx !== 0 ? `translate3d(0, ${String(swipe.offsetPx)}px, 0)` : undefined,
               transition:
@@ -365,12 +366,18 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                   ? "none"
                   : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
             }}
+            swipeDirections={swipe.swipeDirections}
             testId={props.testId}
           >
             <SurfaceFrame
               emphasis="soft"
-              radius={tokens.radii.lg}
-              style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}
+              radius={ComponentTokenOverrideResolver.resolveRadius(
+                tokens,
+                "modalRadius",
+                tokens.radii.lg,
+              )}
+              ref={FieldPressController.observe}
+              style={panelStyle}
               tier="floating"
               tone="neutral"
             >
@@ -379,20 +386,23 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                   display: "flex",
                   flexDirection: "row",
                   alignItems: "center",
+                  flexShrink: 0,
                   gap: tokens.spacing["2"] ?? 8,
                   paddingInline: tokens.spacing["3.5"] ?? 14,
                   paddingBlock: tokens.spacing["2.5"] ?? 10,
                   borderWidth: 0,
-                  borderBottomWidth: 1,
+                  borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
                   borderStyle: "solid",
                   borderBottomColor: schemeTokens.borderSubtle,
                 }}
               >
-                <Icon color={schemeTokens.foregroundMuted} name="search" size={16} />
+                <Icon color={schemeTokens.foregroundMuted} name="search" size="md" />
 
                 {state.activeParent !== undefined ? (
                   <PressablePrimitive
-                    ariaLabel={`Back from ${state.activeParent.label}`}
+                    ariaLabel={formatMessage(messages.backFrom, {
+                      label: state.activeParent.label,
+                    })}
                     onPress={() => {
                       controller.popPage({
                         inputNode: inputRef.current,
@@ -403,18 +413,18 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                       display: "inline-flex",
                       flexDirection: "row",
                       alignItems: "center",
-                      gap: 4,
-                      paddingInline: 8,
-                      paddingBlock: 2,
-                      borderRadius: tokens.radii.sm,
+                      gap: tokens.spacing["1"] ?? 4,
+                      paddingInline: tokens.spacing["2"] ?? 8,
+                      paddingBlock: tokens.spacing["0.5"] ?? 2,
+                      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                       borderWidth: 0,
-                      backgroundColor: schemeTokens.ramps.neutral.step3,
+                      backgroundColor: TonalFillResolver.resolve(schemeTokens),
                       color: schemeTokens.foreground,
                     }}
                     testId={props.testId !== undefined ? `${props.testId}-back` : undefined}
                     type="button"
                   >
-                    <Icon name={isRtl ? "chevron-right" : "chevron-left"} size={12} />
+                    <Icon mirrorInRtl name="chevron-left" size="xs" />
                     <TextPrimitive
                       as="span"
                       style={{
@@ -429,10 +439,12 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                 ) : null}
 
                 <TextInputPrimitive
+                  {...literalTextInput}
                   ariaActiveDescendant={activeOptionId}
                   ariaControls={listboxId}
                   ariaExpanded
                   ariaLabel={props.ariaLabel ?? "Search commands"}
+                  enterKeyHint="enter"
                   onChangeText={(nextText) => {
                     controller.changeQuery(nextText);
                   }}
@@ -449,6 +461,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                   role="combobox"
                   style={{
                     flex: 1,
+                    width: "100%",
                     minWidth: 0,
                     borderWidth: 0,
                     outline: "none",
@@ -457,7 +470,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                     fontFamily,
                     fontSize: tokens.typography.sm.fontSize,
                     lineHeight: `${tokens.typography.sm.lineHeight}px`,
-                    paddingBlock: 4,
+                    paddingBlock: tokens.spacing["1"] ?? 4,
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
                   value={state.query}
@@ -477,14 +490,14 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 32,
-                    height: 32,
+                    width: TextScaleResolver.resolveRoom(tokens, 32),
+                    height: TextScaleResolver.resolveRoom(tokens, 32),
                     flexShrink: 0,
                     padding: 0,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     backgroundColor: state.closeHovered
-                      ? schemeTokens.ramps.neutral.step3
+                      ? TonalFillResolver.resolve(schemeTokens)
                       : "transparent",
                     color: state.closeHovered
                       ? schemeTokens.foreground
@@ -496,24 +509,29 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                   testId={props.testId !== undefined ? `${props.testId}-close` : undefined}
                   type="button"
                 >
-                  <Icon name="x-lg" size={14} />
+                  <Icon name="x-lg" size="sm" />
                 </PressablePrimitive>
               </Box>
 
               <Box
-                ariaLabel="Command results"
+                ariaLabel={messages.commandResults}
                 id={listboxId}
                 key={state.activeParent?.id ?? "root"}
+                onMouseDown={DomInteractionController.keepFocus}
                 role="listbox"
                 style={{
                   display: "flex",
                   flexDirection: "column",
-                  gap: 2,
+                  gap: tokens.spacing["0.5"] ?? 2,
                   padding: tokens.spacing["1.5"] ?? 6,
-                  maxHeight: 320,
+                  flexGrow: 1,
+                  flexShrink: 1,
+                  minHeight: 0,
+                  maxHeight: hasGivenHeight ? undefined : 320,
                   overflowY: "auto",
                   animation: pageAnimation,
                 }}
+                tabIndex={-1}
                 testId={props.testId !== undefined ? `${props.testId}-listbox` : undefined}
               >
                 {asyncLoading ? (
@@ -523,7 +541,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      paddingBlock: 8,
+                      paddingBlock: tokens.spacing["2"] ?? 8,
                     }}
                     testId={props.testId !== undefined ? `${props.testId}-loading` : undefined}
                   >
@@ -546,7 +564,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      paddingBlock: 8,
+                      paddingBlock: tokens.spacing["2"] ?? 8,
                     }}
                     testId={props.testId !== undefined ? `${props.testId}-error` : undefined}
                   >
@@ -570,13 +588,13 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                       alignItems: "center",
                       justifyContent: "center",
                       gap: tokens.spacing["2"] ?? 8,
-                      paddingBlock: 24,
-                      paddingInline: 12,
+                      paddingBlock: tokens.spacing["6"] ?? 24,
+                      paddingInline: tokens.spacing["3"] ?? 12,
                       textAlign: "center",
                     }}
                     testId={props.testId !== undefined ? `${props.testId}-empty` : undefined}
                   >
-                    <Icon color={schemeTokens.foregroundMuted} name="search" size={20} />
+                    <Icon color={schemeTokens.foregroundMuted} name="search" size="lg" />
                     <TextPrimitive
                       as="span"
                       style={{
@@ -587,7 +605,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                     >
                       {emptyMessage}
                     </TextPrimitive>
-                    {state.query.trim().length > 0 ? (
+                    {isSearching ? (
                       <PressablePrimitive
                         onPress={() => {
                           controller.clearSearch(inputRef.current);
@@ -606,7 +624,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                         <SurfaceFrame
                           as="span"
                           emphasis={config.defaults.button.emphasis}
-                          radius={tokens.radii.sm}
+                          radius={ButtonRadiusResolver.resolve(tokens, "sm")}
                           style={{
                             display: "inline-flex",
                             alignItems: "center",
@@ -623,9 +641,10 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                               fontFamily,
                               fontSize: tokens.typography.xs.fontSize,
                               fontWeight: weights.medium,
+                              ...UiLabelStyleResolver.resolveButton(config),
                             }}
                           >
-                            Clear search
+                            {messages.clearSearch}
                           </TextPrimitive>
                         </SurfaceFrame>
                       </PressablePrimitive>
@@ -634,19 +653,22 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                 ) : (
                   state.filteredItems.map((entry, itemIndex) => {
                     const { item } = entry;
-                    const trimmedQuery = state.query.trim();
                     const isActive = itemIndex === state.clampedActiveIndex;
-                    const isRecent =
-                      trimmedQuery.length === 0 &&
-                      state.pageStack.length === 0 &&
-                      state.recentSet.has(item.id);
+                    const isRecent = listsRecent && state.recentSet.has(item.id);
                     const hasSubpage = item.children !== undefined && item.children.length > 0;
                     const previousEntry =
                       itemIndex > 0 ? state.filteredItems[itemIndex - 1] : undefined;
+                    const followsRecent =
+                      listsRecent &&
+                      previousEntry !== undefined &&
+                      state.recentSet.has(previousEntry.item.id);
+                    // Recent rows are lifted out of their group and tagged "Recent", so the group's
+                    // header stays with the rows that remain in it.
                     const showGroupHeader =
+                      !isRecent &&
                       item.group !== undefined &&
                       item.group.length > 0 &&
-                      item.group !== previousEntry?.item.group;
+                      (followsRecent || item.group !== previousEntry?.item.group);
                     const shortcutKeys =
                       item.shortcut !== undefined
                         ? CommandPaletteController.parseShortcutKeys(item.shortcut, isApplePlatform)
@@ -659,8 +681,11 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                             role="presentation"
                             style={{
                               paddingInline: tokens.spacing["2.5"] ?? 10,
-                              paddingTop: itemIndex > 0 ? (tokens.spacing["2"] ?? 8) : 4,
-                              paddingBottom: 2,
+                              paddingTop:
+                                itemIndex > 0
+                                  ? (tokens.spacing["2"] ?? 8)
+                                  : (tokens.spacing["1"] ?? 4),
+                              paddingBottom: tokens.spacing["0.5"] ?? 2,
                             }}
                             testId={
                               props.testId !== undefined
@@ -675,8 +700,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                 fontSize: tokens.typography.xs.fontSize,
                                 fontWeight: weights.semibold,
                                 color: schemeTokens.foregroundMuted,
-                                textTransform: "uppercase",
-                                letterSpacing: "0.04em",
+                                ...UiLabelStyleResolver.resolveOverline(config),
                               }}
                             >
                               {item.group}
@@ -692,7 +716,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                             ariaLabel={item.label}
                             ariaSelected={isActive}
                             disabled={item.disabled === true}
-                            id={`${rootId}-item-${item.id}`}
+                            id={`${rootId}-item-${toIdPart(item.id)}`}
                             onHoverIn={() => {
                               if (item.disabled !== true) {
                                 controller.setActiveIndex(itemIndex);
@@ -706,13 +730,6 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                 onHaptic: tactile.trigger,
                               });
                             }}
-                            ref={(node) => {
-                              if (node !== null) {
-                                optionRefs.current.set(item.id, node);
-                              } else {
-                                optionRefs.current.delete(item.id);
-                              }
-                            }}
                             role="option"
                             style={{
                               display: "flex",
@@ -723,18 +740,25 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                               width: "100%",
                               paddingInline: tokens.spacing["2.5"] ?? 10,
                               paddingBlock: tokens.spacing["2"] ?? 8,
-                              borderRadius: tokens.radii.sm,
+                              borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+                                tokens,
+                                "modalRadius",
+                                tokens.radii.lg,
+                                tokens.spacing["1.5"] ?? 6,
+                              ),
                               borderWidth: 0,
                               backgroundColor: isActive
-                                ? schemeTokens.ramps.brand.step3
+                                ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
                                 : "transparent",
                               color: schemeTokens.foreground,
-                              opacity: item.disabled === true ? 0.5 : 1,
+                              opacity:
+                                item.disabled === true ? config.interaction.disabledOpacity : 1,
                               textAlign: "start",
                               transition: !isMotionReduced
                                 ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                                 : undefined,
                             }}
+                            tabIndex={-1}
                             testId={
                               props.testId !== undefined
                                 ? `${props.testId}-item-${item.id}`
@@ -762,7 +786,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                     flexShrink: 0,
                                   }}
                                 >
-                                  {item.icon}
+                                  <IconSlot icon={item.icon} size="md" />
                                 </TextPrimitive>
                               ) : null}
                               <TextPrimitive
@@ -770,11 +794,11 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                 style={{
                                   display: "flex",
                                   flexDirection: "column",
-                                  gap: 2,
+                                  gap: tokens.spacing["0.5"] ?? 2,
                                   minWidth: 0,
                                 }}
                               >
-                                {trimmedQuery.length > 0 && entry.labelQueries.length > 0 ? (
+                                {isSearching && entry.labelQueries.length > 0 ? (
                                   <Highlight
                                     queries={entry.labelQueries}
                                     style={{
@@ -805,7 +829,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                   </TextPrimitive>
                                 )}
                                 {item.description !== undefined &&
-                                trimmedQuery.length > 0 &&
+                                isSearching &&
                                 entry.descriptionQueries.length > 0 ? (
                                   <Highlight
                                     queries={entry.descriptionQueries}
@@ -824,8 +848,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                   />
                                 ) : null}
                                 {item.description !== undefined &&
-                                (trimmedQuery.length === 0 ||
-                                  entry.descriptionQueries.length === 0) ? (
+                                (!isSearching || entry.descriptionQueries.length === 0) ? (
                                   <TextPrimitive
                                     as="span"
                                     style={{
@@ -859,7 +882,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                     color: schemeTokens.foregroundMuted,
                                   }}
                                 >
-                                  Recent
+                                  {messages.recent}
                                 </TextPrimitive>
                               ) : null}
                               {shortcutKeys.length > 0 ? (
@@ -876,8 +899,9 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                               {hasSubpage ? (
                                 <Icon
                                   color={schemeTokens.foregroundMuted}
-                                  name={isRtl ? "chevron-left" : "chevron-right"}
-                                  size={14}
+                                  mirrorInRtl
+                                  name="chevron-right"
+                                  size="sm"
                                 />
                               ) : null}
                             </TextPrimitive>
@@ -889,82 +913,86 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                 )}
               </Box>
 
-              <Box
-                style={{
-                  display: "flex",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  flexWrap: "wrap",
-                  gap: tokens.spacing["3"] ?? 12,
-                  paddingInline: tokens.spacing["3.5"] ?? 14,
-                  paddingBlock: tokens.spacing["2"] ?? 8,
-                  borderWidth: 0,
-                  backgroundColor: "transparent",
-                }}
-                testId={props.testId !== undefined ? `${props.testId}-footer` : undefined}
-              >
+              {/* The keys that it explains are missing while the keyboard of a phone is open. */}
+              {keyboardHeight > 0 ? null : (
                 <Box
                   style={{
-                    display: "inline-flex",
+                    display: "flex",
                     flexDirection: "row",
+                    flexShrink: 0,
                     alignItems: "center",
-                    gap: tokens.spacing["1.5"] ?? 6,
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: tokens.spacing["3"] ?? 12,
+                    paddingInline: tokens.spacing["3.5"] ?? 14,
+                    paddingBlock: tokens.spacing["2"] ?? 8,
+                    borderWidth: 0,
+                    backgroundColor: "transparent",
                   }}
+                  testId={props.testId !== undefined ? `${props.testId}-footer` : undefined}
                 >
-                  <Kbd keys={["↑", "↓"]} size="xs" />
-                  <TextPrimitive
-                    as="span"
+                  <Box
                     style={{
-                      fontFamily,
-                      fontSize: tokens.typography.xs.fontSize,
-                      color: schemeTokens.foregroundMuted,
+                      display: "inline-flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: tokens.spacing["1.5"] ?? 6,
                     }}
                   >
-                    Navigate
-                  </TextPrimitive>
-                </Box>
-                <Box
-                  style={{
-                    display: "inline-flex",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: tokens.spacing["1.5"] ?? 6,
-                  }}
-                >
-                  <Kbd keys={["↵"]} size="xs" />
-                  <TextPrimitive
-                    as="span"
+                    <Kbd keys={["↑", "↓"]} size="xs" />
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily,
+                        fontSize: tokens.typography.xs.fontSize,
+                        color: schemeTokens.foregroundMuted,
+                      }}
+                    >
+                      {messages.navigate}
+                    </TextPrimitive>
+                  </Box>
+                  <Box
                     style={{
-                      fontFamily,
-                      fontSize: tokens.typography.xs.fontSize,
-                      color: schemeTokens.foregroundMuted,
+                      display: "inline-flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: tokens.spacing["1.5"] ?? 6,
                     }}
                   >
-                    Select
-                  </TextPrimitive>
-                </Box>
-                <Box
-                  style={{
-                    display: "inline-flex",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: tokens.spacing["1.5"] ?? 6,
-                  }}
-                >
-                  <Kbd keys={["Esc"]} size="xs" />
-                  <TextPrimitive
-                    as="span"
+                    <Kbd keys={["↵"]} size="xs" />
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily,
+                        fontSize: tokens.typography.xs.fontSize,
+                        color: schemeTokens.foregroundMuted,
+                      }}
+                    >
+                      {messages.select}
+                    </TextPrimitive>
+                  </Box>
+                  <Box
                     style={{
-                      fontFamily,
-                      fontSize: tokens.typography.xs.fontSize,
-                      color: schemeTokens.foregroundMuted,
+                      display: "inline-flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: tokens.spacing["1.5"] ?? 6,
                     }}
                   >
-                    Close
-                  </TextPrimitive>
+                    <Kbd keys={["Esc"]} size="xs" />
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily,
+                        fontSize: tokens.typography.xs.fontSize,
+                        color: schemeTokens.foregroundMuted,
+                      }}
+                    >
+                      {messages.close}
+                    </TextPrimitive>
+                  </Box>
                 </Box>
-              </Box>
+              )}
             </SurfaceFrame>
           </Box>
         </FocusScopePrimitive>

@@ -1,13 +1,28 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { ColorSpaceController } from "@voloux/ui/tokens";
+import {
+  SurfaceFrame,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { ColorSpaceController, TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  BoxStyleResolver,
+  ButtonRadiusResolver,
+  FirstLineStyleResolver,
+  FoldStyleResolver,
+  FontWeightStyleResolver,
+  IconSlot,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { AlertController } from "../controllers/alert_controller.js";
 
 import type { ReactElement } from "react";
@@ -20,8 +35,7 @@ import type { AlertState } from "../types/alert_state.js";
 export function Alert(props: AlertProps): ReactElement | null {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
-  const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
+  const { activeTokens: pageTokens } = useVolouxContext();
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
 
@@ -33,9 +47,14 @@ export function Alert(props: AlertProps): ReactElement | null {
 
   const detailsCollapsible = useCollapsible({ open: detailsOpen });
   const dismissCollapsible = useCollapsible({ open: !dismissed });
+  const rootRef = useRef<unknown>(null);
+  useFocusRecovery(rootRef);
 
   const tone = props.tone ?? "info";
   const emphasis = props.emphasis ?? "soft";
+  const { activeTokens: contentTokens } = useSurfaceContent({ tier: "raised", emphasis, tone });
+  // The ink of a solid alert is part of the ramp that also fills it.
+  const schemeTokens = emphasis === "solid" ? pageTokens : contentTokens;
   // Only errors interrupt the screen reader; warnings are announced politely like other tones.
   const resolvedRole = AlertController.resolveRole(tone, props.role);
   const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
@@ -51,12 +70,12 @@ export function Alert(props: AlertProps): ReactElement | null {
   }, [controller]);
 
   const handleDismiss = useCallback((): void => {
-    controller.dismiss();
-    if (onDismiss !== undefined) {
-      onDismiss();
+    if (controller.dismiss()) {
+      onDismiss?.();
     }
   }, [controller, onDismiss]);
 
+  const box = useMemo(() => BoxStyleResolver.split(props.style), [props.style]);
   const frameStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       display: "flex",
@@ -66,15 +85,20 @@ export function Alert(props: AlertProps): ReactElement | null {
       width: "100%",
       boxSizing: "border-box",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [tokens.spacing, props.style]);
+    return { ...base, ...box.surface };
+  }, [tokens.spacing, box]);
 
   if (!dismissCollapsible.isMounted) {
     return null;
   }
+
+  const titleLineHeight = tokens.typography.sm.lineHeight;
+  const iconSize = TextScaleResolver.resolve(tokens, 18);
+  const dismissSize = TextScaleResolver.resolveRoom(tokens, 28);
+  const { marginBlock: actionOffset } = FirstLineStyleResolver.resolveInFrame(
+    titleLineHeight,
+    tokens.controlHeights.sm,
+  );
 
   let dismissBg = "transparent";
   if (dismissHovered || dismissFocused) {
@@ -84,35 +108,33 @@ export function Alert(props: AlertProps): ReactElement | null {
             ColorSpaceController.parseToOklch(ramp.onSolid),
             0.16,
           )
-        : ramp.step4;
+        : TonalFillResolver.resolve(schemeTokens, "medium", tone);
   }
 
   return (
     <Box
+      ref={rootRef}
       style={{
         display: "grid",
         gridTemplateRows: dismissCollapsible.isExpanded ? "1fr" : "0fr",
-        opacity: dismissCollapsible.isExpanded ? 1 : 0,
         transition: dismissCollapsible.containerStyle.transition,
+        ...FoldStyleResolver.resolveOuter(dismissCollapsible.isExpanded, box.outer),
       }}
     >
-      <Box style={{ overflow: "hidden", minHeight: 0 }}>
-        <Box
-          ariaLabel={props.ariaLabel}
-          id={props.id}
-          role={resolvedRole}
-          style={{
-            animation: !isMotionReduced
-              ? "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
-              : undefined,
-          }}
-          testId={props.testId}
-        >
+      <Box style={FoldStyleResolver.resolveInner(dismissCollapsible.isSettled)}>
+        <Box ariaLabel={props.ariaLabel} id={props.id} role={resolvedRole} testId={props.testId}>
           <SurfaceFrame
             as="div"
             emphasis={emphasis}
             radius={tokens.radii.md}
-            style={frameStyle}
+            style={{
+              animation: !isMotionReduced
+                ? "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
+                : undefined,
+              ...frameStyle,
+              // The surface fades itself. Below a box that fades, glass would lose its blur.
+              ...(dismissCollapsible.isExpanded ? undefined : { opacity: 0 }),
+            }}
             tier="raised"
             tone={tone}
           >
@@ -128,30 +150,44 @@ export function Alert(props: AlertProps): ReactElement | null {
                 ariaHidden
                 style={{
                   display: "inline-flex",
-                  marginTop: 2,
+                  flexShrink: 0,
+                  ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, iconSize),
                   color: emphasis === "solid" ? ramp.onSolid : ramp.step11,
                 }}
               >
                 {props.icon !== undefined ? (
-                  props.icon
+                  <IconSlot icon={props.icon} size={iconSize} />
                 ) : (
-                  <Icon name={AlertController.resolveAlertIcon(tone)} size={18} />
+                  <Icon name={AlertController.resolveAlertIcon(tone)} size={iconSize} />
                 )}
               </Box>
-              <Box style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
-                <TextPrimitive
-                  as="span"
+              <Box
+                style={{
+                  display: "flex",
+                  flexDirection: "row",
+                  // Without room beside the text, the action moves below it.
+                  flexWrap: "wrap",
+                  alignItems: "flex-start",
+                  flex: 1,
+                  minWidth: 0,
+                  columnGap: tokens.spacing["3"] ?? 12,
+                  rowGap:
+                    props.action === undefined
+                      ? undefined
+                      : Math.max(0, (tokens.spacing["2"] ?? 8) - actionOffset),
+                }}
+              >
+                <Box
                   style={{
-                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                    fontSize: tokens.typography.sm.fontSize,
-                    lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                    color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foreground,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: tokens.spacing["1"] ?? 4,
+                    flexGrow: 1,
+                    flexShrink: 1,
+                    flexBasis: TextScaleResolver.resolveRoom(tokens, 160),
+                    minWidth: 0,
                   }}
                 >
-                  {props.title}
-                </TextPrimitive>
-                {props.description !== undefined && props.description.length > 0 ? (
                   <TextPrimitive
                     as="span"
                     style={{
@@ -159,17 +195,44 @@ export function Alert(props: AlertProps): ReactElement | null {
                         config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.sm.fontSize,
                       lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                      color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foregroundMuted,
-                      opacity: emphasis === "solid" ? 0.88 : undefined,
+                      fontWeight: FontWeightStyleResolver.resolve(
+                        config.typography.weights.semibold,
+                      ),
+                      color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foreground,
                     }}
                   >
-                    {props.description}
+                    {props.title}
                   </TextPrimitive>
+                  {props.description !== undefined && props.description.length > 0 ? (
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily:
+                          config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                        fontSize: tokens.typography.sm.fontSize,
+                        lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+                        color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foregroundMuted,
+                        opacity: emphasis === "solid" ? 0.88 : undefined,
+                      }}
+                    >
+                      {props.description}
+                    </TextPrimitive>
+                  ) : null}
+                </Box>
+                {props.action !== undefined ? (
+                  <Box
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      // Puts an action of any height up to a small button on the title's line.
+                      minHeight: tokens.controlHeights.sm,
+                      marginBlock: actionOffset,
+                    }}
+                  >
+                    {props.action}
+                  </Box>
                 ) : null}
               </Box>
-              {props.action !== undefined ? (
-                <Box style={{ display: "inline-flex", alignItems: "center" }}>{props.action}</Box>
-              ) : null}
               {props.dismissible === true ? (
                 <PressablePrimitive
                   ariaLabel={`Dismiss ${props.title}`}
@@ -190,11 +253,12 @@ export function Alert(props: AlertProps): ReactElement | null {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 28,
-                    height: 28,
-                    marginTop: -2,
+                    flexShrink: 0,
+                    width: dismissSize,
+                    height: dismissSize,
+                    ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, dismissSize),
                     padding: 0,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     outlineStyle: "none",
                     backgroundColor: dismissBg,
@@ -207,17 +271,22 @@ export function Alert(props: AlertProps): ReactElement | null {
                   testId={props.testId !== undefined ? `${props.testId}-dismiss` : undefined}
                   type="button"
                 >
-                  <Icon name="x-lg" size={16} />
+                  <Icon name="x-lg" size="md" />
                 </PressablePrimitive>
               ) : null}
             </Box>
 
             {props.details !== undefined ? (
               <Box
-                style={{ display: "flex", flexDirection: "column", gap: 8, paddingInlineStart: 30 }}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  paddingInlineStart: iconSize + (tokens.spacing["3"] ?? 12),
+                }}
               >
                 <PressablePrimitive
                   ariaExpanded={detailsOpen}
+                  expandHitTarget
                   onBlur={() => {
                     controller.handleDetailsBlur();
                   }}
@@ -228,11 +297,11 @@ export function Alert(props: AlertProps): ReactElement | null {
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
-                    gap: 6,
+                    gap: tokens.spacing["1.5"] ?? 6,
                     alignSelf: "flex-start",
-                    paddingInline: 4,
-                    paddingBlock: 2,
-                    marginInlineStart: -4,
+                    paddingInline: tokens.spacing["1"] ?? 4,
+                    paddingBlock: tokens.spacing["0.5"] ?? 2,
+                    marginInlineStart: -(tokens.spacing["1"] ?? 4),
                     borderRadius: tokens.radii.xs,
                     borderWidth: 0,
                     outlineStyle: "none",
@@ -258,7 +327,7 @@ export function Alert(props: AlertProps): ReactElement | null {
                         : undefined,
                     }}
                   >
-                    <Icon name="chevron-down" size={14} />
+                    <Icon name="chevron-down" size="sm" />
                   </Box>
                   <TextPrimitive as="span">
                     {props.detailsLabel ?? (detailsOpen ? "Hide details" : "Show details")}
@@ -272,10 +341,11 @@ export function Alert(props: AlertProps): ReactElement | null {
                     transition: detailsCollapsible.containerStyle.transition,
                   }}
                 >
-                  <Box style={{ overflow: "hidden", minHeight: 0 }}>
+                  <Box style={FoldStyleResolver.resolveInner(detailsCollapsible.isSettled)}>
                     {detailsCollapsible.isMounted ? (
                       <Box
                         style={{
+                          paddingTop: tokens.spacing["2"] ?? 8,
                           fontSize: tokens.typography.xs.fontSize,
                           lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                           color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foregroundMuted,

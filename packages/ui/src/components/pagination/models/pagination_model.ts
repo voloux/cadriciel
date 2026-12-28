@@ -1,32 +1,57 @@
 import { BaseModel, ViewportWindowController } from "@voloux/ui/core";
 
+import { PaginationFit } from "../utils/pagination_fit.js";
+
 import type { PaginationModelOptions } from "../types/pagination_model_options.js";
 import type { PaginationState } from "../types/pagination_state.js";
 import type { PaginationWindowEntry } from "../types/pagination_window_entry.js";
 
 export class PaginationModel extends BaseModel<PaginationState> {
-  #siblingCount: number | undefined;
-  #boundaryCount: number | undefined;
+  #options: PaginationModelOptions;
+  #room: number | undefined;
 
   constructor(options: PaginationModelOptions) {
-    const safeTotalPages = Math.max(1, Math.floor(options.totalPages));
-    const clampedPage = Math.max(1, Math.min(safeTotalPages, Math.floor(options.page)));
     super({
-      safeTotalPages,
-      clampedPage,
-      windowEntries: PaginationModel.#buildWindowEntries(
-        clampedPage,
-        safeTotalPages,
-        options.siblingCount,
-        options.boundaryCount,
-      ),
+      ...PaginationModel.#resolvePages(options, undefined),
       hoveredKey: null,
       pressedKey: null,
       jumpDraft: "",
       jumpFocused: false,
     });
-    this.#siblingCount = options.siblingCount;
-    this.#boundaryCount = options.boundaryCount;
+    this.#options = options;
+  }
+
+  static #resolvePages(
+    options: PaginationModelOptions,
+    room: number | undefined,
+  ): Pick<
+    PaginationState,
+    "safeTotalPages" | "clampedPage" | "windowEntries" | "fullWidth" | "fitsPages"
+  > {
+    const { siblingCount, boundaryCount, metrics } = options;
+    const totalPages = Math.max(1, Math.floor(options.totalPages));
+    const clampedPage = Math.max(1, Math.min(totalPages, Math.floor(options.page)));
+    const fit = metrics && { totalPages, siblingCount, boundaryCount, metrics };
+    const fullWidth = fit === undefined ? 0 : PaginationFit.resolveWidth(fit);
+    const size =
+      fit === undefined || room === undefined || fullWidth <= room
+        ? { siblingCount, boundaryCount }
+        : PaginationFit.resolveWindow(fit, room);
+    return {
+      safeTotalPages: totalPages,
+      clampedPage,
+      windowEntries:
+        size === undefined
+          ? []
+          : PaginationModel.#buildWindowEntries(
+              clampedPage,
+              totalPages,
+              size.siblingCount,
+              size.boundaryCount,
+            ),
+      fullWidth,
+      fitsPages: size !== undefined,
+    };
   }
 
   static #buildWindowEntries(
@@ -60,26 +85,23 @@ export class PaginationModel extends BaseModel<PaginationState> {
   }
 
   syncOptions(options: PaginationModelOptions): void {
-    const prev = this.getState();
-    const safeTotalPages = Math.max(1, Math.floor(options.totalPages));
-    const clampedPage = Math.max(1, Math.min(safeTotalPages, Math.floor(options.page)));
-    if (
-      prev.safeTotalPages === safeTotalPages &&
-      prev.clampedPage === clampedPage &&
-      this.#siblingCount === options.siblingCount &&
-      this.#boundaryCount === options.boundaryCount
-    ) {
+    this.#options = options;
+    this.syncStateSilent((current) => ({
+      ...current,
+      ...PaginationModel.#resolvePages(options, this.#room),
+    }));
+  }
+
+  setRoom(width: number): void {
+    if (width <= 0) {
       return;
     }
-    this.#siblingCount = options.siblingCount;
-    this.#boundaryCount = options.boundaryCount;
-    const windowEntries = PaginationModel.#buildWindowEntries(
-      clampedPage,
-      safeTotalPages,
-      options.siblingCount,
-      options.boundaryCount,
-    );
-    this.syncStateSilent((current) => ({ ...current, safeTotalPages, clampedPage, windowEntries }));
+    // Browsers round widths, so a row can measure slightly less than it asked for.
+    this.#room = width + 0.5;
+    this.updateState((prev) => ({
+      ...prev,
+      ...PaginationModel.#resolvePages(this.#options, this.#room),
+    }));
   }
 
   setHoveredKey(hoveredKey: string | null): void {

@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { createElement } from "react";
+
+import { DomTestController } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
+
+import { FilterBar } from "../../../dist/components/filter-bar/index.js";
+import { ProgressBar } from "../../../dist/components/progress-bar/index.js";
+import { Select } from "../../../dist/components/select/index.js";
+import { Skeleton } from "../../../dist/components/skeleton/index.js";
+import { Spinner } from "../../../dist/components/spinner/index.js";
 import { arMessages } from "../../../dist/i18n/constants/ar_messages.js";
 import { deMessages } from "../../../dist/i18n/constants/de_messages.js";
 import { enMessages } from "../../../dist/i18n/constants/en_messages.js";
@@ -70,5 +80,36 @@ await describe("@voloux/ui/i18n", async () => {
       "Showing 1\u201325 of 100",
     );
     assert.equal(formatMessage("Row {id} of {total}", { id: 3 }), "Row 3 of {total}");
+  });
+
+  await it("gives components without a text of their own the one of the language", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light", locale: "de", messages: deMessages },
+        createElement(Spinner, { testId: "spinner" }),
+        createElement(Skeleton, { ariaHidden: false, testId: "skeleton" }),
+        createElement(ProgressBar, { indeterminate: true, showLabel: true, testId: "progress" }),
+        createElement(Select, { ariaLabel: "Region", options: [], testId: "select" }),
+        createElement(FilterBar, {
+          activeFilters: [],
+          facets: [],
+          onChange: () => {},
+          onSearchChange: () => {},
+          testId: "filters",
+        }),
+      ),
+    );
+
+    try {
+      assert.equal(view.getByTestId("spinner").getAttribute("aria-label"), "Wird geladen");
+      assert.equal(view.getByTestId("skeleton").getAttribute("aria-label"), "Wird geladen");
+      assert.match(view.getByTestId("progress").textContent, /^Wird geladen/u);
+      assert.match(view.getByTestId("select").textContent, /Auswählen\.\.\./u);
+      const search = view.getByTestId("filters").querySelector("input");
+      assert.equal(search?.getAttribute("placeholder"), "Suchen...");
+    } finally {
+      view.unmount();
+    }
   });
 });

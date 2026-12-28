@@ -1,8 +1,8 @@
-import { isValidElement, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { GesturePhysicsController } from "@voloux/ui/core";
+import { GesturePhysicsController, NestedEventGuard } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
-import { Box, MeasuredView, PortalPrimitive, SlotPrimitive } from "@voloux/ui/primitives";
+import { Box, MeasuredView, PortalPrimitive } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
   useVolouxConfig,
@@ -11,7 +11,14 @@ import {
 } from "@voloux/ui/surface";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
-import { ComponentTokenOverrideResolver, DomInteractionController } from "../../../shared/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  ControlAttributesController,
+  DomInteractionController,
+  HintController,
+  TriggerContent,
+  useTrigger,
+} from "../../../shared/index.js";
 import { defaultHoverCardAnchorRect } from "../constants/default_hover_card_anchor_rect.js";
 import { defaultHoverCardCloseDelayMs } from "../constants/default_hover_card_close_delay_ms.js";
 import { defaultHoverCardFloatingRect } from "../constants/default_hover_card_floating_rect.js";
@@ -101,7 +108,12 @@ export function HoverCard(props: HoverCardProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: HoverCardKeyEvent): void => {
-      if (event.key === "Escape" && disclosure.isOpen) {
+      if (
+        event.key === "Escape" &&
+        event.defaultPrevented !== true &&
+        disclosure.isOpen &&
+        !HintController.hasOpenPanel(panelRef.current)
+      ) {
         event.preventDefault();
         event.stopPropagation();
         disclosure.closeImmediately();
@@ -113,9 +125,45 @@ export function HoverCard(props: HoverCardProps): ReactElement {
   const {
     isOpen: isCardOpen,
     closeImmediately,
+    handleFocus: rawFocus,
+    handleTriggerPointerEnter: rawTriggerPointerEnter,
     handleTriggerPointerLeave: rawTriggerPointerLeave,
     handleContentPointerEnter: rawContentPointerEnter,
   } = disclosure;
+
+  const handleTriggerPointerEnter = useCallback(
+    (event: object): void => {
+      if (HintController.mayShowOnHover(event)) {
+        rawTriggerPointerEnter();
+      }
+    },
+    [rawTriggerPointerEnter],
+  );
+
+  const handleTriggerFocus = useCallback(
+    (event: object): void => {
+      if (HintController.mayShowOnFocus(event)) {
+        rawFocus();
+      } else if (NestedEventGuard.isFromPanel(event)) {
+        closeImmediately("blur");
+      }
+    },
+    [closeImmediately, rawFocus],
+  );
+
+  // The card stays while a link is pressed, but would lie over a menu that the trigger opens.
+  const handleTriggerUse = useCallback(
+    (event: object): void => {
+      if (HintController.opensPanel(event) && HintController.isUsed(event)) {
+        closeImmediately("trigger-press");
+      }
+    },
+    [closeImmediately],
+  );
+
+  const handleRequestClose = useCallback((): void => {
+    closeImmediately();
+  }, [closeImmediately]);
 
   const handleTriggerPointerLeave = useCallback(
     (event?: { readonly clientX?: number; readonly clientY?: number }): void => {
@@ -137,17 +185,20 @@ export function HoverCard(props: HoverCardProps): ReactElement {
     rawContentPointerEnter();
   }, [rawContentPointerEnter]);
 
+  useEffect(
+    () =>
+      isCardOpen
+        ? HintController.watchEscape(() => panelRef.current, handleRequestClose)
+        : undefined,
+    [handleRequestClose, isCardOpen],
+  );
+
   useEffect(() => {
     const hostDocument = DomInteractionController.getHostDocument();
     if (!isCardOpen || hostDocument === undefined) {
       corridorActiveRef.current = false;
       return undefined;
     }
-    const onDocumentKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        closeImmediately();
-      }
-    };
     const onDocumentPointerMove = (event: PointerEvent): void => {
       if (!corridorActiveRef.current) {
         return;
@@ -193,19 +244,19 @@ export function HoverCard(props: HoverCardProps): ReactElement {
         targetRect,
       );
       if (inCorridor && movingToward) {
+        // Starts the closing delay again, so that the card also closes under a mouse that stops.
         rawContentPointerEnter();
+        rawTriggerPointerLeave();
       } else if (!inCorridor) {
         corridorActiveRef.current = false;
         rawTriggerPointerLeave();
       }
     };
-    hostDocument.addEventListener("keydown", onDocumentKeyDown);
     hostDocument.addEventListener("pointermove", onDocumentPointerMove);
     return (): void => {
-      hostDocument.removeEventListener("keydown", onDocumentKeyDown);
       hostDocument.removeEventListener("pointermove", onDocumentPointerMove);
     };
-  }, [isCardOpen, closeImmediately, rawContentPointerEnter, rawTriggerPointerLeave]);
+  }, [isCardOpen, rawContentPointerEnter, rawTriggerPointerLeave]);
 
   const containerStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -225,6 +276,8 @@ export function HoverCard(props: HoverCardProps): ReactElement {
       position: isInline ? "absolute" : "fixed",
       left: isInline ? floatingPosition.x - anchorRect.x : floatingPosition.x,
       top: isInline ? floatingPosition.y - anchorRect.y : floatingPosition.y,
+      width: "max-content",
+      maxWidth: floatingPosition.availableWidth,
       zIndex: config.layout.zIndex.popover,
       pointerEvents: presence.exitingProps.style?.pointerEvents,
     }),
@@ -233,6 +286,7 @@ export function HoverCard(props: HoverCardProps): ReactElement {
       isInline,
       floatingPosition.x,
       floatingPosition.y,
+      floatingPosition.availableWidth,
       anchorRect.x,
       anchorRect.y,
       config.layout.zIndex.popover,
@@ -240,8 +294,11 @@ export function HoverCard(props: HoverCardProps): ReactElement {
     ],
   );
 
+  // Keyboard users can only reach the card through something that takes the focus.
+  const resolvedTrigger = useTrigger(trigger);
+  const isTriggerFocusable = resolvedTrigger.kind !== "content";
   let triggerTabIndex: number | undefined = undefined;
-  if (!isValidElement(trigger)) {
+  if (!isTriggerFocusable) {
     triggerTabIndex = isDisabled ? -1 : 0;
   }
 
@@ -266,55 +323,54 @@ export function HoverCard(props: HoverCardProps): ReactElement {
     return { position: "absolute", left: -cardOffset, top: 0, bottom: 0, width: cardOffset };
   }, [floatingPosition.placement, cardOffset]);
 
-  const triggerIsDomElement = isValidElement(trigger) && typeof trigger.type === "string";
-  const triggerIsInteractive =
-    isValidElement(trigger) &&
-    (!triggerIsDomElement || trigger.type === "button" || trigger.type === "a");
   const triggerTestId = testId !== undefined ? `${testId}-trigger` : undefined;
   const triggerDescribedBy = disclosure.isOpen ? cardId : undefined;
-  const triggerSlotProps = triggerIsDomElement
-    ? { "aria-describedby": triggerDescribedBy, "data-testid": triggerTestId }
-    : {
-        ariaDescribedBy: triggerDescribedBy,
-        testId: triggerTestId,
-        "aria-describedby": triggerDescribedBy,
-        "data-testid": triggerTestId,
-      };
+  const triggerNodeRef = useRef<unknown>(null);
+  const controlAttributes = useMemo(() => new ControlAttributesController(), []);
+  useLayoutEffect(() => {
+    controlAttributes.describe(triggerNodeRef.current, triggerDescribedBy);
+  }, [controlAttributes, triggerDescribedBy]);
 
   return (
-    <Box id={id} onKeyDown={handleKeyDown} ref={ref} style={containerStyle} testId={testId}>
-      <MeasuredView measureKey={open} onMeasure={handleAnchorMeasure}>
-        {triggerIsInteractive ? (
-          <Box
-            as="span"
-            onBlur={disclosure.handleBlur}
-            onFocus={disclosure.handleFocus}
-            onPointerEnter={disclosure.handleTriggerPointerEnter}
-            onPointerLeave={handleTriggerPointerLeave}
-            style={{ display: "inline-flex" }}
-          >
-            <SlotPrimitive slotProps={triggerSlotProps}>{trigger}</SlotPrimitive>
-          </Box>
-        ) : (
-          <Box
-            ariaDescribedBy={disclosure.isOpen ? cardId : undefined}
-            onBlur={disclosure.handleBlur}
-            onFocus={disclosure.handleFocus}
-            onPointerEnter={disclosure.handleTriggerPointerEnter}
-            onPointerLeave={handleTriggerPointerLeave}
-            style={{ display: "inline-flex" }}
-            tabIndex={triggerTabIndex}
-            testId={testId !== undefined ? `${testId}-trigger` : undefined}
-          >
-            {trigger}
-          </Box>
-        )}
+    <Box id={id} ref={ref} style={containerStyle} testId={testId}>
+      <MeasuredView
+        measureKey={disclosure.isOpen}
+        onMeasure={handleAnchorMeasure}
+        ref={triggerNodeRef}
+      >
+        <Box
+          ariaDescribedBy={isTriggerFocusable ? undefined : triggerDescribedBy}
+          as={isTriggerFocusable || resolvedTrigger.isComponent ? "span" : "div"}
+          onBlur={disclosure.handleBlur}
+          onFocus={handleTriggerFocus}
+          onKeyDown={handleTriggerUse}
+          onPointerDown={handleTriggerUse}
+          onPointerEnter={handleTriggerPointerEnter}
+          onPointerLeave={handleTriggerPointerLeave}
+          ref={resolvedTrigger.attachNode}
+          style={{ display: "inline-flex" }}
+          tabIndex={triggerTabIndex}
+          testId={isTriggerFocusable ? undefined : triggerTestId}
+        >
+          <TriggerContent
+            slotProps={
+              isTriggerFocusable
+                ? {
+                    "data-testid": triggerTestId,
+                    ...(resolvedTrigger.isComponent ? { testId: triggerTestId } : {}),
+                  }
+                : undefined
+            }
+            trigger={resolvedTrigger}
+          />
+        </Box>
       </MeasuredView>
 
       {presence.isMounted ? (
         <PortalPrimitive
           disabled={isInline}
           layer={config.layout.zIndex.popover}
+          onRequestClose={handleRequestClose}
           visible={presence.isMounted}
         >
           <Box
@@ -343,6 +399,8 @@ export function HoverCard(props: HoverCardProps): ReactElement {
                 style={{
                   minWidth: 240,
                   maxWidth: 340,
+                  maxHeight: floatingPosition.maxHeight,
+                  overflowY: floatingPosition.needsScroll ? "auto" : undefined,
                   boxSizing: "border-box",
                   transformOrigin:
                     floatingPosition.transformOrigin.length > 0

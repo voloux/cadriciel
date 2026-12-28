@@ -5,11 +5,21 @@ Reads parent corner radius from `ConcentricRadiusContext` to compute concentric 
 ## Usage
 
 ```tsx
+import { Card } from "@voloux/ui";
 import { useConcentricRadius } from "@voloux/ui/surface";
 
+function Picture() {
+  // The corners of the picture run parallel to those of the card around it.
+  const radius = useConcentricRadius(12);
+  return <img alt="" src="/harbor.jpg" style={{ borderRadius: radius ?? 0, width: "100%" }} />;
+}
+
 export function Example() {
-  const result = useConcentricRadius();
-  return <pre>{String(result !== undefined)}</pre>;
+  return (
+    <Card style={{ padding: 12 }}>
+      <Picture />
+    </Card>
+  );
 }
 ```
 

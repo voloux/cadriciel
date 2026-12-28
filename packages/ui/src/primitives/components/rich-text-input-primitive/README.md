@@ -5,29 +5,17 @@
 ## Usage
 
 ```tsx
-import { RichTextController } from "@voloux/ui/core";
+import { RichTextEngineController, useMvcController } from "@voloux/ui/core";
 import { RichTextInputPrimitive } from "@voloux/ui/primitives";
 
-export function Example() {
-  const controller = new RichTextController({ initialMarkdown: "Hello" });
-  return (
-    <RichTextInputPrimitive
-      controller={controller}
-      theme={{
-        textColor: "#111827",
-        mutedColor: "#6B7280",
-        placeholderColor: "#9CA3AF",
-        accentColor: "#2563EB",
-        codeBackground: "#F3F4F6",
-        borderColor: "#E5E7EB",
-        fontFamily: "Inter, system-ui, sans-serif",
-        monoFontFamily: "monospace",
-        fontSize: 14,
-        lineHeight: 20,
-        borderRadius: 8,
-      }}
-    />
+import type { RichTextEngineState } from "@voloux/ui/core";
+import type { RichTextInputTheme } from "@voloux/ui/primitives";
+
+export function Example({ theme }: { readonly theme: RichTextInputTheme }) {
+  const [, engine] = useMvcController<RichTextEngineState, RichTextEngineController>(
+    () => new RichTextEngineController({ mode: "document", value: "Hello **there**" }),
   );
+  return <RichTextInputPrimitive ariaLabel="Notes" controller={engine} theme={theme} />;
 }
 ```
 
@@ -65,4 +53,6 @@ _Source: `packages/ui/src/primitives/components/rich-text-input-primitive/types/
 
 - **Architecture and state:** Separates behavior in `RichTextDomInputController`, `RichTextDomSelectionController`, `RichTextInputPrimitiveController` and style resolution in `RichTextInputStyleResolver` under unidirectional `MVC` layer rules.
 - **Accessibility and keyboard support:** Automatically exposes `role="checkbox"`, `role="separator"`, `role="textbox"`.
+- **Text size on iPhones:** Keeps the sizes of the theme, without the zoom of Safari into fields with less than `16px` of text.
+- **Configuration integration:** Reads `config.layout.scrollbar` from the active `VolouxProvider` context for text that scrolls.
 - **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.

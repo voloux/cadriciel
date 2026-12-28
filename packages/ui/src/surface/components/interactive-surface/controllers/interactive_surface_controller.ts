@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, InputModalityController } from "@voloux/ui/core";
 import { AudioContextController } from "@voloux/ui/motion";
 
 import { InteractiveSurfaceModel } from "../models/interactive_surface_model.js";
@@ -18,12 +18,52 @@ export class InteractiveSurfaceController extends BaseController<
   InteractiveSurfaceState,
   InteractiveSurfaceModel
 > {
+  /**
+   * Styles that size or place the control in its parent's layout. They belong on the outer element:
+   * left on the inner frame, a margin would enlarge the click target and an `order`, `gridColumn`,
+   * or `position` would be resolved against the control itself instead of its parent.
+   */
   static readonly #HOISTED_LAYOUT_KEYS: ReadonlySet<string> = new Set([
     "width",
+    "minWidth",
+    "maxWidth",
     "flex",
     "flexGrow",
     "flexShrink",
+    "flexBasis",
     "alignSelf",
+    "justifySelf",
+    "placeSelf",
+    "order",
+    "gridArea",
+    "gridColumn",
+    "gridColumnStart",
+    "gridColumnEnd",
+    "gridRow",
+    "gridRowStart",
+    "gridRowEnd",
+    "position",
+    "zIndex",
+    "top",
+    "right",
+    "bottom",
+    "left",
+    // An inner element cannot hide the control or take it out of reach.
+    "visibility",
+    "pointerEvents",
+  ]);
+  static readonly #HOISTED_LAYOUT_PREFIX = /^(?:margin|inset)/u;
+  /** Hoisted keys that can make the outer element larger than its content along the main axis. */
+  static readonly #STRETCHING_KEYS: ReadonlySet<string> = new Set([
+    "minWidth",
+    "flex",
+    "flexGrow",
+    "flexBasis",
+    "justifySelf",
+    "placeSelf",
+    "alignSelf",
+    "inset",
+    "insetInline",
   ]);
 
   readonly #rippleTimers = new Map<number, ReturnType<typeof globalThis.setTimeout>>();
@@ -57,12 +97,22 @@ export class InteractiveSurfaceController extends BaseController<
     return "rest";
   }
 
-  static splitWebStyles(extraStyle: InteractiveSurfaceProps["style"]): SplitWebStyles {
+  static splitWebStyles(
+    extraStyle: InteractiveSurfaceProps["style"],
+    isBlock = false,
+  ): SplitWebStyles {
+    if (isBlock) {
+      return InteractiveSurfaceController.#toBlockLayout(
+        InteractiveSurfaceController.splitWebStyles(extraStyle),
+      );
+    }
     if (extraStyle === undefined) {
       return {
         buttonLayout: {},
         display: undefined,
         hasWidth: false,
+        hasHeight: false,
+        isStretchable: false,
         hasOverflow: false,
         strippedFrameStyle: undefined,
       };
@@ -71,6 +121,7 @@ export class InteractiveSurfaceController extends BaseController<
     const frame: Record<string, unknown> = {};
     let display: string | undefined;
     let hasWidth = false;
+    let hasHeight = false;
     let hasOverflow = false;
     let hasFrame = false;
 
@@ -79,11 +130,10 @@ export class InteractiveSurfaceController extends BaseController<
       if (value === undefined) {
         continue;
       }
-      if (InteractiveSurfaceController.#HOISTED_LAYOUT_KEYS.has(key)) {
+      if (InteractiveSurfaceController.isLayoutStyle(key, value)) {
         buttonLayout[key] = value;
-        if (key === "width") {
-          hasWidth = true;
-        }
+        hasWidth ||= key === "width";
+        hasHeight ||= key === "height";
       } else {
         if (key === "display" && typeof value === "string") {
           display = value;
@@ -98,8 +148,29 @@ export class InteractiveSurfaceController extends BaseController<
       buttonLayout,
       display,
       hasWidth,
+      hasHeight,
+      isStretchable: InteractiveSurfaceController.canStretch(buttonLayout),
       hasOverflow,
       strippedFrameStyle: hasFrame ? frame : undefined,
+    };
+  }
+
+  /**
+   * A `<button>` is only as wide as its content, even with `display: block`. The full width makes
+   * up for that, and a content-based `flexBasis` keeps the control from claiming a whole row.
+   */
+  static #toBlockLayout(layout: SplitWebStyles): SplitWebStyles {
+    const { buttonLayout, display, hasWidth } = layout;
+    const hasOwnBasis = "flex" in buttonLayout || "flexBasis" in buttonLayout;
+    return {
+      ...layout,
+      buttonLayout: {
+        ...(hasWidth ? {} : { width: "100%" }),
+        ...(hasWidth || hasOwnBasis ? {} : { flexBasis: "content" }),
+        ...buttonLayout,
+      },
+      display: display ?? "flex",
+      hasWidth: true,
     };
   }
 
@@ -117,9 +188,13 @@ export class InteractiveSurfaceController extends BaseController<
       if (value === undefined) {
         continue;
       }
-      if (InteractiveSurfaceController.#HOISTED_LAYOUT_KEYS.has(key)) {
+      if (InteractiveSurfaceController.isLayoutStyle(key, value)) {
         pressable[key] = value;
         hasPressable = true;
+        if (key === "height") {
+          frame.flexGrow = 1;
+          hasFrame = true;
+        }
       } else {
         frame[key] = value;
         hasFrame = true;
@@ -129,6 +204,21 @@ export class InteractiveSurfaceController extends BaseController<
     return {
       pressableStyle: hasPressable ? pressable : undefined,
       frameStyle: hasFrame ? frame : undefined,
+    };
+  }
+
+  /**
+   * The style of the outer element on React Native, which the frame fills. Like a `<button>`, it is
+   * an inline box unless it is a block or has a display of its own.
+   */
+  static resolveNativeOuterStyle(
+    { pressableStyle, frameStyle }: SplitNativeStyles,
+    isBlock = false,
+  ): Record<string, unknown> {
+    return {
+      display: isBlock ? "flex" : (frameStyle?.display ?? "inline-flex"),
+      ...pressableStyle,
+      flexDirection: "column",
     };
   }
 
@@ -151,6 +241,8 @@ export class InteractiveSurfaceController extends BaseController<
     }
     const style: CSSProperties = {
       all: "unset",
+      // The larger press area of `expandHitTarget` is placed relative to the button.
+      position: "relative",
       display: layout.display ?? "inline-flex",
       boxSizing: "border-box",
       userSelect: "none",
@@ -173,19 +265,51 @@ export class InteractiveSurfaceController extends BaseController<
     pressEffect: string,
   ): CSSProperties | Record<string, unknown> | undefined {
     const needsOverflow = pressEffect === "ripple" && !layout.hasOverflow;
-    const needsFillWidth = layout.hasWidth;
-    if (!needsOverflow && !needsFillWidth) {
+    const { buttonLayout, hasWidth, hasHeight, isStretchable } = layout;
+    const isLimited = "minWidth" in buttonLayout || "maxWidth" in buttonLayout;
+    if (!needsOverflow && !hasWidth && !hasHeight && !isStretchable && !isLimited) {
       return layout.strippedFrameStyle;
     }
     const base: Record<string, unknown> =
       layout.strippedFrameStyle !== undefined ? { ...layout.strippedFrameStyle } : {};
-    if (needsFillWidth) {
+    // The painted surface fills whatever box the layout gives the outer element.
+    if (hasWidth) {
       base.width = "100%";
+    } else if (isStretchable) {
+      base.flexGrow = 1;
+    }
+    if (isLimited) {
+      base.minWidth = 0;
+    }
+    if (hasHeight) {
+      base.height = "100%";
     }
     if (needsOverflow) {
       base.overflow = "hidden";
     }
     return base;
+  }
+
+  /**
+   * Whether a style sizes or places a control among its neighbors, and so belongs on its outermost
+   * element. Of the heights, only percentages do, because they resolve against the parent.
+   */
+  static isLayoutStyle(key: string, value: unknown): boolean {
+    return (
+      InteractiveSurfaceController.#HOISTED_LAYOUT_KEYS.has(key) ||
+      InteractiveSurfaceController.#HOISTED_LAYOUT_PREFIX.test(key) ||
+      (key === "height" && typeof value === "string" && value.endsWith("%")) ||
+      (key === "display" && value === "none")
+    );
+  }
+
+  /** Whether layout styles can make an element wider than its content. */
+  static canStretch(layout: object): boolean {
+    return (
+      Object.keys(layout).some((key) => InteractiveSurfaceController.#STRETCHING_KEYS.has(key)) ||
+      ("left" in layout && "right" in layout) ||
+      ("insetInlineStart" in layout && "insetInlineEnd" in layout)
+    );
   }
 
   static playAudioTick(profile: "subtle" | "tactile"): void {
@@ -266,6 +390,7 @@ export class InteractiveSurfaceController extends BaseController<
 
   handleKeyDown(isDisabled: boolean, key: string): void {
     this.#hadPointerDown = false;
+    this.model.setKeyboardFocus(true);
     if (!isDisabled && (key === " " || key === "Enter")) {
       this.model.setPressed(true);
     }
@@ -356,11 +481,19 @@ export class InteractiveSurfaceController extends BaseController<
     isBlocked: boolean,
     focusVisibility: string,
     onFocusChange?: (focused: boolean) => void,
+    target?: unknown,
   ): void {
     if (isBlocked) {
       return;
     }
-    const shouldShowRing = focusVisibility === "always" || !this.#hadPointerDown;
+    // Focus also arrives without a press on this element, for example when a dialog closed with the
+    // mouse returns focus to its trigger, so the shared input modality has to agree as well.
+    const shouldShowRing =
+      focusVisibility === "always" ||
+      (!this.#hadPointerDown && InputModalityController.shouldShowFocusVisible(target));
+    this.model.setKeyboardFocus(
+      !this.#hadPointerDown && InputModalityController.getModality() !== "pointer",
+    );
     this.#hadPointerDown = false;
     this.model.setFocusVisible(shouldShowRing);
     if (onFocusChange !== undefined) {

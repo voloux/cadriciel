@@ -1,10 +1,20 @@
 import { useCallback, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
-import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
+import {
+  AnchorLayerPrimitive,
+  Box,
+  Icon,
+  PressablePrimitive,
+  TextPrimitive,
+  useClipboard,
+} from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
+import { readNodeText } from "../../../shared/index.js";
 import { InlineCodeController } from "../controllers/inline_code_controller.js";
 import { InlineCodeStyleResolver } from "../styles/inline_code_style_resolver.js";
 
@@ -17,6 +27,7 @@ import type { InlineCodeStyles } from "../types/inline_code_styles.js";
 export function InlineCode(props: InlineCodeProps): ReactElement {
   const tokens = useVolouxTokens();
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const scheme = useColorScheme();
   const systemReducedMotion = useReducedMotion();
   const { copied, copy } = useClipboard();
@@ -32,7 +43,7 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
         copyable: props.copyable,
         copyValue: props.copyValue,
         childrenText,
-        copiedLabel: props.copiedLabel,
+        copiedLabel: props.copiedLabel ?? messages.copied,
         systemReducedMotion,
         configReducedMotion: config.motion.reducedMotion,
       }),
@@ -43,7 +54,7 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
         copyable: props.copyable,
         copyValue: props.copyValue,
         childrenText,
-        copiedLabel: props.copiedLabel,
+        copiedLabel: props.copiedLabel ?? messages.copied,
         systemReducedMotion,
         configReducedMotion: config.motion.reducedMotion,
       });
@@ -62,10 +73,11 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
 
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
 
+  const text = readNodeText(props.children);
   const styles = useMemo(
     (): InlineCodeStyles =>
-      InlineCodeStyleResolver.resolve({ tokens, config, scheme, state, style: props.style }),
-    [tokens, config, scheme, state, props.style],
+      InlineCodeStyleResolver.resolve({ tokens, config, scheme, state, style: props.style, text }),
+    [tokens, config, scheme, state, props.style, text],
   );
 
   const handleCopy = useCallback((): void => {
@@ -81,20 +93,26 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
       style={styles.chipStyle}
       testId={state.copyable ? undefined : props.testId}
     >
-      <TextPrimitive as="code" style={styles.codeStyle} translate="no">
+      <TextPrimitive as="code" dir="ltr" style={styles.codeStyle} translate="no">
         {props.children}
       </TextPrimitive>
       {state.copyable && copied ? (
-        <Box
-          as="span"
-          style={styles.copiedBadgeStyle}
-          testId={props.testId !== undefined ? `${props.testId}-copied` : undefined}
-        >
-          <Icon color={schemeTokens.ramps.success.step11} name="check-lg" size={10} />
-          <TextPrimitive as="span" style={styles.copiedTextStyle}>
-            {state.copiedLabel}
-          </TextPrimitive>
-        </Box>
+        <AnchorLayerPrimitive passive>
+          <Box
+            as="span"
+            style={styles.copiedBadgeStyle}
+            testId={props.testId !== undefined ? `${props.testId}-copied` : undefined}
+          >
+            <Icon
+              color={schemeTokens.ramps.success.step11}
+              name="check-lg"
+              size={TextScaleResolver.resolve(tokens, 10)}
+            />
+            <TextPrimitive as="span" style={styles.copiedTextStyle}>
+              {state.copiedLabel}
+            </TextPrimitive>
+          </Box>
+        </AnchorLayerPrimitive>
       ) : null}
     </Box>
   );
@@ -131,7 +149,7 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
           opacity={pressMotion.opacity}
           reducedMotion={config.motion.reducedMotion}
           scale={pressMotion.scale}
-          style={{ display: "inline-flex" }}
+          style={styles.motionStyle}
           tier="micro"
         >
           {chipContent}

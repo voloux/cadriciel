@@ -120,16 +120,8 @@ const meta = {
     sheen: false,
     selected: false,
     disabled: false,
-    padding: 16,
-    radius: 12,
     header: (
-      <Stack
-        align="center"
-        direction="horizontal"
-        gap="3"
-        justify="between"
-        style={{ width: "100%" }}
-      >
+      <Stack align="center" direction="horizontal" gap="3" justify="between">
         <Text size="md" weight="semibold">
           Production Cluster
         </Text>
@@ -137,19 +129,13 @@ const meta = {
       </Stack>
     ),
     children: (
-      <Text size="sm" tone="secondary">
+      <Text muted size="sm">
         12 active nodes running in us-east-1 with 99.98% uptime over the last 30 days.
       </Text>
     ),
     footer: (
-      <Stack
-        align="center"
-        direction="horizontal"
-        gap="3"
-        justify="between"
-        style={{ width: "100%" }}
-      >
-        <Text size="xs" tone="secondary">
+      <Stack align="center" direction="horizontal" gap="3" justify="between">
+        <Text muted size="xs">
           Updated 2 minutes ago
         </Text>
         <Button emphasis="soft" size="sm" tone="brand">
@@ -186,7 +172,7 @@ export const EmphasisAndTiers: Story = {
               style={{ minWidth: 160 }}
               tone="brand"
             >
-              <Text size="xs" tone="secondary">
+              <Text muted size="xs">
                 Surface emphasis style
               </Text>
             </Card>
@@ -212,7 +198,7 @@ export const EmphasisAndTiers: Story = {
               style={{ minWidth: 160 }}
               tone={tone}
             >
-              <Text size="xs" tone="secondary">
+              <Text muted size="xs">
                 Semantic tone
               </Text>
             </Card>
@@ -238,7 +224,7 @@ export const EmphasisAndTiers: Story = {
               style={{ minWidth: 160 }}
               tier={tier}
             >
-              <Text size="xs" tone="secondary">
+              <Text muted size="xs">
                 Elevation tier
               </Text>
             </Card>
@@ -276,7 +262,7 @@ export const InteractiveSelection: Story = {
 
     return (
       <Stack gap="4">
-        <Text size="sm" tone="secondary">
+        <Text muted size="sm">
           Selected plan: {selectedId}
         </Text>
         <Stack direction="horizontal" gap="4" wrap>
@@ -304,7 +290,7 @@ export const InteractiveSelection: Story = {
               style={{ minWidth: 220 }}
               tone={selectedId === plan.id ? "brand" : "neutral"}
             >
-              <Text size="sm" tone="secondary">
+              <Text muted size="sm">
                 {plan.summary}
               </Text>
             </Card>
@@ -345,7 +331,7 @@ export const RichMediaAndDisabled: Story = {
         padding={16}
         style={{ width: 280 }}
       >
-        <Text size="sm" tone="secondary">
+        <Text muted size="sm">
           Updated contrast ramps, glass material recipes, and adaptive typography scales.
         </Text>
       </Card>
@@ -361,7 +347,7 @@ export const RichMediaAndDisabled: Story = {
         padding={16}
         style={{ width: 280 }}
       >
-        <Text size="sm" tone="secondary">
+        <Text muted size="sm">
           This workspace is read-only and cannot be selected until restored by an administrator.
         </Text>
       </Card>
@@ -382,7 +368,7 @@ function LiquidGlassOnMeshDemo(): ReactElement {
           backgroundImage: isDark ? ambientMeshBackground.dark : ambientMeshBackground.light,
         }}
       >
-        <Grid columns={2} gap="4">
+        <Grid gap="4" minColumnWidth={220}>
           <Card
             emphasis="glass"
             header={
@@ -399,7 +385,7 @@ function LiquidGlassOnMeshDemo(): ReactElement {
               </Button>
             }
           >
-            <Text size="sm" tone="secondary">
+            <Text muted size="sm">
               Glass cards refract the underlying mesh while maintaining readable contrast.
             </Text>
           </Card>
@@ -423,7 +409,7 @@ function LiquidGlassOnMeshDemo(): ReactElement {
               </Button>
             }
           >
-            <Text size="sm" tone="secondary">
+            <Text muted size="sm">
               Hover and press feedback shifts specular highlights, 3D tilt, and diagonal sheen
               across the card edge.
             </Text>

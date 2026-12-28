@@ -4,6 +4,8 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { VolouxI18nProvider } from "@voloux/ui/i18n";
+import { deMessages } from "@voloux/ui/i18n/locales/de";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import {
@@ -75,6 +77,49 @@ function placeCaretAtEnd(root: HTMLElement): void {
       selection.setBaseAndExtent(last, end, last, end);
     }
   });
+}
+
+function findText(root: HTMLElement, text: string): readonly [node: Node, offset: number] {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const offset = node.textContent?.indexOf(text) ?? -1;
+    if (offset >= 0) {
+      return [node, offset];
+    }
+  }
+  throw new Error(`Expected the text ${text}`);
+}
+
+/**
+ * Selects a line with a triple click as Chrome and Safari do, up to the start of the next one. Then
+ * types an X and makes it a heading, and returns the values of both steps.
+ */
+function replaceLine(defaultValue: string, line: string, next: string): readonly string[] {
+  const changes: string[] = [];
+  const tree = DomTestController.renderWeb(
+    editorTree({
+      defaultValue,
+      onChange: (value: string) => {
+        changes.push(value);
+      },
+    }),
+  );
+  try {
+    const root = tree.getByTestId("rte-input");
+    act(() => {
+      root.focus();
+      root.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, detail: 3 }));
+      document.getSelection()?.setBaseAndExtent(...findText(root, line), ...findText(root, next));
+      root.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, detail: 3 }));
+    });
+    typeText(root, "X");
+    act(() => {
+      tree.getByTestId("rte-format-heading1").click();
+    });
+    return changes;
+  } finally {
+    tree.unmount();
+  }
 }
 
 await describe("RichTextEditor", async () => {
@@ -201,6 +246,29 @@ await describe("RichTextEditor", async () => {
     }
   });
 
+  await it("names the buttons of the link panel in the language of the app", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxI18nProvider,
+        { locale: "de", messages: deMessages },
+        editorTree({ defaultValue: "Voloux" }),
+      ),
+    );
+    try {
+      const root = tree.getByTestId("rte-input");
+      act(() => {
+        root.focus();
+      });
+      DomTestController.dispatchKey(root, "a", { ctrlKey: true });
+      act(() => {
+        tree.getByTestId("rte-format-link").click();
+      });
+      assert.equal(tree.getByTestId("rte-link-cancel").textContent, "Abbrechen");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("toggles task checkboxes directly and emits Markdown updates", () => {
     const changes: string[] = [];
     const tree = DomTestController.renderWeb(
@@ -216,12 +284,17 @@ await describe("RichTextEditor", async () => {
       if (checkbox === null) {
         assert.fail("Expected task checkbox to be rendered");
       }
+      // The arrow keys of Chrome stop at a box that is empty, so the mark is only hidden.
+      const readMark = (): string | undefined =>
+        tree.query("[data-vx-task-toggle] svg")?.style.opacity;
       assert.equal(checkbox.getAttribute("aria-checked"), "false");
+      assert.equal(readMark(), "0");
       act(() => {
         checkbox.click();
       });
       assert.equal(changes.at(-1), "- [x] Ship editor");
       assert.equal(tree.query("[data-vx-task-toggle]")?.getAttribute("aria-checked"), "true");
+      assert.equal(readMark(), "1");
     } finally {
       tree.unmount();
     }
@@ -316,6 +389,60 @@ await describe("RichTextEditor", async () => {
     }
   });
 
+  await it("goes by the letter of a shortcut on keyboards that have it in another place", () => {
+    const changes: string[] = [];
+    const tree = DomTestController.renderWeb(
+      editorTree({
+        defaultValue: "Hello",
+        onChange: (next: string) => {
+          changes.push(next);
+        },
+      }),
+    );
+    try {
+      const root = tree.getByTestId("rte-input");
+      act(() => {
+        root.focus();
+      });
+      DomTestController.dispatchKey(root, "a", { ctrlKey: true });
+      const pressKey = (key: string, code: string): boolean => {
+        const event = new KeyboardEvent("keydown", {
+          bubbles: true,
+          cancelable: true,
+          code,
+          ctrlKey: true,
+          key,
+        });
+        act(() => {
+          root.dispatchEvent(event);
+        });
+        return event.defaultPrevented;
+      };
+      // Copy and cut on a Dvorak keyboard, in the places of I and B on others.
+      assert.deepEqual([pressKey("c", "KeyI"), pressKey("x", "KeyB")], [false, false]);
+      assert.deepEqual(changes, []);
+      assert.equal(pressKey("b", "KeyN"), true);
+      assert.deepEqual(changes, ["**Hello**"]);
+      // A Russian keyboard has no Latin letters.
+      assert.equal(pressKey("\u0438", "KeyB"), true);
+      assert.deepEqual(changes, ["**Hello**", "Hello"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("changes only the line that a triple click selects", () => {
+    assert.deepEqual(replaceLine("one\n\ntwo", "one", "two"), ["X\n\ntwo", "# X\n\ntwo"]);
+    assert.deepEqual(replaceLine("one\n\n---\n\ntwo", "one", "two"), [
+      "X\n\n---\n\ntwo",
+      "# X\n\n---\n\ntwo",
+    ]);
+    assert.equal(
+      replaceLine("```\none\ntwo\nthree\n```", "two", "three")[0],
+      "```\none\nX\nthree\n```",
+    );
+  });
+
   await it("supports roving keyboard navigation across toolbar buttons", () => {
     const tree = DomTestController.renderWeb(editorTree({ defaultValue: "Hello" }));
     try {
@@ -339,6 +466,31 @@ await describe("RichTextEditor", async () => {
 
       DomTestController.dispatchKey(toolbar, "Home");
       assert.equal(first.tabIndex, 0);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("names the highlighted command whatever an app calls it", () => {
+    const command = { type: "insertDivider" } as const;
+    const tree = DomTestController.renderWeb(
+      editorTree({
+        slashCommands: [
+          { id: "big line", label: "Line", description: "", icon: "dash", command },
+          { id: "small line", label: "Small line", description: "", icon: "dash", command },
+        ],
+      }),
+    );
+    try {
+      const root = tree.getByTestId("rte-input");
+      act(() => {
+        root.focus();
+      });
+      typeText(root, "/");
+      DomTestController.dispatchKey(root, "ArrowDown");
+      const id = root.getAttribute("aria-activedescendant") ?? "";
+      assert.doesNotMatch(id, /\s/u);
+      assert.match(root.ownerDocument.getElementById(id)?.textContent ?? "", /Small line/u);
     } finally {
       tree.unmount();
     }
@@ -443,18 +595,7 @@ await describe("RichTextEditor", async () => {
     }
   });
 
-  await it("matches platform shortcuts and formats their labels", () => {
-    const event = {
-      key: "b",
-      code: "KeyB",
-      shiftKey: false,
-      metaKey: true,
-      ctrlKey: false,
-      altKey: false,
-      repeat: false,
-    };
-    assert.equal(RichTextEditorController.matchesShortcut(event, "Mod+B", true), true);
-    assert.equal(RichTextEditorController.matchesShortcut(event, "Mod+B", false), false);
+  await it("formats the labels of shortcuts and finds commands by other names", () => {
     assert.equal(RichTextEditorController.shortcutLabel("Mod+Shift+X", true), "⌘⇧X");
     assert.equal(RichTextEditorController.shortcutLabel("Mod+Shift+X", false), "Ctrl+Shift+X");
     assert.equal(

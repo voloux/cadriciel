@@ -104,6 +104,7 @@ await describe("@voloux/ui/tokens", async () => {
     assert.ok(css.includes("--vx-font-body:"));
     assert.ok(css.includes("--vx-font-heading:"));
     assert.ok(css.includes("--vx-font-ui:"));
+    assert.ok(css.includes("--vx-font-quote: var(--vx-font-serif);"));
     assert.ok(css.includes("--vx-z-modal:"));
     assert.ok(css.includes("--vx-accent-9:"));
     assert.ok(css.includes("@keyframes vx-spin"));
@@ -258,7 +259,12 @@ await describe("@voloux/ui/tokens", async () => {
     assert.ok(runtimeCss.includes('[data-vx-scrollbar="overlay-thin"]'));
     assert.ok(runtimeCss.includes('[data-vx-scrollbar="hidden"]'));
     assert.ok(runtimeCss.includes('[data-vx-pressable="true"]:focus-visible'));
-    assert.ok(runtimeCss.includes("from { opacity: 0.16; transform: scale(0); }"));
+    assert.ok(runtimeCss.includes("from { opacity: 0.16; scale: 0; }"));
+    const keyframes = runtimeCss.match(/@keyframes [\w-]+ \{\n(?: .*\n)+\}/g) ?? [];
+    assert.ok(keyframes.length > 30);
+    for (const rule of keyframes) {
+      assert.doesNotMatch(rule, /transform: (?:translate|scale|rotate)/, "replaces own transform");
+    }
     assert.ok(runtimeCss.includes("input::placeholder"));
     assert.ok(runtimeCss.includes("-webkit-search-cancel-button"));
     assert.ok(runtimeCss.includes("-webkit-font-smoothing: antialiased;"));
@@ -634,14 +640,47 @@ await describe("@voloux/ui/tokens", async () => {
     assert.equal(distinctBorders.dark.borderStrong, "#5b5254");
   });
 
-  await it("emits all four OS accessibility media queries, atomic theme switching, and pointer queries in RuntimeCssView", () => {
+  await it("emits OS accessibility media queries, atomic theme switching, and pointer queries in RuntimeCssView", () => {
     const css = RuntimeCssView.render();
     assert.ok(css.includes("prefers-reduced-motion: reduce"));
     assert.ok(css.includes("prefers-reduced-transparency: reduce"));
-    assert.ok(css.includes("prefers-contrast: more"));
     assert.ok(css.includes("forced-colors: active"));
     assert.ok(css.includes("data-vx-theme-switching"));
     assert.ok(css.includes("hover: hover") && css.includes("pointer: fine"));
     assert.ok(css.includes("pointer: coarse"));
+  });
+
+  await it("emits a native module that type-checks", () => {
+    const tokens = TokenCompilerController.compile(ConfigController.resolve({ preset: "flat" }));
+    const source = NativeTokenModuleView.render(tokens);
+    // TypeScript only accepts a const assertion on the object literal, not on the frozen result.
+    assert.ok(source.startsWith("export const volouxNativeTokens = Object.freeze({"));
+    assert.ok(source.endsWith("} as const);\n"));
+  });
+
+  await it("maps Tailwind's scales onto the configured type, spacing, and breakpoints", () => {
+    const tokens = TokenCompilerController.compile(
+      ConfigController.resolve({
+        preset: "flat",
+        geometry: { spacingUnit: 4 },
+        geometryScale: { density: "compact" },
+        layout: { breakpoints: { md: 800 } },
+        typography: { baseSize: 14 },
+        typographyScale: { weights: { medium: 510 } },
+      }),
+    );
+    const css = TailwindThemeCssView.render(tokens);
+    const { sm, md, displayLg } = tokens.typography;
+    for (const line of [
+      "--spacing: 3.4px;",
+      "--breakpoint-md: 800px;",
+      "--font-weight-medium: 510;",
+      `--text-sm: ${String(sm.fontSize)}px;`,
+      `--text-base: ${String(md.fontSize)}px;`,
+      `--text-base--line-height: ${String(md.lineHeight)}px;`,
+      `--text-4xl--letter-spacing: ${String(displayLg.letterSpacing)}em;`,
+    ]) {
+      assert.ok(css.includes(line), `${line} in\n${css}`);
+    }
   });
 });

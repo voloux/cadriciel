@@ -35,5 +35,6 @@ _Source: `packages/ui/src/components/timeline/types/timeline_props.ts`._
 
 - **Architecture and state:** Separates state in `TimelineModel`, behavior in `TimelineController`, and style resolution in `TimelineStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.motion.layoutTransitions`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.roles`, `config.typography.tabularNumerals`, `config.typography.weights` from the active `VolouxProvider` context.
+- **Narrow containers:** Continues a horizontal timeline in the next row as soon as its steps have no room for their words.
 - **Accessibility and keyboard support:** Automatically exposes `role="list"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

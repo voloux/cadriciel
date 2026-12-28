@@ -73,6 +73,7 @@ export class CommandPaletteModel extends BaseModel<CommandPaletteState> {
       activeItemId:
         clampedActiveIndex >= 0 ? filteredItems[clampedActiveIndex]?.item.id : undefined,
       recentSet,
+      closeHovered: !resetForOpen && current.closeHovered,
     }));
   }
 

@@ -81,6 +81,33 @@ function useSwipeProbe(props: {
   return null;
 }
 
+/** What the hook returns in a page of that direction. */
+function readSwipe(
+  direction: "ltr" | "rtl",
+  props: Partial<Parameters<typeof useSwipeProbe>[0]>,
+  enabled = true,
+): SwipeSnapshot {
+  let snapshot: SwipeSnapshot | undefined;
+  const view = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      {
+        config: createTestConfig({ layout: { direction }, interaction: { gestures: { enabled } } }),
+      },
+      createElement(useSwipeProbe, {
+        axis: "horizontal",
+        onCapture: (value) => {
+          snapshot = value;
+        },
+        ...props,
+      }),
+    ),
+  );
+  view.unmount();
+  assert.ok(snapshot !== undefined);
+  return snapshot;
+}
+
 await describe("useSwipeGesture", async () => {
   await it("commits horizontal swipes, honors RTL, and disables when gestures.enabled is false", () => {
     let snapshot: SwipeSnapshot | undefined;
@@ -364,6 +391,114 @@ await describe("useSwipeGesture", async () => {
       assert.equal(snapshot.isSwiping, false);
       assert.equal(snapshot.offsetPx, 0);
       assert.deepEqual(captured, [13]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("stays where it is while a finger scrolls something inside of it", () => {
+    const offsets: number[] = [];
+    let snapshot: SwipeSnapshot | undefined;
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: createTestConfig() },
+        createElement(useSwipeProbe, {
+          axis: "vertical",
+          allowNegative: false,
+          onSwipeMove: (offsetPx) => {
+            offsets.push(offsetPx);
+          },
+          onCapture: (value) => {
+            snapshot = value;
+          },
+        }),
+      ),
+    );
+    try {
+      const dialog = document.createElement("div");
+      const area = document.createElement("div");
+      area.style.overflowY = "auto";
+      dialog.append(area);
+      document.body.append(dialog);
+      let scrollTop = 0;
+      Object.defineProperties(area, {
+        clientHeight: { value: 100 },
+        scrollHeight: { value: 300 },
+        scrollTop: { get: () => scrollTop },
+      });
+      const drag = (toY: number, pointerType = "touch"): number => {
+        offsets.length = 0;
+        const send = (clientY: number): object => ({
+          clientX: 20,
+          clientY,
+          composedPath: () => [area, dialog, document.body],
+          currentTarget: dialog,
+          pointerId: 1,
+          pointerType,
+          buttons: 1,
+        });
+        act(() => {
+          const { onPointerDown, onPointerMove, onPointerUp } = snapshot?.handlers ?? {};
+          const [start, end] = [send(100), send(toY)].map((event) => ({
+            clientX: 20,
+            clientY: 0,
+            ...event,
+          }));
+          assert.ok(start !== undefined && end !== undefined);
+          onPointerDown?.(start);
+          onPointerMove?.(end);
+          onPointerUp?.(end);
+        });
+        return offsets.length;
+      };
+      assert.equal(drag(60), 0, "the finger scrolls down");
+      assert.equal(drag(140), 1, "nothing is above, so that the dialog moves");
+      assert.equal(drag(60, "mouse"), 1, "a mouse does not scroll");
+      scrollTop = 200;
+      assert.equal(drag(140), 0, "the finger scrolls back");
+      assert.equal(drag(60), 0, "the browser shows the end of the content");
+      dialog.remove();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("tells the element which swipes and touches it handles", () => {
+    assert.deepEqual(readSwipe("ltr", {}).swipeDirections, ["left", "right"]);
+    assert.deepEqual(readSwipe("ltr", { allowNegative: false }).swipeDirections, ["right"]);
+    assert.deepEqual(readSwipe("rtl", { allowNegative: false }).swipeDirections, ["left"]);
+    const vertical = readSwipe("rtl", { axis: "vertical", allowNegative: false });
+    assert.deepEqual(vertical.swipeDirections, ["down"]);
+    assert.equal(vertical.touchAction, "pan-x pinch-zoom");
+    assert.equal(readSwipe("ltr", {}).touchAction, "pan-y pinch-zoom");
+    const disabled = readSwipe("ltr", {}, false);
+    assert.equal(disabled.swipeDirections, undefined);
+    assert.equal(disabled.touchAction, undefined);
+  });
+
+  await it("forgets a press whose release it never saw", () => {
+    let snapshot: SwipeSnapshot | undefined;
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: createTestConfig() },
+        createElement(useSwipeProbe, {
+          axis: "horizontal",
+          onCapture: (value) => {
+            snapshot = value;
+          },
+        }),
+      ),
+    );
+    try {
+      const mouse = { pointerId: 1, pointerType: "mouse", clientY: 0 };
+      act(() => {
+        snapshot?.handlers.onPointerDown({ ...mouse, clientX: 0, buttons: 1 });
+        snapshot?.handlers.onPointerMove({ ...mouse, clientX: 5, buttons: 0 });
+        snapshot?.handlers.onPointerMove({ ...mouse, clientX: 60, buttons: 0 });
+      });
+      assert.equal(snapshot?.isSwiping, false);
     } finally {
       view.unmount();
     }

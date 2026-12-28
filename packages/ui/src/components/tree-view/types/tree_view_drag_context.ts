@@ -8,6 +8,7 @@ export interface TreeViewDragContext {
   readonly touchLongPressToDrag: boolean;
   readonly longPressDelayMs: number;
   readonly itemNodes: ReadonlyMap<string, unknown>;
+  readonly onExpandedChange?: ((nextExpandedIds: readonly string[]) => void) | undefined;
   readonly onMoveNode?:
     | ((move: {
         readonly nodeId: string;

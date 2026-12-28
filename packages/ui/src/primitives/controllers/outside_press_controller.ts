@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, BrowserNodeGuard } from "@voloux/ui/core";
 
 import { OutsidePressModel } from "../models/outside_press_model.js";
 
@@ -7,6 +7,9 @@ import type { RefObject } from "react";
 import type { OutsidePressState } from "../types/outside_press_state.js";
 
 export class OutsidePressController extends BaseController<OutsidePressState, OutsidePressModel> {
+  /** What can follow a press: its click, or the start of something else when it has none. */
+  static readonly #NEXT_EVENTS = ["click", "pointerdown", "keydown"] as const;
+
   constructor(enabled = true) {
     super(new OutsidePressModel(enabled));
   }
@@ -22,32 +25,34 @@ export class OutsidePressController extends BaseController<OutsidePressState, Ou
     return event.target !== null ? [event.target] : [];
   }
 
+  /** The focused element, followed by the ones focused inside its open shadow roots. */
+  static getActiveElementPath(hostDocument: Document): readonly unknown[] {
+    const path: unknown[] = [];
+    let active: unknown = hostDocument.activeElement;
+    while (typeof active === "object" && active !== null) {
+      path.push(active);
+      const shadowRoot: unknown = Reflect.get(active, "shadowRoot");
+      active =
+        typeof shadowRoot === "object" && shadowRoot !== null
+          ? Reflect.get(shadowRoot, "activeElement")
+          : null;
+    }
+    return path;
+  }
+
   static isPathInsideRefs(
     path: readonly unknown[],
     ref: RefObject<unknown> | ReadonlyArray<RefObject<unknown>>,
   ): { readonly inside: boolean; readonly hasMountedNode: boolean } {
-    const nodeCtor: unknown = Reflect.get(globalThis, "Node");
     const refs: ReadonlyArray<RefObject<unknown>> = Array.isArray(ref) ? ref : [ref];
     let hasMountedNode = false;
 
     for (const item of refs) {
       const container = item.current;
-      if (
-        typeof nodeCtor === "function" &&
-        container instanceof nodeCtor &&
-        "contains" in container
-      ) {
+      if (BrowserNodeGuard.isNode(container)) {
         hasMountedNode = true;
-        const containsFn: unknown = Reflect.get(container, "contains");
         for (const pathItem of path) {
-          if (pathItem === container) {
-            return { inside: true, hasMountedNode: true };
-          }
-          if (
-            pathItem instanceof nodeCtor &&
-            typeof containsFn === "function" &&
-            Reflect.apply(containsFn, container, [pathItem]) === true
-          ) {
+          if (BrowserNodeGuard.isNode(pathItem) && container.contains(pathItem)) {
             return { inside: true, hasMountedNode: true };
           }
         }
@@ -55,6 +60,25 @@ export class OutsidePressController extends BaseController<OutsidePressState, Ou
     }
 
     return { inside: false, hasMountedNode };
+  }
+
+  /**
+   * Keeps the click that ends the present press from what was pressed. By then, the panel that
+   * listened for the press is usually gone.
+   */
+  static swallowClick(hostDocument: Document): void {
+    const handleNext = (event: Event): void => {
+      if (event.type === "click") {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      for (const type of OutsidePressController.#NEXT_EVENTS) {
+        hostDocument.removeEventListener(type, handleNext, true);
+      }
+    };
+    for (const type of OutsidePressController.#NEXT_EVENTS) {
+      hostDocument.addEventListener(type, handleNext, true);
+    }
   }
 
   static shouldDismissForEvent(
@@ -73,8 +97,7 @@ export class OutsidePressController extends BaseController<OutsidePressState, Ou
     target: unknown,
     ref: RefObject<unknown> | ReadonlyArray<RefObject<unknown>>,
   ): boolean {
-    const nodeCtor: unknown = Reflect.get(globalThis, "Node");
-    if (typeof nodeCtor !== "function" || !(target instanceof nodeCtor)) {
+    if (!BrowserNodeGuard.isNode(target)) {
       return false;
     }
     const { inside, hasMountedNode } = OutsidePressController.isPathInsideRefs([target], ref);

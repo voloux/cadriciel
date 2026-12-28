@@ -14,6 +14,7 @@ export interface DiffViewerStyles {
   readonly modeGroupStyle: PrimitiveStyle;
   readonly modeIndicatorBaseStyle: PrimitiveStyle;
   readonly bodyStyle: PrimitiveStyle;
+  readonly splitSpanStyle: PrimitiveStyle;
   readonly splitDividerStyle: PrimitiveStyle;
   readonly splitHudStyle: PrimitiveStyle;
   readonly splitHudTextStyle: PrimitiveStyle;
@@ -24,6 +25,7 @@ export interface DiffViewerStyles {
   readonly codeCellStyle: PrimitiveStyle;
   readonly codeTextStyle: PrimitiveStyle;
   readonly commentIconColor: string;
+  readonly commentSpacerStyle: PrimitiveStyle;
   readonly resolveModeButtonStyle: (selected: boolean, indicatorReady: boolean) => PrimitiveStyle;
   readonly resolveModeButtonTextStyle: (selected: boolean) => PrimitiveStyle;
   readonly resolveSplitRowStyle: (isActiveHunk: boolean, isHovered: boolean) => PrimitiveStyle;

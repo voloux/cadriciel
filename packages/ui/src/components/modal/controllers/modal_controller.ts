@@ -1,4 +1,5 @@
 import { createOpenChangeDetails, DisclosureController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { ModalModel } from "../models/modal_model.js";
@@ -138,7 +139,7 @@ export class ModalController extends DisclosureController {
     currentOffset: ModalDragOffset,
     callbacks: ModalDragCallbacks,
   ): void {
-    if (!this.#draggable) {
+    if (!this.#draggable || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
     const pointerId = event.pointerId ?? 0;

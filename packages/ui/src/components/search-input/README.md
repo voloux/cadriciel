@@ -49,5 +49,5 @@ _Source: `packages/ui/src/components/search-input/types/search_input_props.ts`._
 
 - **Architecture and state:** Separates state in `SearchInputModel` and behavior in `SearchInputController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.input`, `config.layout.zIndex`, `config.motion.durationScale`, `config.motion.reducedMotion`, `config.typography.baseSize`, `config.typography.fontFamily` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="combobox"`, `role="listbox"`, `role="option"`.
+- **Accessibility and keyboard support:** Automatically exposes `role="combobox"`, `role="listbox"`, `role="option"`. `Escape` closes the list of recent searches, then clears the text, and is then left to a dialog around the field.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

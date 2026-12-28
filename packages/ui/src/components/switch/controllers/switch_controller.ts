@@ -1,6 +1,7 @@
 import { BaseController, GesturePhysicsController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, ReleaseClickController } from "../../../shared/index.js";
 import { SwitchModel } from "../models/switch_model.js";
 
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
@@ -13,7 +14,7 @@ import type { SwitchSyncOptions } from "../types/switch_sync_options.js";
 export class SwitchController extends BaseController<SwitchState, SwitchModel> {
   #onCheckedChange: ((checked: boolean) => void) | undefined;
   #dragSession: SwitchDragSession | null = null;
-  #suppressNextPress = false;
+  readonly #releaseClick = new ReleaseClickController();
 
   constructor(initialCheckedOrModel?: boolean | SwitchModel, controlled = false) {
     super(
@@ -42,8 +43,7 @@ export class SwitchController extends BaseController<SwitchState, SwitchModel> {
   }
 
   handlePress(onTactile?: () => void): boolean {
-    if (this.#suppressNextPress) {
-      this.#suppressNextPress = false;
+    if (this.#releaseClick.consumeClick()) {
       return false;
     }
     const state = this.model.getState();
@@ -53,12 +53,8 @@ export class SwitchController extends BaseController<SwitchState, SwitchModel> {
     return this.commitChecked(!state.checked, onTactile);
   }
 
-  clearPressSuppression(): void {
-    this.#suppressNextPress = false;
-  }
-
   handlePressIn(): void {
-    this.#suppressNextPress = false;
+    this.#releaseClick.end();
     this.model.setPressed(true);
   }
 
@@ -85,7 +81,11 @@ export class SwitchController extends BaseController<SwitchState, SwitchModel> {
   }
 
   handleTrackPointerDown(event: SwitchPointerEvent, dragEnabled: boolean): void {
-    if (!dragEnabled || event.clientX === undefined) {
+    if (
+      !dragEnabled ||
+      event.clientX === undefined ||
+      DragOwnershipController.isSecondaryPress(event)
+    ) {
       return;
     }
     const isChecked = this.model.getState().checked;
@@ -141,7 +141,7 @@ export class SwitchController extends BaseController<SwitchState, SwitchModel> {
     }
     if (session.dragged) {
       DomInteractionController.safeReleasePointerCapture(event.currentTarget, session.pointerId);
-      this.#suppressNextPress = true;
+      this.#releaseClick.expect(event);
       const nextChecked = session.latestProgress >= 0.5;
       if (nextChecked !== session.initialChecked) {
         this.commitChecked(nextChecked, onTactile);
@@ -157,6 +157,6 @@ export class SwitchController extends BaseController<SwitchState, SwitchModel> {
 
   protected override onUnmount(): void {
     this.#dragSession = null;
-    this.#suppressNextPress = false;
+    this.#releaseClick.end();
   }
 }

@@ -24,7 +24,7 @@ await describe("NoJitterLabel", async () => {
 
     try {
       const wrap = tree.getByTestId("wrap");
-      const ghost = wrap.querySelector('[aria-hidden="true"]');
+      const ghost = wrap.querySelector('[aria-hidden="true"] > span');
       assert.ok(ghost instanceof HTMLElement);
       assert.equal(ghost.textContent, "Overview");
       assert.equal(ghost.style.fontWeight, "700");
@@ -36,6 +36,29 @@ await describe("NoJitterLabel", async () => {
       );
       assert.ok(visible instanceof HTMLElement);
       assert.equal(visible.style.fontWeight, "400");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("reserves the width of another text for labels that show a value", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        "div",
+        { "data-testid": "wrap" },
+        createElement(NoJitterLabel, {
+          label: "5%",
+          active: true,
+          reserveLabel: "100%",
+          reserveWeight: 600,
+        }),
+      ),
+    );
+
+    try {
+      const wrap = tree.getByTestId("wrap");
+      assert.equal(wrap.querySelector('[aria-hidden="true"]')?.textContent, "100%");
+      assert.equal(wrap.querySelector("span > span:not([aria-hidden])")?.textContent, "5%");
     } finally {
       tree.unmount();
     }

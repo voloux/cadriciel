@@ -1,13 +1,19 @@
 export { ColorPicker } from "./components/ColorPicker.js";
 export { defaultColorSwatches } from "./constants/default_color_swatches.js";
+export { hueTrack } from "./constants/hue_track.js";
 export { ColorPickerController } from "./controllers/color_picker_controller.js";
+export { ColorChannelsModel } from "./models/color_channels_model.js";
 export { ColorPickerModel } from "./models/color_picker_model.js";
 export { hsvToHex } from "./utils/hsv_to_hex.js";
+export { hsvToRgb } from "./utils/hsv_to_rgb.js";
 export { isSwatchRovingKey } from "./utils/is_swatch_roving_key.js";
 export { isValidHexColor } from "./utils/is_valid_hex_color.js";
 export { parseHexToHsv } from "./utils/parse_hex_to_hsv.js";
+export { resolveChromaTrack } from "./utils/resolve_chroma_track.js";
+export { toHexColor } from "./utils/to_hex_color.js";
 
 export type { ColorChannelKeyEvent } from "./types/color_channel_key_event.js";
+export type { ColorChannels } from "./types/color_channels.js";
 export type { ColorDragChannel } from "./types/color_drag_channel.js";
 export type { ColorFocusableControl } from "./types/color_focusable_control.js";
 export type { ColorHsv } from "./types/color_hsv.js";

@@ -18,7 +18,7 @@ export class CarouselStyleResolver extends BaseStyleResolver<
       flexDirection: "column",
       gap: options.tokens.spacing["3"] ?? 12,
       width: "100%",
-      outline: "none",
+      borderRadius: options.tokens.radii.lg,
     };
     if (options.style !== undefined) {
       return { ...base, ...options.style };

@@ -7,9 +7,10 @@ export class DevDiagnosticsController {
   static readonly #MAX_EMITTED = 128;
   static readonly #emitted = new Set<string>();
   static #enabled = true;
+  static #enabledByConfig = true;
 
   static isDev(): boolean {
-    if (!DevDiagnosticsController.#enabled) {
+    if (!DevDiagnosticsController.#enabled || !DevDiagnosticsController.#enabledByConfig) {
       return false;
     }
     const proc: unknown = Reflect.get(globalThis, "process");
@@ -28,9 +29,15 @@ export class DevDiagnosticsController {
     DevDiagnosticsController.#enabled = enabled;
   }
 
+  /** Applies `interaction.diagnostics`. An application that called `setEnabled(false)` stays quiet. */
+  static applyConfig(enabled: boolean): void {
+    DevDiagnosticsController.#enabledByConfig = enabled;
+  }
+
   static resetForTests(): void {
     DevDiagnosticsController.#emitted.clear();
     DevDiagnosticsController.#enabled = true;
+    DevDiagnosticsController.#enabledByConfig = true;
   }
 
   static warnControlledSwitch(

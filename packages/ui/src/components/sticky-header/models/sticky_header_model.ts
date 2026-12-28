@@ -1,5 +1,7 @@
 import { PresentationModel } from "@voloux/ui/core";
 
+import { SpacingValueResolver } from "../../../shared/index.js";
+
 import type { SurfaceEmphasis, SurfaceTier } from "@voloux/ui/surface";
 
 import type { StickyHeaderOptions } from "../types/sticky_header_options.js";
@@ -53,16 +55,7 @@ export class StickyHeaderModel extends PresentationModel<StickyHeaderState> {
     padding: number | string | undefined,
     spacing: Record<string, number>,
   ): number {
-    if (typeof padding === "number") {
-      return padding;
-    }
-    if (padding !== undefined) {
-      const tokenVal = spacing[padding];
-      if (tokenVal !== undefined) {
-        return tokenVal;
-      }
-    }
-    return spacing["3"] ?? 12;
+    return SpacingValueResolver.resolvePixels(padding, spacing) ?? spacing["3"] ?? 12;
   }
 
   static resolveInitialState(options: StickyHeaderOptions): StickyHeaderState {

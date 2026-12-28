@@ -1,8 +1,11 @@
-import { BaseController, GesturePhysicsController } from "@voloux/ui/core";
+import { BaseController, GesturePhysicsController, isBrowserShortcut } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { defaultBottomSheetDetents } from "../constants/default_bottom_sheet_detents.js";
 import { BottomSheetModel } from "../models/bottom_sheet_model.js";
+
+import type { OpenChangeReason } from "@voloux/ui/core";
 
 import type { BottomSheetDragCallbacks } from "../types/bottom_sheet_drag_callbacks.js";
 import type { BottomSheetDragStart } from "../types/bottom_sheet_drag_start.js";
@@ -21,7 +24,7 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
   #rubberBand = true;
   #swipeThresholdPx = 80;
   #swipeVelocityPxPerSec = 500;
-  #onOpenChange: ((open: boolean) => void) | undefined;
+  #onOpenChange: ((open: boolean, reason: OpenChangeReason) => void) | undefined;
   #onDetentChange: ((index: number) => void) | undefined;
   #pointerDownInsidePanel = false;
   #atBoundary = false;
@@ -97,6 +100,12 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
     this.#onOpenChange = options.onOpenChange;
     this.#onDetentChange = options.onDetentChange;
     this.model.syncOpenAndDetents(options.open, this.#detents.length);
+    if (!options.open && this.#dragStart !== null) {
+      // The sheet was closed in the middle of a drag. The release may not reach it anymore.
+      this.stopPendingDragWatch();
+      this.#dragStart = null;
+      this.#didDrag = false;
+    }
   }
 
   setContentScrollNode(node: unknown): void {
@@ -119,20 +128,26 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
     return this.#lastReleaseVelocityPxPerMs;
   }
 
-  requestClose(callbacks?: BottomSheetDragCallbacks): void {
+  requestClose(
+    callbacks?: BottomSheetDragCallbacks,
+    reason: OpenChangeReason = "close-button",
+  ): void {
     this.model.closeSheet();
     callbacks?.onImpactMedium();
-    this.#onOpenChange?.(false);
+    this.#onOpenChange?.(false, reason);
   }
 
   commitDetentIndex(nextIndex: number, callbacks?: BottomSheetDragCallbacks): void {
+    const previousIndex = this.getSafeDetentIndex();
     const clamped = this.model.setDetentIndex(nextIndex, this.#detents.length);
     if (clamped === 0 || clamped === this.#detents.length - 1) {
       callbacks?.onBoundary();
     } else {
       callbacks?.onSelection();
     }
-    this.#onDetentChange?.(clamped);
+    if (clamped !== previousIndex) {
+      this.#onDetentChange?.(clamped);
+    }
   }
 
   cycleDetent(callbacks?: BottomSheetDragCallbacks): void {
@@ -145,6 +160,9 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
   }
 
   handleGrabKeyDown(event: BottomSheetKeyEvent, callbacks?: BottomSheetDragCallbacks): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     const safeDetentIndex = this.getSafeDetentIndex();
     if (event.key === "ArrowUp") {
       event.preventDefault();
@@ -182,6 +200,9 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
     if (fromContent && !BottomSheetController.isScrollContainerAtTop(this.#contentScrollNode)) {
       return;
     }
+    if (!DragOwnershipController.take(event, "vertical")) {
+      return;
+    }
     this.#didDrag = false;
     this.#atBoundary = false;
     const now = Date.now();
@@ -201,6 +222,7 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
             clientY: nativeEvent.clientY,
             pointerId,
             currentTarget: zone,
+            nativeEvent,
             stopPropagation: (): void => undefined,
           },
           callbacks,
@@ -234,7 +256,15 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
       return;
     }
     if (!this.#didDrag) {
+      if (DragOwnershipController.isCapturedInside(event)) {
+        this.#dragStart = null;
+        return;
+      }
       if (Math.abs(deltaY) <= BottomSheetController.DRAG_ACTIVATION_PX) {
+        return;
+      }
+      if (DragOwnershipController.scrollsInside(event, deltaY < 0 ? "up" : "down")) {
+        this.#dragStart = null;
         return;
       }
       this.#didDrag = true;
@@ -334,7 +364,7 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
       (deltaY >= this.#swipeThresholdPx || velocityPxPerSec >= this.#swipeVelocityPxPerSec);
 
     if (projectedFraction < minDetent * 0.45 || meetsSwipeDismiss) {
-      this.requestClose(callbacks);
+      this.requestClose(callbacks, "swipe-dismiss");
       return;
     }
 
@@ -366,7 +396,7 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
       return;
     }
     if (this.#closeOnBackdrop) {
-      this.requestClose(callbacks);
+      this.requestClose(callbacks, "outside-press");
     }
   }
 

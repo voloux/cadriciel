@@ -1,10 +1,15 @@
 import { useMvcController } from "@voloux/ui/core";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { CornerRadiusResolver, TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  FontWeightStyleResolver,
+  MicroTextStyleResolver,
+} from "../../../shared/index.js";
 import { ScheduleEventBlockController } from "../controllers/schedule_event_block_controller.js";
 import { formatScheduleTime } from "../utils/format_schedule_time.js";
 import { snapScheduleMinutes } from "../utils/snap_schedule_minutes.js";
@@ -31,9 +36,14 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
     isRtl,
     isWeekView,
     dayCount,
+    daySpacing,
+    daysRef,
+    blockRef,
     reducedMotion,
     eventHoverShadow,
     prefix,
+    onMovingChange,
+    onLeaveDay,
     onHoverIn,
     onHoverOut,
     onSelect,
@@ -84,13 +94,11 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
       );
       blockController.setLiveDurationMinutes(snappedDur);
     },
-    onResizeEnd: (finalPx) => {
-      const snappedDur = Math.max(
-        snapInterval,
-        Math.min(maxDurationMinutes, snapScheduleMinutes(finalPx / pxPerMinute, snapInterval)),
-      );
-      blockController.setLiveDurationMinutes(null);
-      onResizeEvent?.(event.id, snappedDur);
+    onResizeEnd: () => {
+      const nextDuration = blockController.finishResize(durationMinutes);
+      if (nextDuration !== null) {
+        onResizeEvent?.(event.id, nextDuration);
+      }
     },
   });
 
@@ -101,8 +109,16 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
   }
 
   const topPx = ((clampedStart - startMinutes) / totalMinutesSpan) * gridHeight;
-  const heightPx = Math.max(20, ((clampedEnd - clampedStart) / totalMinutesSpan) * gridHeight);
+  const heightPx = Math.max(
+    TextScaleResolver.resolveRoom(tokens, 20),
+    ((clampedEnd - clampedStart) / totalMinutesSpan) * gridHeight,
+  );
   const showHud = blockState.isMoving || resizeHandle.showHud;
+  const padding = tokens.spacing["1.5"] ?? 6;
+  const titleLineHeight = tokens.typography.xs.lineHeight;
+  // The title of a short event gets the room it needs and stands in the middle of the block.
+  const roomAroundTitle = heightPx - titleLineHeight - 2 * BorderStyleResolver.resolveWidth(tokens);
+  const paddingBlock = Math.max(0, Math.min(padding, Math.floor(roomAroundTitle / 2)));
 
   let blockZIndex = 1;
   if (blockState.isMoving || resizeHandle.isResizing) {
@@ -121,10 +137,11 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
       onLostPointerCapture={
         onMoveEvent !== undefined
           ? (pointerEvent) => {
-              blockController.handleMovePointerEnd(pointerEvent, {
+              blockController.handleMovePointerCancel(pointerEvent, {
                 eventId: event.id,
                 isWeekView,
                 onMoveEvent,
+                onMovingChange,
               });
             }
           : undefined
@@ -132,10 +149,11 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
       onPointerCancel={
         onMoveEvent !== undefined
           ? (pointerEvent) => {
-              blockController.handleMovePointerEnd(pointerEvent, {
+              blockController.handleMovePointerCancel(pointerEvent, {
                 eventId: event.id,
                 isWeekView,
                 onMoveEvent,
+                onMovingChange,
               });
             }
           : undefined
@@ -147,14 +165,11 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
                 gesturesEnabled: config.interaction.gestures.enabled,
                 hasOnMoveEvent: true,
                 event,
+                dayShare: widthPct / 100,
+                daySpacing,
+                daysNode: daysRef.current,
+                isRtl,
               });
-            }
-          : undefined
-      }
-      onPointerLeave={
-        onMoveEvent !== undefined
-          ? () => {
-              blockController.handleMovePointerLeave();
             }
           : undefined
       }
@@ -170,6 +185,8 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
                 isWeekView,
                 dayCount,
                 isRtl,
+                autoScrollEdgePx: config.interaction.dragAndDrop.autoScrollEdgePx,
+                onMovingChange,
                 onHaptic: tactile.trigger,
               });
             }
@@ -182,6 +199,7 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
                 eventId: event.id,
                 isWeekView,
                 onMoveEvent,
+                onMovingChange,
               });
             }
           : undefined
@@ -193,6 +211,11 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
         insetInlineStart: `${String(leftPct)}%`,
         width: `${String(widthPct)}%`,
         zIndex: blockZIndex,
+        touchAction: onMoveEvent !== undefined ? "none" : undefined,
+        transform:
+          blockState.liveShiftPx === 0
+            ? undefined
+            : `translateX(${String(blockState.liveShiftPx)}px)`,
       }}
     >
       <PressablePrimitive
@@ -211,21 +234,22 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
             isRtl,
             onMoveEvent,
             onResizeEvent,
+            onLeaveDay,
             onHaptic: tactile.trigger,
           });
         }}
         onPress={() => {
           blockController.handleSelect(event, onSelect);
         }}
+        ref={blockRef}
         style={{
           width: "100%",
           height: "100%",
-          padding: tokens.spacing["1.5"] ?? 6,
-          borderRadius: tokens.radii.sm,
-          borderWidth: 1,
-          borderStyle: "solid",
-          borderColor: schemeTokens.ramps[eventTone].step7,
-          backgroundColor: schemeTokens.ramps[eventTone].step3,
+          paddingBlock,
+          paddingInline: padding,
+          borderRadius: CornerRadiusResolver.fit(tokens.radii.sm, padding),
+          ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.ramps[eventTone].step7),
+          backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", eventTone),
           color: schemeTokens.ramps[eventTone].step11,
           display: "flex",
           flexDirection: "column",
@@ -235,7 +259,6 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
           boxSizing: "border-box",
           textAlign: "start",
           cursor: blockCursor,
-          touchAction: onMoveEvent !== undefined ? "none" : undefined,
           transform:
             isHovered && !blockState.isMoving && !reducedMotion
               ? "translateY(-1px)"
@@ -252,7 +275,9 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
         <TextPrimitive
           as="span"
           style={{
+            maxWidth: "100%",
             fontSize: tokens.typography.xs.fontSize,
+            lineHeight: `${String(titleLineHeight)}px`,
             fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
           }}
         >
@@ -265,8 +290,14 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
           ariaLabel={`Resize duration of ${event.title}`}
           onDoubleClick={resizeHandle.handlers.onDoubleClick}
           onKeyDown={resizeHandle.handlers.onKeyDown}
-          onLostPointerCapture={resizeHandle.handlers.onLostPointerCapture}
-          onPointerCancel={resizeHandle.handlers.onPointerCancel}
+          onLostPointerCapture={(pointerEvent) => {
+            blockController.handleResizeCancel(pointerEvent);
+            resizeHandle.handlers.onLostPointerCapture(pointerEvent);
+          }}
+          onPointerCancel={(pointerEvent) => {
+            blockController.handleResizeCancel(pointerEvent);
+            resizeHandle.handlers.onPointerCancel(pointerEvent);
+          }}
           onPointerDown={(pointerEvent) => {
             pointerEvent.stopPropagation();
             resizeHandle.handlers.onPointerDown(pointerEvent);
@@ -302,8 +333,8 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
             position: "absolute",
             top: -22,
             insetInlineStart: 0,
-            paddingInline: 6,
-            paddingBlock: 2,
+            paddingInline: tokens.spacing["1.5"] ?? 6,
+            paddingBlock: tokens.spacing["0.5"] ?? 2,
             borderRadius: tokens.radii.sm,
             backgroundColor: schemeTokens.ramps.neutral.step12,
             pointerEvents: "none",
@@ -316,7 +347,7 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
             as="span"
             style={{
               fontFamily: config.typography.fontFamily.mono.join(", "),
-              fontSize: 10,
+              fontSize: MicroTextStyleResolver.resolveFontSize(tokens),
               fontVariantNumeric: "tabular-nums",
               color: schemeTokens.ramps.neutral.step1,
             }}

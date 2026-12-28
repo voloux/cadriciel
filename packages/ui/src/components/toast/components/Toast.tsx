@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { usePresence, useReducedMotion, useSupportsCssMotion } from "@voloux/ui/motion";
-import { Box, PortalPrimitive } from "@voloux/ui/primitives";
+import { Box, PortalPrimitive, SafeAreaPrimitive } from "@voloux/ui/primitives";
 import {
   useColorScheme,
   useLiveAnnouncer,
@@ -12,9 +12,14 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useKeyboardShortcut } from "../../../hooks/use-keyboard-shortcut/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { DomInteractionController, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  DomInteractionController,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { ToastController } from "../controllers/toast_controller.js";
 import { ToastPositionStyleResolver } from "../styles/toast_position_style_resolver.js";
 import { ToastCard } from "./ToastCard.js";
@@ -46,7 +51,9 @@ export function Toast(props: ToastProps): ReactElement | null {
   const maxVisible = props.maxVisible ?? 3;
   const defaultDurationMs = props.defaultDurationMs ?? 4500;
   const regionRef = useRef<unknown>(null);
-  const announcedIdsRef = useRef<Set<string>>(new Set());
+  useFocusRecovery(regionRef);
+  // What the toasts say that have been read out and are still waiting or shown.
+  const contentByIdRef = useRef<Map<string, string>>(new Map());
 
   const [dismissedIds, setDismissedIds] = useState<readonly string[]>([]);
   const [pointerHovered, setPointerHovered] = useState(false);
@@ -147,6 +154,32 @@ export function Toast(props: ToastProps): ReactElement | null {
       instance.syncPaused(paused);
     },
   );
+
+  useEffect(() => {
+    const contentById = contentByIdRef.current;
+    for (const id of contentById.keys()) {
+      // A toast that is only behind newer ones stays known.
+      if (dismissedIds.includes(id) || !sourceEntries.some((entry) => entry.id === id)) {
+        contentById.delete(id);
+        remainingMapRef.current.delete(id);
+      }
+    }
+    for (const item of queueResult.visible) {
+      const content = ToastController.describeContent(item);
+      if (!contentById.has(item.id)) {
+        const text =
+          item.description !== undefined && item.description.length > 0
+            ? `${item.title}. ${item.description}`
+            : item.title;
+        announce(text, item.tone === "danger" ? "assertive" : "polite");
+      }
+      if (contentById.get(item.id) !== content) {
+        contentById.set(item.id, content);
+        // A new text has its full time, however long the last one was shown.
+        remainingMapRef.current.delete(item.id);
+      }
+    }
+  }, [announce, dismissedIds, queueResult.visible, sourceEntries]);
 
   const hasAutoDismiss =
     !paused &&
@@ -267,19 +300,6 @@ export function Toast(props: ToastProps): ReactElement | null {
     };
   }, [hasAutoDismiss, useGpuCountdown, queueResult.visible, onDismiss]);
 
-  useEffect(() => {
-    for (const item of queueResult.visible) {
-      if (!announcedIdsRef.current.has(item.id)) {
-        announcedIdsRef.current.add(item.id);
-        const text =
-          item.description !== undefined && item.description.length > 0
-            ? `${item.title}. ${item.description}`
-            : item.title;
-        announce(text, item.tone === "danger" ? "assertive" : "polite");
-      }
-    }
-  }, [announce, queueResult.visible]);
-
   useKeyboardShortcut({
     combo: regionHotkey,
     enabled: hasVisibleToasts && regionHotkey.length > 0,
@@ -302,8 +322,12 @@ export function Toast(props: ToastProps): ReactElement | null {
     },
   });
 
+  // The last toast stays for a moment while it leaves. Its buttons must not answer again then.
   const handleDismiss = useCallback(
     (id: string): void => {
+      if (!hasVisibleToasts) {
+        return;
+      }
       tactile.trigger("impactLight");
       remainingMapRef.current.delete(id);
       setDismissedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -311,11 +335,14 @@ export function Toast(props: ToastProps): ReactElement | null {
         onDismiss(id);
       }
     },
-    [onDismiss, tactile],
+    [hasVisibleToasts, onDismiss, tactile],
   );
 
   const handleActionPress = useCallback(
     (id: string, entry: ToastEntry | undefined): void => {
+      if (!hasVisibleToasts) {
+        return;
+      }
       tactile.trigger("selection");
       if (entry?.onAction !== undefined) {
         entry.onAction();
@@ -323,16 +350,19 @@ export function Toast(props: ToastProps): ReactElement | null {
         onAction(id);
       }
     },
-    [onAction, tactile],
+    [hasVisibleToasts, onAction, tactile],
   );
 
   const handleUndoPress = useCallback(
     (id: string, entry: ToastEntry | undefined): void => {
+      if (!hasVisibleToasts) {
+        return;
+      }
       tactile.trigger("selection");
       entry?.onUndo?.();
       handleDismiss(id);
     },
-    [handleDismiss, tactile],
+    [handleDismiss, hasVisibleToasts, tactile],
   );
 
   const handlePointerEnter = useCallback((): void => {
@@ -352,23 +382,54 @@ export function Toast(props: ToastProps): ReactElement | null {
     });
   }, []);
 
+  const isInline = props.style?.position === "relative" || props.style?.position === "static";
   const containerStyle: PrimitiveStyle = useMemo(() => {
-    const base = ToastPositionStyleResolver.resolve({
-      tokens,
-      position,
-      zIndex: config.layout.zIndex.toast,
-    });
+    const base: PrimitiveStyle = {
+      ...ToastPositionStyleResolver.resolve({
+        tokens,
+        position,
+        zIndex: config.layout.zIndex.toast,
+        isInline,
+      }),
+      borderRadius: ComponentTokenOverrideResolver.parseRadiusToken(
+        config.defaults.tokens.toastRadius,
+        tokens.radii.md,
+      ),
+    };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [tokens, position, config.layout.zIndex.toast, props.style]);
+  }, [
+    tokens,
+    position,
+    config.layout.zIndex.toast,
+    config.defaults.tokens.toastRadius,
+    isInline,
+    props.style,
+  ]);
 
   if (!presence.isMounted || activeQueue.visible.length === 0) {
     return null;
   }
 
   const isTopPosition = position.startsWith("top");
+  let safeAreaEdges: ReadonlyArray<"top" | "bottom"> = [];
+  if (!isInline && config.layout.safeArea !== "none") {
+    safeAreaEdges = isTopPosition ? ["top"] : ["bottom"];
+  }
+  // The cards follow the arrangement of the region, also when `style` changes it.
+  const { display, flexDirection, alignItems, gap } = containerStyle;
+  const listStyle: PrimitiveStyle = {
+    display,
+    flexDirection,
+    alignItems,
+    gap,
+    // The region is as wide as its longest toast. On React Native, where text could not grow in
+    // such a box, it is as wide as the window allows.
+    minWidth: isInline ? undefined : "100%",
+    maxWidth: "100%",
+  };
   let toastAnimation: string | undefined;
   if (!reducedMotion) {
     if (isExiting) {
@@ -383,10 +444,7 @@ export function Toast(props: ToastProps): ReactElement | null {
   }
 
   const hasAssertive = activeQueue.visible.some((item) => item.tone === "danger");
-  const usePortal =
-    props.items !== undefined &&
-    props.style?.position !== "relative" &&
-    props.style?.position !== "static";
+  const usePortal = props.items !== undefined && !isInline;
 
   const toastRegion = (
     <Box
@@ -405,51 +463,58 @@ export function Toast(props: ToastProps): ReactElement | null {
       tabIndex={-1}
       testId={props.testId}
     >
-      {activeQueue.visible.map((item, idx) => {
-        const entry = activeQueue.entryMap.get(item.id);
-        const actionLabel = entry?.actionLabel ?? props.actionLabel;
-        const undoLabel =
-          entry?.onUndo !== undefined ? (entry.undoLabel ?? messages.undo) : undefined;
-        const isDismissible = (entry?.dismissible ?? props.dismissible) !== false;
-        const hasFiniteDuration = Number.isFinite(item.durationMs) && item.durationMs > 0;
-        const currentRemaining = remainingById[item.id] ?? item.durationMs;
-        const remainingPercent = hasFiniteDuration
-          ? Math.max(0, Math.min(100, (currentRemaining / item.durationMs) * 100))
-          : 0;
+      <SafeAreaPrimitive edges={safeAreaEdges} style={listStyle}>
+        {activeQueue.visible.map((item, idx) => {
+          const entry = activeQueue.entryMap.get(item.id);
+          const actionLabel = entry?.actionLabel ?? props.actionLabel;
+          const undoLabel =
+            entry?.onUndo !== undefined ? (entry.undoLabel ?? messages.undo) : undefined;
+          const isDismissible = (entry?.dismissible ?? props.dismissible) !== false;
+          const hasFiniteDuration = Number.isFinite(item.durationMs) && item.durationMs > 0;
+          const currentRemaining = remainingById[item.id] ?? item.durationMs;
+          const remainingPercent = hasFiniteDuration
+            ? Math.max(0, Math.min(100, (currentRemaining / item.durationMs) * 100))
+            : 0;
 
-        return (
-          <ToastCard
-            actionLabel={actionLabel}
-            entry={entry}
-            focusRingShadow={focusRingShadow}
-            isDismissible={isDismissible}
-            isRtl={isRtl}
-            isTopPosition={isTopPosition}
-            item={item}
-            key={item.id}
-            onActionPress={handleActionPress}
-            onDismiss={handleDismiss}
-            onFocusWithinChange={handleFocusWithinChange}
-            onPauseChange={setPointerHolding}
-            onUndoPress={handleUndoPress}
-            paused={paused}
-            reducedMotion={reducedMotion}
-            remainingPercent={remainingPercent}
-            stackIndex={idx}
-            stacked={isStacked}
-            testId={props.testId}
-            toastAnimation={toastAnimation}
-            undoLabel={undoLabel}
-            useGpuCountdown={useGpuCountdown}
-          />
-        );
-      })}
+          return (
+            <ToastCard
+              actionLabel={actionLabel}
+              entry={entry}
+              focusRingShadow={focusRingShadow}
+              isDismissible={isDismissible}
+              isRtl={isRtl}
+              isTopPosition={isTopPosition}
+              item={item}
+              key={item.id}
+              onActionPress={handleActionPress}
+              onDismiss={handleDismiss}
+              onFocusWithinChange={handleFocusWithinChange}
+              onPauseChange={setPointerHolding}
+              onUndoPress={handleUndoPress}
+              paused={paused}
+              reducedMotion={reducedMotion}
+              remainingPercent={remainingPercent}
+              stackIndex={idx}
+              stacked={isStacked}
+              testId={props.testId}
+              toastAnimation={toastAnimation}
+              undoLabel={undoLabel}
+              useGpuCountdown={useGpuCountdown}
+            />
+          );
+        })}
+      </SafeAreaPrimitive>
     </Box>
   );
 
   if (usePortal) {
     return (
-      <PortalPrimitive disabled={props.portalDisabled} layer={config.layout.zIndex.toast} visible>
+      <PortalPrimitive
+        disabled={props.portalDisabled}
+        layer={config.layout.zIndex.toast}
+        passThrough
+        visible
+      >
         {toastRegion}
       </PortalPrimitive>
     );

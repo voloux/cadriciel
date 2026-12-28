@@ -7,6 +7,7 @@ import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Button } from "../../../../dist/components/button/index.js";
+import { Modal } from "../../../../dist/components/modal/index.js";
 import {
   Popover,
   PopoverArrowStyleResolver,
@@ -14,6 +15,14 @@ import {
   PopoverModel,
   PopoverOriginStyleResolver,
 } from "../../../../dist/components/popover/index.js";
+
+import type { ReactElement } from "react";
+
+function find(selector: string): HTMLElement {
+  const node = document.querySelector<HTMLElement>(selector);
+  assert.ok(node !== null, selector);
+  return node;
+}
 
 await describe("Popover", async () => {
   await it("toggles floating panel with arrow, closes on Escape and outside press", () => {
@@ -135,6 +144,198 @@ await describe("Popover", async () => {
     }
   });
 
+  await it("hands focus back to the trigger when Tab leaves the panel in either direction", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Popover,
+          { trigger: "Details", testId: "tab-popover" },
+          createElement("button", { type: "button" }, "First"),
+          createElement("button", { type: "button" }, "Last"),
+        ),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("tab-popover-trigger");
+      // Safari does not focus a button that is clicked, so nothing has focus here.
+      act(() => {
+        trigger.click();
+      });
+      const [first, last] = document.querySelectorAll<HTMLElement>('[role="dialog"] button');
+      assert.ok(first !== undefined && last !== undefined);
+
+      act(() => {
+        first.focus();
+      });
+      DomTestController.dispatchKey(first, "Tab");
+      assert.equal(document.activeElement, first);
+      DomTestController.dispatchKey(first, "Tab", { shiftKey: true });
+      assert.equal(document.activeElement, trigger);
+
+      act(() => {
+        last.focus();
+      });
+      DomTestController.dispatchKey(last, "Tab");
+      assert.equal(document.activeElement, trigger);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("hands focus back to the trigger when something in the panel closes it", () => {
+    for (const reducedMotion of ["system", "instant"] as const) {
+      const config = { preset: "elevated", motion: { reducedMotion } } as const;
+      const renderPopover = (open: boolean): ReactElement =>
+        createElement(
+          VolouxProvider,
+          { config },
+          createElement(
+            Popover,
+            { trigger: "Filter", open, testId: "filter" },
+            createElement("button", { id: "apply", type: "button" }, "Apply"),
+          ),
+          createElement("button", { id: "other", type: "button" }, "Other"),
+        );
+      const tree = DomTestController.renderWeb(renderPopover(true));
+      try {
+        act(() => {
+          find("#apply").focus();
+        });
+        tree.rerender(renderPopover(false));
+        assert.ok(document.activeElement === find('[data-testid="filter-trigger"]'), reducedMotion);
+
+        // It stays where the user has moved it.
+        tree.rerender(renderPopover(true));
+        act(() => {
+          find("#other").focus();
+        });
+        tree.rerender(renderPopover(false));
+        assert.ok(document.activeElement === find("#other"), reducedMotion);
+      } finally {
+        tree.unmount();
+      }
+    }
+  });
+
+  await it("closes on Escape wherever the focus is, and only what lies on top", () => {
+    const closed: string[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Modal,
+          {
+            defaultOpen: true,
+            title: "Report",
+            onOpenChange: () => {
+              closed.push("dialog");
+            },
+          },
+          createElement("button", { id: "print", type: "button" }, "Print"),
+          createElement(Popover, {
+            defaultOpen: true,
+            trigger: "Filter",
+            onOpenChange: (open, details) => {
+              closed.push(`popover ${String(open)} ${String(details?.reason)}`);
+            },
+          }),
+          createElement(Popover, { closeOnEscape: false, defaultOpen: true, trigger: "Sort" }),
+        ),
+      ),
+    );
+    try {
+      const print = find("#print");
+      act(() => {
+        print.focus();
+      });
+      DomTestController.dispatchKey(print, "Escape");
+      assert.deepEqual(closed, ["popover false escape-key"]);
+      DomTestController.dispatchKey(print, "Escape");
+      assert.deepEqual(closed.slice(1), ["dialog"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("asks an app once whether Escape may close it", () => {
+    let asked = 0;
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Popover,
+          {
+            defaultOpen: true,
+            trigger: "Filter",
+            onOpenChange: (_open, details) => {
+              asked += 1;
+              details?.cancel();
+            },
+          },
+          createElement("input", { id: "draft" }),
+        ),
+      ),
+    );
+    try {
+      const draft = find("#draft");
+      act(() => {
+        draft.focus();
+      });
+      DomTestController.dispatchKey(draft, "Escape");
+      assert.equal(asked, 1);
+      assert.ok(document.querySelector("#draft") !== null, "it stays open");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps Tab among its own fields when it is open above a dialog", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Modal,
+          { open: true, title: "Report" },
+          createElement(
+            Popover,
+            { trigger: "Filter", testId: "filter" },
+            createElement("input", { id: "from" }),
+            createElement("input", { id: "to" }),
+          ),
+          createElement("button", { type: "button" }, "Print"),
+        ),
+      ),
+    );
+    try {
+      const trigger = find('[data-testid="filter-trigger"]');
+      act(() => {
+        trigger.click();
+      });
+      const from = find("#from");
+      act(() => {
+        from.focus();
+      });
+      DomTestController.dispatchKey(from, "Tab");
+      assert.ok(document.activeElement === from, "the browser moves the focus on from here");
+      assert.equal(trigger.getAttribute("aria-expanded"), "true");
+
+      const to = find("#to");
+      act(() => {
+        to.focus();
+      });
+      DomTestController.dispatchKey(to, "Tab");
+      assert.ok(document.activeElement === trigger, "the browser goes on to the next control");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("manages disclosure, origin, and arrow placement via PopoverModel, PopoverController, and style resolvers", () => {
     const openChanges: boolean[] = [];
     const model = new PopoverModel(false);
@@ -167,6 +368,25 @@ await describe("Popover", async () => {
     });
     assert.equal(arrow.top, -4);
     assert.equal(arrow.left, 56);
+    assert.equal(
+      arrow.clipPath,
+      "polygon(0px 0px, 8px 0px, 8px 1.4px, 1.4px 8px, 0px 8px)",
+      "only what sticks out of the panel, and what covers its border",
+    );
+
+    const largeArrow = PopoverArrowStyleResolver.resolve({
+      placement: "left-start",
+      arrowX: null,
+      arrowY: 5,
+      floatingWidth: 200,
+      floatingHeight: 120,
+      panelRadius: 12,
+      borderWidth: 3,
+      size: 10,
+    });
+    assert.equal(largeArrow.right, -7);
+    assert.equal(largeArrow.top, 13, "clear of the rounded corner");
+    assert.ok(largeArrow.clipPath.startsWith("polygon(10px 0px, 0px 0px, 0px 4.2px"));
   });
 
   await it("applies config.defaults.tokens.popoverRadius to the floating panel", () => {

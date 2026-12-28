@@ -6,12 +6,17 @@ import { act, createElement } from "react";
 import { DomTestController } from "@voloux/test-utils";
 import { ConfigController } from "@voloux/ui/config";
 import { VolouxProvider } from "@voloux/ui/surface";
-import { TokenCompilerController } from "@voloux/ui/tokens";
+import {
+  ColorSpaceController,
+  TokenCompilerController,
+  TonalFillResolver,
+} from "@voloux/ui/tokens";
 
 import {
   SurfaceFrame,
   SurfaceFrameController,
 } from "../../../../../dist/surface/components/surface-frame/index.web.js";
+import { canDrawBoxShadow } from "../../../../../dist/surface/utils/can_draw_box_shadow.js";
 
 await describe("SurfaceFrame", async () => {
   await it("strips undefined keys from extraStyle to preserve SurfaceFrame computed borders", () => {
@@ -43,6 +48,49 @@ await describe("SurfaceFrame", async () => {
     }
   });
 
+  await it("publishes its color and matching fills for the shapes drawn on it", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "flat" }, scheme: "light" },
+        createElement(
+          SurfaceFrame,
+          { testID: "outer", tier: "raised" },
+          createElement(SurfaceFrame, { testID: "clear", emphasis: "ghost" }, "Clear"),
+          createElement(SurfaceFrame, { testID: "leaf", emitContentVars: false }, "Leaf"),
+          createElement(SurfaceFrame, { testID: "inner", fill: "#1e293b" }, "Inner"),
+        ),
+      ),
+    );
+    try {
+      const read = (testId: string, name: string): string =>
+        tree.getByTestId(testId).style.getPropertyValue(name);
+      for (const testId of ["outer", "inner"]) {
+        const backdrop = read(testId, "--vx-backdrop");
+        assert.equal(
+          backdrop,
+          ColorSpaceController.compositeOver(
+            tree.getByTestId(testId).style.backgroundColor,
+            "#ffffff",
+          ),
+        );
+        for (const name of ["--vx-fill-subtle", "--vx-fill-strong", "--vx-fill-brand-subtle"]) {
+          assert.ok(
+            TonalFillResolver.isVisibleOn(read(testId, name), backdrop),
+            `${testId}: ${name} ${read(testId, name)} on ${backdrop}`,
+          );
+        }
+      }
+      // A see-through frame shows the card, and a leaf has no content that reads the variables.
+      for (const testId of ["clear", "leaf"]) {
+        assert.equal(read(testId, "--vx-backdrop"), "", testId);
+        assert.equal(read(testId, "--vx-fill-subtle"), "", testId);
+      }
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("renders noiseOpacity overlay and respects suppressTransform on Web", () => {
     const tree = DomTestController.renderWeb(
       createElement(
@@ -67,6 +115,17 @@ await describe("SurfaceFrame", async () => {
           },
           "Suppressed",
         ),
+        createElement(
+          SurfaceFrame,
+          {
+            tier: "raised",
+            emphasis: "solid",
+            state: "press",
+            suppressTransform: true,
+            testID: "solid-press",
+          },
+          "Solid",
+        ),
       ),
     );
 
@@ -87,6 +146,12 @@ await describe("SurfaceFrame", async () => {
       assert.equal(suppressed.style.transform, "");
       assert.equal(suppressed.style.opacity, "");
       assert.equal(suppressed.style.transition.includes("transform "), false);
+      // Glass fades itself, everything else fades with the box that moves it.
+      const solid = tree.getByTestId("solid-press");
+      assert.equal(suppressed.getAttribute("data-vx-glass"), "true");
+      assert.ok(suppressed.style.transition.includes("opacity "));
+      assert.equal(solid.getAttribute("data-vx-glass"), null);
+      assert.equal(solid.style.transition.includes("opacity "), false);
 
       const noiseOverlay = normal.querySelector('[data-vx-noise="true"]');
       assert.ok(noiseOverlay !== null);
@@ -360,5 +425,66 @@ await describe("SurfaceFrame", async () => {
     assert.equal(nativeStyle.borderColor, tokens.dark.focusRing);
     assert.equal(nativeStyle.paddingHorizontal, 8);
     assert.equal(Object.hasOwn(nativeStyle, "cursor"), false);
+  });
+
+  await it("gives native surfaces all shadows of the web where React Native can draw them", () => {
+    const config = ConfigController.resolve({ preset: "claymorphic" });
+    const tokens = TokenCompilerController.compile(config);
+    const build = (canDraw: boolean, state: "rest" | "focus", style?: { boxShadow: string }) =>
+      SurfaceFrameController.buildNativeSurfaceStyle(
+        SurfaceFrameController.resolveRecipe(tokens, {
+          tier: "raised",
+          emphasis: "soft",
+          tone: "neutral",
+          state,
+          scheme: "light",
+        }),
+        config,
+        tokens.light,
+        "light",
+        "neutral",
+        "soft",
+        state,
+        false,
+        undefined,
+        false,
+        style,
+        0.5,
+        undefined,
+        undefined,
+        canDraw,
+      );
+    const drawn = build(true, "rest");
+    assert.match(String(drawn.boxShadow), /inset 0 2px 4px/u, "the highlight of clay");
+    assert.equal(drawn.shadowOpacity, undefined, "not a second shadow");
+    assert.equal(drawn.elevation, undefined);
+    assert.equal(build(true, "rest", { boxShadow: "none" }).boxShadow, undefined);
+
+    const focused = build(true, "focus");
+    assert.equal(focused.borderWidth, drawn.borderWidth, "the content stays where it is");
+    assert.notEqual(focused.boxShadow, drawn.boxShadow, "the focus ring is a shadow");
+    const ring = String(build(true, "focus", { boxShadow: "none" }).boxShadow);
+    assert.notEqual(ring, "undefined", "a given shadow never replaces the ring");
+    assert.ok(String(focused.boxShadow).startsWith(ring));
+    assert.equal(
+      build(true, "focus", { boxShadow: "0 1px 2px red" }).boxShadow,
+      `${ring}, 0 1px 2px red`,
+    );
+
+    const plain = build(false, "rest");
+    assert.equal(plain.boxShadow, undefined);
+    assert.ok(Number(plain.shadowOpacity) > 0);
+  });
+
+  await it("knows which React Native apps can draw box shadows", () => {
+    assert.equal(canDrawBoxShadow({ OS: "ios" }), false, "the old architecture cannot");
+    Reflect.set(globalThis, "nativeFabricUIManager", {});
+    try {
+      assert.equal(canDrawBoxShadow({ OS: "ios", Version: "18.2" }), true);
+      assert.equal(canDrawBoxShadow({ OS: "android", Version: 28 }), true);
+      assert.equal(canDrawBoxShadow({ OS: "android", Version: 27 }), false);
+    } finally {
+      Reflect.deleteProperty(globalThis, "nativeFabricUIManager");
+    }
   });
 });

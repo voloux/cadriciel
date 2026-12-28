@@ -26,8 +26,9 @@ export class BannerController extends BaseController<BannerState, BannerModel> {
     return "info-circle";
   }
 
-  dismiss(): void {
-    this.model.dismiss();
+  /** Returns `false` if it is dismissed already, but can still be pressed while it folds away. */
+  dismiss(): boolean {
+    return this.model.dismiss();
   }
 
   handlePressIn(control: BannerControlId): void {

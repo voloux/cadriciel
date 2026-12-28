@@ -14,7 +14,7 @@ export function useCollapsible(options: CollapsibleOptions): CollapsibleResult {
   const { open, keepMounted = false, durationMs, forceAnimateInNonBrowser } = options;
 
   const motionConfig = useContext(MotionConfigContext);
-  const webReducedMotion = useReducedMotion();
+  const webReducedMotion = useReducedMotion({ systemOnly: true });
   const systemReducedMotion = motionConfig?.systemReducedMotion ?? webReducedMotion;
 
   const durationScale = motionConfig?.durationScale ?? 1;
@@ -36,7 +36,7 @@ export function useCollapsible(options: CollapsibleOptions): CollapsibleResult {
 
   const [state, setState] = useState<{
     readonly prevOpen: boolean;
-    readonly phase: "closed" | "opening" | "open" | "closing";
+    readonly phase: "closed" | "opening" | "growing" | "open" | "closing";
   }>(() => ({ prevOpen: open, phase: open ? "open" : "closed" }));
 
   let activePhase = state.phase;
@@ -61,13 +61,13 @@ export function useCollapsible(options: CollapsibleOptions): CollapsibleResult {
           raf1 = undefined;
           raf2 = globalThis.requestAnimationFrame(() => {
             raf2 = undefined;
-            setState((prev) => (prev.phase === "opening" ? { ...prev, phase: "open" } : prev));
+            setState((prev) => (prev.phase === "opening" ? { ...prev, phase: "growing" } : prev));
           });
         });
       } else {
         timerId = setTimeout(() => {
           timerId = undefined;
-          setState((prev) => (prev.phase === "opening" ? { ...prev, phase: "open" } : prev));
+          setState((prev) => (prev.phase === "opening" ? { ...prev, phase: "growing" } : prev));
         }, 0);
       }
 
@@ -84,9 +84,10 @@ export function useCollapsible(options: CollapsibleOptions): CollapsibleResult {
       };
     }
 
-    if (activePhase === "closing") {
+    if (activePhase === "growing" || activePhase === "closing") {
+      const settledPhase = activePhase === "growing" ? "open" : "closed";
       const timerId = setTimeout(() => {
-        setState((prev) => (prev.phase === "closing" ? { ...prev, phase: "closed" } : prev));
+        setState((prev) => (prev.phase === activePhase ? { ...prev, phase: settledPhase } : prev));
       }, effectiveDurationMs);
 
       return () => {
@@ -97,7 +98,8 @@ export function useCollapsible(options: CollapsibleOptions): CollapsibleResult {
     return undefined;
   }, [activePhase, effectiveDurationMs]);
 
-  const isExpanded = activePhase === "open";
+  const isSettled = activePhase === "open";
+  const isExpanded = isSettled || activePhase === "growing";
   const isMounted = keepMounted || activePhase !== "closed";
   // While closing, the content must stay visible and unclamped: `visibility` is not transitioned
   // and a zero max-height empties the grid track, so hiding here would end the collapse at once.
@@ -106,7 +108,7 @@ export function useCollapsible(options: CollapsibleOptions): CollapsibleResult {
   const containerStyle = useMemo<CSSProperties>(() => {
     const transition =
       canAnimate && effectiveDurationMs > 0
-        ? `grid-template-rows ${String(effectiveDurationMs)}ms var(--vx-motion-ease-standard, ease-out), opacity ${String(effectiveDurationMs)}ms ease-out`
+        ? `grid-template-rows ${String(effectiveDurationMs)}ms var(--vx-motion-ease-standard, ease-out), margin ${String(effectiveDurationMs)}ms var(--vx-motion-ease-standard, ease-out), opacity ${String(effectiveDurationMs)}ms ease-out`
         : "none";
 
     const style: CSSProperties = {
@@ -123,12 +125,15 @@ export function useCollapsible(options: CollapsibleOptions): CollapsibleResult {
     return style;
   }, [canAnimate, effectiveDurationMs, isExpanded, isHidden]);
 
+  // Once nothing moves any more, shadows and focus rings may reach past the box.
   const innerStyle = useMemo<CSSProperties>(
-    () =>
-      isHidden
-        ? { overflow: "hidden", minHeight: 0, maxHeight: 0 }
-        : { overflow: "hidden", minHeight: 0 },
-    [isHidden],
+    () => ({
+      overflow: isSettled ? "visible" : "hidden",
+      minWidth: 0,
+      minHeight: 0,
+      ...(isHidden ? { maxHeight: 0 } : {}),
+    }),
+    [isHidden, isSettled],
   );
 
   const dataAttributes = useMemo<Readonly<Record<string, string | undefined>>>(
@@ -142,7 +147,7 @@ export function useCollapsible(options: CollapsibleOptions): CollapsibleResult {
   );
 
   return useMemo<CollapsibleResult>(
-    () => ({ isMounted, isExpanded, containerStyle, innerStyle, dataAttributes }),
-    [containerStyle, dataAttributes, innerStyle, isExpanded, isMounted],
+    () => ({ isMounted, isExpanded, isSettled, containerStyle, innerStyle, dataAttributes }),
+    [containerStyle, dataAttributes, innerStyle, isExpanded, isMounted, isSettled],
   );
 }

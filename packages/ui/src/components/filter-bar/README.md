@@ -19,22 +19,22 @@ export function Example() {
 
 ## Props
 
-| Name                | Type                                             | Default            | Description                                                              |
-| ------------------- | ------------------------------------------------ | ------------------ | ------------------------------------------------------------------------ |
-| `facets`            | `readonly FilterFacet[]`                         | Required           | Configures facets behavior                                               |
-| `activeFilters`     | `readonly ActiveFilter[]`                        | Required           | Configures active filters behavior                                       |
-| `onChange`          | `(nextFilters: readonly ActiveFilter[]) => void` | Required           | Callback invoked whenever the active value changes                       |
-| `searchQuery`       | `string`                                         | `""`               | Configures search query behavior                                         |
-| `onSearchChange`    | `((query: string) => void)`                      | `undefined`        | Callback invoked on search change                                        |
-| `searchPlaceholder` | `string`                                         | `"Search…"`        | Configures search placeholder behavior                                   |
-| `savedViews`        | `readonly SavedFilterView[]`                     | `undefined`        | Configures saved views behavior                                          |
-| `activeViewId`      | `string`                                         | `undefined`        | Configures active view id behavior                                       |
-| `onSelectView`      | `((view: SavedFilterView) => void)`              | `undefined`        | Callback invoked on select view                                          |
-| `ariaLabel`         | `string`                                         | `"Filter toolbar"` | Accessible label exposed to assistive technologies                       |
-| `id`                | `string`                                         | `undefined`        | Explicit element identifier used for label association and DOM targeting |
-| `testId`            | `string`                                         | `undefined`        | Stable `data-testid` selector for automated tests                        |
-| `style`             | `PrimitiveStyle`                                 | `undefined`        | Inline style overrides merged onto the root element                      |
-| `ref`               | `Ref<unknown>`                                   | `undefined`        | Forwarded reference to the underlying host element                       |
+| Name                | Type                                             | Default                      | Description                                                              |
+| ------------------- | ------------------------------------------------ | ---------------------------- | ------------------------------------------------------------------------ |
+| `facets`            | `readonly FilterFacet[]`                         | Required                     | Configures facets behavior                                               |
+| `activeFilters`     | `readonly ActiveFilter[]`                        | Required                     | Configures active filters behavior                                       |
+| `onChange`          | `(nextFilters: readonly ActiveFilter[]) => void` | Required                     | Callback invoked whenever the active value changes                       |
+| `searchQuery`       | `string`                                         | `""`                         | Configures search query behavior                                         |
+| `onSearchChange`    | `((query: string) => void)`                      | `undefined`                  | Callback invoked on search change                                        |
+| `searchPlaceholder` | `string`                                         | `messages.searchPlaceholder` | Configures search placeholder behavior                                   |
+| `savedViews`        | `readonly SavedFilterView[]`                     | `undefined`                  | Configures saved views behavior                                          |
+| `activeViewId`      | `string`                                         | `undefined`                  | Configures active view id behavior                                       |
+| `onSelectView`      | `((view: SavedFilterView) => void)`              | `undefined`                  | Callback invoked on select view                                          |
+| `ariaLabel`         | `string`                                         | `"Filter toolbar"`           | Accessible label exposed to assistive technologies                       |
+| `id`                | `string`                                         | `undefined`                  | Explicit element identifier used for label association and DOM targeting |
+| `testId`            | `string`                                         | `undefined`                  | Stable `data-testid` selector for automated tests                        |
+| `style`             | `PrimitiveStyle`                                 | `undefined`                  | Inline style overrides merged onto the root element                      |
+| `ref`               | `Ref<unknown>`                                   | `undefined`                  | Forwarded reference to the underlying host element                       |
 
 _Source: `packages/ui/src/components/filter-bar/types/filter_bar_props.ts`._
 

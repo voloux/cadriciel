@@ -25,8 +25,8 @@ export function Example() {
 | `tone`                  | `SemanticTone`                                                   | Derived                           | Semantic color ramp applied to background, border, and foreground tokens      |
 | `size`                  | `ButtonSize`                                                     | Derived                           | Control sizing step scaled by active geometry density                         |
 | `shape`                 | `"rounded" \| "pill" \| "sharp"`                                 | `config.defaults.button.shape`    | Corner geometry override (`rounded`, `pill`, or `sharp`)                      |
-| `leadingIcon`           | `ReactNode`                                                      | `undefined`                       | Icon node rendered before the primary label                                   |
-| `trailingIcon`          | `ReactNode`                                                      | `undefined`                       | Icon node rendered after the primary label                                    |
+| `leadingIcon`           | `ReactNode`                                                      | `undefined`                       | Icon name or node rendered before the primary label                           |
+| `trailingIcon`          | `ReactNode`                                                      | `undefined`                       | Icon name or node rendered after the primary label                            |
 | `fullWidth`             | `boolean`                                                        | `undefined`                       | Stretches the control to fill the inline width of its container               |
 | `loading`               | `boolean`                                                        | `undefined`                       | Displays loading feedback and suppresses duplicate activation while pending   |
 | `success`               | `boolean`                                                        | `undefined`                       | Configures success behavior                                                   |

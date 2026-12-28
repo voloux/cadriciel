@@ -15,10 +15,9 @@ export interface PricingTierCardStyles {
   readonly periodSuffixTextStyle: PrimitiveStyle;
   readonly dividerStyle: PrimitiveStyle;
   readonly featuresListStyle: PrimitiveStyle;
-  readonly ctaMotionStyle: PrimitiveStyle;
-  readonly ctaButtonStyle: PrimitiveStyle;
-  readonly ctaTextStyle: PrimitiveStyle;
-  readonly resolveFeatureRowStyle: (included: boolean) => PrimitiveStyle;
+  readonly featureRowStyle: PrimitiveStyle;
+  readonly featureIconSize: number;
+  readonly featureIconStyle: PrimitiveStyle;
   readonly resolveFeatureIconColor: (included: boolean) => string;
   readonly resolveFeatureTextStyle: (included: boolean) => PrimitiveStyle;
 }

@@ -28,6 +28,19 @@ export class TextPrimitiveController extends BaseController<
     return built !== undefined ? WebStyleNormalizer.normalize(built) : undefined;
   }
 
+  /** Whether the style arranges the content in a box, which React Native's `Text` cannot do. */
+  static isContainer(style: PrimitiveStyle | undefined): boolean {
+    return /^(?:inline-)?(?:flex|grid)$/u.test(style?.display ?? "");
+  }
+
+  /** The role of text that is laid out as a box: headings keep theirs, plain text needs none. */
+  static resolveContainerRole(
+    as: TextPrimitiveProps["as"],
+    role: string | undefined,
+  ): string | undefined {
+    return role ?? (TextPrimitiveModel.isHeadingTag(as) ? "heading" : undefined);
+  }
+
   static resolveNativeTextRole(
     as: TextPrimitiveProps["as"],
     role: string | undefined,

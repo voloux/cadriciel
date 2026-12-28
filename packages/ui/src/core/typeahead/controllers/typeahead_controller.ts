@@ -17,6 +17,11 @@ export class TypeaheadController extends BaseController<TypeaheadState, Typeahea
     return this.model.pushChar(char, timestampMs);
   }
 
+  /** Whether a character that is typed at this time is added to the ones before it. */
+  isTyping(timestampMs: number): boolean {
+    return this.model.isTyping(timestampMs);
+  }
+
   getBuffer(): string {
     return this.model.getBuffer();
   }

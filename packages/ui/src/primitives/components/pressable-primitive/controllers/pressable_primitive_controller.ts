@@ -13,6 +13,7 @@ import type { CSSProperties } from "react";
 import type { NativeAccessibilityProps } from "@voloux/ui/core";
 
 import type { PrimitiveStyle } from "../../../types/primitive_style.js";
+import type { HitSlopInsets } from "../types/hit_slop_insets.js";
 import type { PressablePrimitiveProps } from "../types/pressable_primitive_props.js";
 import type { PressablePrimitiveState } from "../types/pressable_primitive_state.js";
 
@@ -21,6 +22,8 @@ export class PressablePrimitiveController extends BaseController<
   PressablePrimitiveModel
 > {
   static readonly LONG_PRESS_MS = PressablePrimitiveModel.LONG_PRESS_MS;
+  /** An element without a box: its content takes part in the layout around it. */
+  static readonly PASSIVE_STYLE = { display: "contents" } as const;
 
   #longPressTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -83,6 +86,40 @@ export class PressablePrimitiveController extends BaseController<
         suppressDefaultFocusRing,
       ),
     );
+  }
+
+  /** How the runtime styles enlarge the area that responds to presses, if at all. */
+  static resolveHitExpansion(
+    expandHitTarget: PressablePrimitiveProps["expandHitTarget"],
+    hitSlop: PressablePrimitiveProps["hitSlop"],
+  ): "true" | "end" | undefined {
+    if (expandHitTarget === "end") {
+      return "end";
+    }
+    return expandHitTarget === true || hitSlop !== undefined ? "true" : undefined;
+  }
+
+  /**
+   * The same area on React Native, as distances from the edges of a control of this size.
+   * `undefined` when the control is large enough.
+   */
+  static resolveNativeHitSlop(input: {
+    readonly expandHitTarget: true | "end";
+    readonly size: { readonly width: number; readonly height: number };
+    readonly targetSize: number;
+    readonly direction: "ltr" | "rtl";
+  }): HitSlopInsets | undefined {
+    const { expandHitTarget, size, targetSize, direction } = input;
+    const block = Math.max(0, Math.ceil((targetSize - size.height) / 2));
+    const inline = Math.max(0, Math.ceil(targetSize - size.width));
+    if (block === 0 && inline === 0) {
+      return undefined;
+    }
+    const front = expandHitTarget === "end" ? 0 : Math.ceil(inline / 2);
+    const back = expandHitTarget === "end" ? inline : front;
+    return direction === "rtl"
+      ? { top: block, right: front, bottom: block, left: back }
+      : { top: block, right: back, bottom: block, left: front };
   }
 
   static resolveElectronStyle(style: PrimitiveStyle | undefined): PrimitiveStyle {
@@ -177,6 +214,10 @@ export class PressablePrimitiveController extends BaseController<
       clearTimeout(this.#longPressTimer);
       this.#longPressTimer = null;
     }
+  }
+
+  setKeyboardFocus(hasKeyboardFocus: boolean, isDisabled: boolean): void {
+    this.model.setKeyboardFocus(hasKeyboardFocus, isDisabled);
   }
 
   protected override onUnmount(): void {

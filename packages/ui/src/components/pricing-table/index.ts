@@ -3,7 +3,6 @@ export { PricingTierCard } from "./components/PricingTierCard.js";
 export { PricingTableController } from "./controllers/pricing_table_controller.js";
 export { PricingTierCardController } from "./controllers/pricing_tier_card_controller.js";
 export { PricingTableModel } from "./models/pricing_table_model.js";
-export { PricingTierCardModel } from "./models/pricing_tier_card_model.js";
 export { PricingTableStyleResolver } from "./styles/pricing_table_style_resolver.js";
 export { PricingTierCardStyleResolver } from "./styles/pricing_tier_card_style_resolver.js";
 export { formatTierPrice } from "./utils/format_tier_price.js";
@@ -16,7 +15,6 @@ export type { PricingTableStyleInput } from "./types/pricing_table_style_input.j
 export type { PricingTableStyles } from "./types/pricing_table_styles.js";
 export type { PricingTier } from "./types/pricing_tier.js";
 export type { PricingTierCardProps } from "./types/pricing_tier_card_props.js";
-export type { PricingTierCardState } from "./types/pricing_tier_card_state.js";
 export type { PricingTierCardStyleInput } from "./types/pricing_tier_card_style_input.js";
 export type { PricingTierCardStyles } from "./types/pricing_tier_card_styles.js";
 export type { PricingTierFeature } from "./types/pricing_tier_feature.js";

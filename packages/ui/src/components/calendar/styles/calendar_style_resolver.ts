@@ -1,4 +1,11 @@
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
+
+import {
+  BorderStyleResolver,
+  FittedWidthStyleResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { CalendarGrid } from "@voloux/ui/core";
@@ -8,20 +15,47 @@ import type { CompiledTokenSet, SchemeTokenSet, SemanticTone } from "@voloux/ui/
 import type { CalendarNavDirection } from "../types/calendar_nav_direction.js";
 
 export class CalendarStyleResolver {
+  static readonly #MONTH_WIDTH = 280;
+
+  /** The width of one month: seven days, or the title between its arrows. */
+  static resolveMonthWidth(tokens: CompiledTokenSet): number {
+    return TextScaleResolver.resolveRoom(tokens, CalendarStyleResolver.#MONTH_WIDTH);
+  }
+
+  /** Width with the frame's padding, which takes no room from the days in brands with more of it. */
+  static resolveFramedWidth(tokens: CompiledTokenSet): number {
+    return CalendarStyleResolver.resolveMonthWidth(tokens) - 24 + 2 * (tokens.spacing["3"] ?? 12);
+  }
+
+  /** The room for the parts of the calendar inside its frame. */
+  static resolveContentWidth(tokens: CompiledTokenSet, isEmbedded: boolean): number {
+    return isEmbedded
+      ? CalendarStyleResolver.resolveMonthWidth(tokens)
+      : CalendarStyleResolver.resolveFramedWidth(tokens) -
+          2 * ((tokens.spacing["3"] ?? 12) + BorderStyleResolver.resolveWidth(tokens));
+  }
+
   static resolveRootStyle(options: {
     readonly config: ResolvedVolouxConfig;
     readonly tokens: CompiledTokenSet;
     readonly schemeTokens: SchemeTokenSet;
+    readonly isEmbedded: boolean;
+    readonly isDisabled: boolean;
     readonly style?: PrimitiveStyle | undefined;
   }): PrimitiveStyle {
     const base: PrimitiveStyle = {
       display: "flex",
       flexDirection: "column",
       gap: options.tokens.spacing["2"] ?? 8,
-      width: 280,
+      ...FittedWidthStyleResolver.resolve(
+        options.isEmbedded
+          ? CalendarStyleResolver.resolveMonthWidth(options.tokens)
+          : CalendarStyleResolver.resolveFramedWidth(options.tokens),
+      ),
       fontFamily:
         options.config.typography.fontFamily[options.config.typography.roles.ui].join(", "),
       color: options.schemeTokens.foreground,
+      opacity: options.isDisabled ? options.config.interaction.disabledOpacity : undefined,
       boxSizing: "border-box",
     };
     if (options.style !== undefined) {
@@ -96,16 +130,13 @@ export class CalendarStyleResolver {
       bgColor = schemeTokens.ramps[tone].step9;
       textColor = schemeTokens.ramps[tone].onSolid;
     } else if (cell.isInRange) {
-      bgColor = schemeTokens.ramps[tone].step3;
+      bgColor = TonalFillResolver.resolve(schemeTokens, "subtle", tone);
       textColor = schemeTokens.ramps[tone].step11;
     } else if (isHovered) {
-      bgColor = schemeTokens.ramps.neutral.step3;
+      bgColor = TonalFillResolver.resolve(schemeTokens);
     }
 
-    let cellOpacity = cell.isCurrentMonth ? 1 : 0.6;
-    if (isDisabled) {
-      cellOpacity = 0.35;
-    }
+    const cellOpacity = isDisabled ? tokens.config.interaction.disabledOpacity : 1;
 
     let cellRadiusStyle: PrimitiveStyle = { borderRadius: tokens.radii.sm };
     if (isRangeMiddle) {

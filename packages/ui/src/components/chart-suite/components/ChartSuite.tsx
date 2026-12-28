@@ -1,6 +1,7 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -12,9 +13,17 @@ import {
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import {
+  DomInteractionController,
+  MicroTextStyleResolver,
+  MinimumWidth,
+} from "../../../shared/index.js";
+import { chartSuiteDefaults } from "../constants/chart_suite_defaults.js";
 import { ChartSuiteController } from "../controllers/chart_suite_controller.js";
 import { ChartSuiteStyleResolver } from "../styles/chart_suite_style_resolver.js";
 import { buildChartPaths } from "../utils/build_chart_paths.js";
+import { ChartAxisLayout } from "../utils/chart_axis_layout.js";
+import { describeChart } from "../utils/describe_chart.js";
 import { formatChartValue } from "../utils/format_chart_value.js";
 
 import type { ReactElement } from "react";
@@ -31,6 +40,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
     width: explicitWidth,
     height = 200,
     title,
+    formatValue,
     showLegend = type !== "sparkline",
     showDataTableToggle = type !== "sparkline",
     onBrushChange,
@@ -44,10 +54,14 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
-  const isRtl = config.layout.direction === "rtl";
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const tactile = useTactileFeedback();
+  const { locale } = useVolouxMessages();
+  const formatPoint = (value: number): string =>
+    formatValue !== undefined && Number.isFinite(value)
+      ? formatValue(value)
+      : formatChartValue(value, locale);
   const scrubbingEnabled = config.interaction.scrubbing.enabled;
 
   const [state, controller] = useMvcController<ChartSuiteState, ChartSuiteController>(
@@ -58,7 +72,6 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
         explicitWidth,
         height,
         reducedMotion,
-        isRtl,
         scrubbingEnabled,
       }),
     (activeController) => {
@@ -68,7 +81,6 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
         explicitWidth,
         height,
         reducedMotion,
-        isRtl,
         scrubbingEnabled,
       });
     },
@@ -77,6 +89,13 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
   const handleStageMeasure = useCallback(
     (rect: BoundingRect): void => {
       controller.handleStageMeasure(rect);
+    },
+    [controller],
+  );
+
+  const handleTooltipMeasure = useCallback(
+    (rect: BoundingRect): void => {
+      controller.handleTooltipMeasure(rect);
     },
     [controller],
   );
@@ -93,6 +112,14 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
   const displayTooltipLabel =
     displayTooltipIndex !== null ? state.categories[displayTooltipIndex] : undefined;
   const isTooltipVisible = tooltipPresence.phase === "entered";
+
+  // The categories are one Tab stop. Arrow keys move focus from one to the next.
+  const sliceRefs = useRef<unknown[]>([]);
+  const movingFocusRef = useRef(false);
+  const activeSliceIndex = Math.min(
+    state.hoveredIndex ?? state.lastHoveredIndex ?? 0,
+    state.categories.length - 1,
+  );
 
   const styles = useMemo(
     () =>
@@ -138,13 +165,44 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
     ],
   );
 
+  const labelHeight = MicroTextStyleResolver.resolveLineHeight(tokens);
+  const yTicks = ChartAxisLayout.pickTicks(state.yTicks, labelHeight);
+  const xLabels = useMemo(
+    () =>
+      ChartAxisLayout.resolveLabels({
+        labels: state.isCartesian ? state.categories : [],
+        marks: state.isCartesian ? state.marks : [],
+        width: state.effectiveWidth,
+        fontSize: MicroTextStyleResolver.resolveFontSize(tokens),
+        isUneven: state.type === "scatter",
+      }),
+    [state.categories, state.effectiveWidth, state.isCartesian, state.marks, state.type, tokens],
+  );
+
+  const moveFocus = (index: number): void => {
+    // Moving on to another category is not leaving the chart.
+    movingFocusRef.current = true;
+    DomInteractionController.focusDomElement(sliceRefs.current[index]);
+    movingFocusRef.current = false;
+  };
+
   const stageContent = (
     <Box
       ariaLabel={state.type !== "sparkline" ? "Chart data points" : undefined}
+      onClick={
+        state.type !== "sparkline"
+          ? (): void => {
+              controller.handleStageClick();
+            }
+          : undefined
+      }
       onKeyDown={(event) => {
-        controller.handleStageKeyDown(event, (haptic) => {
+        const next = controller.handleStageKeyDown(event, (haptic) => {
           tactile.trigger(haptic);
         });
+        if (next !== null) {
+          moveFocus(next);
+        }
       }}
       onLostPointerCapture={(event) => {
         controller.handleStagePointerEnd(event, {
@@ -153,6 +211,14 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
             tactile.trigger(haptic);
           },
         });
+      }}
+      onMouseDown={(event) => {
+        // A mark is rarely where its part of the stage is. The focus follows the mark.
+        const pressed = controller.getPressedIndex();
+        if (pressed !== null) {
+          event.preventDefault();
+          moveFocus(pressed);
+        }
       }}
       onPointerCancel={(event) => {
         controller.handleStagePointerEnd(event, {
@@ -188,11 +254,10 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
       }}
       role={state.type !== "sparkline" ? "group" : undefined}
       style={styles.stageStyle}
-      tabIndex={state.type !== "sparkline" ? 0 : undefined}
       testId={testId !== undefined ? `${testId}-stage` : undefined}
     >
       <VectorCanvas
-        ariaLabel={ariaLabel ?? state.canvasSummary}
+        ariaLabel={ariaLabel ?? describeChart(state.type, state.inspectedSeries, formatPoint)}
         height={state.height}
         paths={paths}
         role="img"
@@ -210,12 +275,21 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
 
       {state.type !== "sparkline" && state.categories.length > 0 ? (
         <Box style={styles.sliceOverlayStyle}>
-          {state.categories.map((cat, idx) => (
+          {state.marks.map((mark, idx) => (
             <PressablePrimitive
-              ariaLabel={controller.describeCategory(idx)}
-              key={`${cat}-${String(idx)}`}
+              ariaLabel={controller.describeCategory(idx, formatPoint)}
+              // Slices have any color, so their ring brings its own light line.
+              focusRing={state.isRadial ? "inside" : "outside"}
+              key={`${state.categories[idx] ?? ""}-${String(idx)}`}
+              onBlur={() => {
+                if (!movingFocusRef.current) {
+                  controller.handleStagePointerLeave();
+                }
+              }}
               onFocus={() => {
-                controller.activateCategoryByIndex(idx);
+                if (!movingFocusRef.current) {
+                  controller.activateCategoryByIndex(idx);
+                }
               }}
               onHoverIn={
                 state.isGeometryHitTest
@@ -225,9 +299,17 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                     }
               }
               onPress={() => {
-                controller.activateCategoryByIndex(idx);
+                controller.handleCategoryPress(idx);
               }}
-              style={styles.sliceButtonStyle}
+              ref={(element) => {
+                sliceRefs.current[idx] = element;
+              }}
+              style={ChartSuiteStyleResolver.resolveSliceButtonStyle(
+                mark,
+                state.isGeometryHitTest,
+                tokens.radii.full,
+              )}
+              tabIndex={idx === activeSliceIndex ? 0 : -1}
               testId={testId !== undefined ? `${testId}-slice-${String(idx)}` : undefined}
               type="button"
             />
@@ -239,37 +321,42 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
       displayTooltipIndex !== null &&
       displayTooltipLabel !== undefined &&
       state.visibleSeries.length > 0 ? (
-        <SurfaceFrame
-          radius={tokens.radii.sm}
-          role="tooltip"
-          style={styles.tooltipStyle}
-          testID={testId !== undefined ? `${testId}-tooltip` : undefined}
-          tier="floating"
-        >
-          <TextPrimitive as="span" style={styles.tooltipTitleStyle}>
-            {displayTooltipLabel}
-          </TextPrimitive>
-          {state.inspectedSeries.map((s, sIdx) => {
-            const pt = s.data[displayTooltipIndex];
-            if (pt === undefined) {
-              return null;
-            }
-            const seriesColor = state.isRadial
-              ? (styles.palette[displayTooltipIndex % styles.palette.length] ?? styles.brandColor)
-              : (s.color ?? styles.palette[sIdx % styles.palette.length] ?? styles.brandColor);
-            return (
-              <Box key={s.id} style={styles.tooltipRowStyle}>
-                <Box
-                  ariaHidden
-                  style={ChartSuiteStyleResolver.resolveSwatchStyle(seriesColor, tokens.radii.full)}
-                />
-                <TextPrimitive as="span" style={styles.tooltipTextStyle}>
-                  {`${s.label}: ${formatChartValue(pt.value)}`}
-                </TextPrimitive>
-              </Box>
-            );
-          })}
-        </SurfaceFrame>
+        <MeasuredView onMeasure={handleTooltipMeasure} style={styles.tooltipPlaceStyle}>
+          <SurfaceFrame
+            radius={tokens.radii.sm}
+            role="tooltip"
+            style={styles.tooltipStyle}
+            testID={testId !== undefined ? `${testId}-tooltip` : undefined}
+            tier="floating"
+          >
+            <TextPrimitive as="span" style={styles.tooltipTitleStyle}>
+              {displayTooltipLabel}
+            </TextPrimitive>
+            {state.inspectedSeries.map((s, sIdx) => {
+              const pt = s.data[displayTooltipIndex];
+              if (pt === undefined) {
+                return null;
+              }
+              const seriesColor = state.isRadial
+                ? (styles.palette[displayTooltipIndex % styles.palette.length] ?? styles.brandColor)
+                : (s.color ?? styles.palette[sIdx % styles.palette.length] ?? styles.brandColor);
+              return (
+                <Box key={s.id} style={styles.tooltipRowStyle}>
+                  <Box
+                    ariaHidden
+                    style={ChartSuiteStyleResolver.resolveSwatchStyle(
+                      seriesColor,
+                      tokens.radii.full,
+                    )}
+                  />
+                  <TextPrimitive as="span" style={styles.tooltipTextStyle}>
+                    {`${s.label}: ${formatPoint(pt.value)}`}
+                  </TextPrimitive>
+                </Box>
+              );
+            })}
+          </SurfaceFrame>
+        </MeasuredView>
       ) : null}
     </Box>
   );
@@ -355,7 +442,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                 return (
                   <Box key={s.id} role="cell" style={{ flex: 1 }}>
                     <TextPrimitive as="span" style={styles.tableValueTextStyle}>
-                      {pt !== undefined ? formatChartValue(pt.value) : "\u2014"}
+                      {pt !== undefined ? formatPoint(pt.value) : "\u2014"}
                     </TextPrimitive>
                   </Box>
                 );
@@ -364,48 +451,61 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
           ))}
         </SurfaceFrame>
       ) : (
-        <Box style={styles.chartBodyColumnStyle}>
-          <Box style={styles.chartBodyRowStyle}>
-            {state.isCartesian && state.yTicks.length > 0 ? (
-              <Box
-                ariaHidden
-                style={styles.yAxisStyle}
-                testId={testId !== undefined ? `${testId}-y-axis` : undefined}
-              >
-                {state.yTicks.map((tick) => (
-                  <TextPrimitive
-                    as="span"
-                    key={String(tick.value)}
-                    style={{ ...styles.yTickBaseStyle, top: tick.y }}
-                  >
-                    {String(Math.round(tick.value * 100) / 100)}
-                  </TextPrimitive>
-                ))}
-              </Box>
-            ) : null}
-
-            {explicitWidth === undefined ? (
-              <MeasuredView onMeasure={handleStageMeasure} style={styles.measuredStageWrapStyle}>
-                {stageContent}
-              </MeasuredView>
-            ) : (
-              stageContent
-            )}
-          </Box>
-
-          {state.isCartesian && state.categories.length > 0 ? (
+        <Box style={styles.chartBodyRowStyle}>
+          {yTicks.length > 0 ? (
             <Box
               ariaHidden
-              style={styles.xAxisStyle}
-              testId={testId !== undefined ? `${testId}-x-axis` : undefined}
+              style={styles.yAxisStyle}
+              testId={testId !== undefined ? `${testId}-y-axis` : undefined}
             >
-              {state.categories.map((cat, idx) => (
-                <TextPrimitive as="span" key={`${cat}-${String(idx)}`} style={styles.xTickStyle}>
-                  {cat}
+              {yTicks.map((tick, idx) => (
+                <TextPrimitive
+                  as="span"
+                  key={String(tick.value)}
+                  style={ChartSuiteStyleResolver.resolveYTickStyle(
+                    styles,
+                    labelHeight,
+                    tick.y,
+                    yTicks[idx - 1]?.y,
+                  )}
+                >
+                  {formatPoint(tick.value)}
                 </TextPrimitive>
               ))}
             </Box>
           ) : null}
+
+          <Box style={styles.plotColumnStyle}>
+            {explicitWidth === undefined || state.type !== "sparkline" ? (
+              <MeasuredView onMeasure={handleStageMeasure} style={styles.measuredStageWrapStyle}>
+                {stageContent}
+                <MinimumWidth width={explicitWidth ?? chartSuiteDefaults.stageWidth} />
+              </MeasuredView>
+            ) : (
+              stageContent
+            )}
+
+            {xLabels.length > 0 ? (
+              <Box
+                ariaHidden
+                dir="ltr"
+                style={styles.xAxisStyle}
+                testId={testId !== undefined ? `${testId}-x-axis` : undefined}
+              >
+                {xLabels.map((label) => (
+                  <TextPrimitive
+                    as="span"
+                    dir="auto"
+                    key={label.index}
+                    numberOfLines={label.lines}
+                    style={ChartSuiteStyleResolver.resolveXTickStyle(styles, label)}
+                  >
+                    {label.text}
+                  </TextPrimitive>
+                ))}
+              </Box>
+            ) : null}
+          </Box>
         </Box>
       )}
 
@@ -418,7 +518,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
             ? state.categories.map((cat, idx) => (
                 <Box
                   key={`${cat}-${String(idx)}`}
-                  style={ChartSuiteStyleResolver.resolveRadialLegendItemStyle(state, idx)}
+                  style={ChartSuiteStyleResolver.resolveRadialLegendItemStyle(state, idx, tokens)}
                   testId={
                     testId !== undefined ? `${testId}-legend-slice-${String(idx)}` : undefined
                   }
@@ -447,6 +547,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
               <PressablePrimitive
                 ariaLabel={`Toggle series ${s.label}`}
                 ariaPressed={!isHidden}
+                expandHitTarget
                 key={s.id}
                 onHoverIn={() => {
                   if (!isHidden) {

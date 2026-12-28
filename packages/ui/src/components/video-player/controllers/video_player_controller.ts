@@ -1,22 +1,26 @@
-import { MediaPlaybackController } from "@voloux/ui/core";
+import { MediaPlaybackController, isBrowserShortcut, matchesShortcutKey } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, ReleaseClickController } from "../../../shared/index.js";
 import { videoPlaybackRates } from "../constants/video_playback_rates.js";
 import { videoPlayerDefaults } from "../constants/video_player_defaults.js";
 import { VideoPlayerModel } from "../models/video_player_model.js";
 
+import type { ReleasedPointer } from "../../../shared/index.js";
 import type { VideoKeyEvent } from "../types/video_key_event.js";
 import type { VideoPlayerOptions } from "../types/video_player_options.js";
 import type { VideoPlayerState } from "../types/video_player_state.js";
 import type { VideoScrubPointerEvent } from "../types/video_scrub_pointer_event.js";
 
 export class VideoPlayerController extends MediaPlaybackController<VideoPlayerModel> {
+  readonly #releaseClick = new ReleaseClickController();
+  readonly #releaseTap = new ReleaseClickController();
   #rootNode: unknown = null;
   #isScrubbing = false;
-  #pointerSeekHandled = false;
   #isDraggingVolume = false;
   #seekFlashTimer: ReturnType<typeof setTimeout> | null = null;
-  #suppressNextTap = false;
+  #tapPointer: ReleasedPointer = {};
+  #isStartReported = true;
 
   constructor(modelOrOptions?: VideoPlayerModel | VideoPlayerOptions) {
     super(
@@ -37,6 +41,33 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     );
   }
 
+  static #hasVideoFullscreen(
+    node: unknown,
+  ): node is { readonly webkitEnterFullscreen: () => void } {
+    return (
+      typeof node === "object" &&
+      node !== null &&
+      "webkitEnterFullscreen" in node &&
+      typeof node.webkitEnterFullscreen === "function"
+    );
+  }
+
+  /** An iPhone refuses a video of unknown size, so this tries again as soon as the size is known. */
+  static #enterVideoFullscreen(
+    video: HTMLVideoElement & { readonly webkitEnterFullscreen: () => void },
+  ): void {
+    try {
+      video.webkitEnterFullscreen();
+    } catch {
+      if (video.readyState === 0) {
+        const retry = (): void => {
+          VideoPlayerController.#enterVideoFullscreen(video);
+        };
+        video.addEventListener("loadedmetadata", retry, { once: true });
+      }
+    }
+  }
+
   static async #runFullscreenOp(op: () => Promise<void> | void): Promise<void> {
     try {
       await op();
@@ -50,23 +81,44 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
   }
 
   syncOptions(options: VideoPlayerOptions): void {
+    const { currentTime } = this.getState();
     this.model.syncOptions(options);
+    this.#isStartReported &&= this.getState().currentTime === currentTime;
+  }
+
+  /** Tells the app at which time another file starts, unless the last one was there as well. */
+  reportStart(onTimeChange?: (seconds: number) => void): void {
+    if (!this.#isStartReported) {
+      this.#isStartReported = true;
+      onTimeChange?.(this.getState().currentTime);
+    }
   }
 
   setRootNode(node: unknown): void {
     this.#rootNode = node;
   }
 
-  setSuppressNextTap(suppress: boolean): void {
-    this.#suppressNextTap = suppress;
+  setCaptionCue(text: string): void {
+    this.model.setCaptionCue(text);
+  }
+
+  setWidth(width: number): void {
+    this.model.setWidth(Math.round(width));
+  }
+
+  /** Follows a press on the picture, which may become a long press. */
+  beginTap({ currentTarget, pointerId, pointerType }: ReleasedPointer): void {
+    this.#releaseTap.end();
+    this.#tapPointer = { currentTarget, pointerId, pointerType };
+  }
+
+  /** Call this when the press has become a long press. The click at its end is no tap. */
+  suppressNextTap(): void {
+    this.#releaseTap.expectAfterRelease(this.#tapPointer);
   }
 
   consumeSuppressNextTap(): boolean {
-    if (!this.#suppressNextTap) {
-      return false;
-    }
-    this.#suppressNextTap = false;
-    return true;
+    return this.#releaseTap.consumeClick();
   }
 
   triggerSeekFlash(direction: "back" | "forward"): void {
@@ -87,18 +139,23 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     onPlayChange?.(next);
   }
 
-  handleEnded(onPlayChange?: (playing: boolean) => void): void {
-    this.model.setPlaying(false);
-    onPlayChange?.(false);
+  /** Follows a playback that starts or stops without the controls, as in a phone call. */
+  handleMediaPlayChange(playing: boolean, onPlayChange?: (playing: boolean) => void): void {
+    if (this.getState().playing !== playing) {
+      this.model.setPlaying(playing);
+      onPlayChange?.(playing);
+    }
   }
 
   seekTo(nextSeconds: number, onTimeChange?: (seconds: number) => void): void {
-    const duration = this.getState().duration;
+    const { currentTime, duration } = this.getState();
     const clamped = Number.isFinite(nextSeconds)
       ? Math.min(duration, Math.max(0, Math.round(nextSeconds)))
       : 0;
     this.model.setCurrentTime(clamped);
-    onTimeChange?.(clamped);
+    if (clamped !== currentTime) {
+      onTimeChange?.(clamped);
+    }
   }
 
   handleMediaTimeUpdate(nextTime: number, onTimeChange?: (seconds: number) => void): void {
@@ -148,11 +205,11 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
   }
 
   handleScrubClick(event: VideoScrubPointerEvent, onTimeChange?: (seconds: number) => void): void {
-    if (this.#pointerSeekHandled) {
-      this.#pointerSeekHandled = false;
+    if (this.#releaseClick.consumeClick()) {
       return;
     }
-    if (!this.seekFromPointer(event, onTimeChange)) {
+    // The click of a screen reader has no place on the track.
+    if (event.detail === 0 || !this.seekFromPointer(event, onTimeChange)) {
       const state = this.getState();
       this.seekTo(
         Math.min(state.duration, state.currentTime + videoPlayerDefaults.skipSeconds),
@@ -166,11 +223,15 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     onTimeChange?: (seconds: number) => void,
     onTactile?: () => void,
   ): void {
+    if (DragOwnershipController.isSecondaryPress(event)) {
+      return;
+    }
+    this.#releaseClick.end();
     this.#isScrubbing = true;
     this.model.setSeeking(true);
     DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);
     onTactile?.();
-    this.#pointerSeekHandled = this.seekFromPointer(event, onTimeChange);
+    this.seekFromPointer(event, onTimeChange);
   }
 
   handleScrubPointerMove(
@@ -184,6 +245,10 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
   }
 
   handleScrubPointerUp(event: VideoScrubPointerEvent): void {
+    // The press has gone to its place already, wherever that is known.
+    if (this.#isScrubbing && this.resolvePointerRatio(event) !== null) {
+      this.#releaseClick.expect(event);
+    }
     this.#isScrubbing = false;
     this.model.setSeeking(false);
     DomInteractionController.safeReleasePointerCapture(event.currentTarget, event.pointerId);
@@ -194,6 +259,9 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     onTimeChange?: (seconds: number) => void,
     onTactile?: () => void,
   ): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     const state = this.getState();
     const incrementKey = state.isRtl ? "ArrowLeft" : "ArrowRight";
     const decrementKey = state.isRtl ? "ArrowRight" : "ArrowLeft";
@@ -246,6 +314,9 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     event: VideoScrubPointerEvent,
     onMuteChange?: (muted: boolean) => void,
   ): void {
+    if (DragOwnershipController.isSecondaryPress(event)) {
+      return;
+    }
     this.#isDraggingVolume = true;
     DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);
     this.updateVolumeFromPointer(event, onMuteChange);
@@ -267,6 +338,9 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
   }
 
   handleVolumeKeyDown(event: VideoKeyEvent, onMuteChange?: (muted: boolean) => void): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     const state = this.getState();
     const incrementKey = state.isRtl ? "ArrowLeft" : "ArrowRight";
     const decrementKey = state.isRtl ? "ArrowRight" : "ArrowLeft";
@@ -344,6 +418,12 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
           );
         }
       });
+      return;
+    }
+    // An iPhone shows only the video itself in fullscreen, with the controls of the system.
+    const video = DomInteractionController.isHtmlElement(el) ? el.querySelector("video") : null;
+    if (VideoPlayerController.#hasVideoFullscreen(video)) {
+      VideoPlayerController.#enterVideoFullscreen(video);
     }
   }
 
@@ -365,19 +445,19 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     ) {
       return;
     }
-    if (event.key === " " || event.key === "Spacebar" || event.key === "k" || event.key === "K") {
+    if (event.key === " " || event.key === "Spacebar" || matchesShortcutKey(event, "k")) {
       event.preventDefault();
       event.stopPropagation();
       this.togglePlayWithCallback(callbacks.onPlayChange, callbacks.onPlayTactile);
       return;
     }
-    if (event.key === "m" || event.key === "M") {
+    if (matchesShortcutKey(event, "m")) {
       event.preventDefault();
       event.stopPropagation();
       this.toggleMuteWithCallback(callbacks.onMuteChange);
       return;
     }
-    if (event.key === "f" || event.key === "F") {
+    if (matchesShortcutKey(event, "f")) {
       event.preventDefault();
       event.stopPropagation();
       this.toggleFullscreen();
@@ -444,6 +524,8 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
   }
 
   protected override onUnmount(): void {
+    this.#releaseClick.end();
+    this.#releaseTap.end();
     if (this.#seekFlashTimer !== null) {
       clearTimeout(this.#seekFlashTimer);
       this.#seekFlashTimer = null;

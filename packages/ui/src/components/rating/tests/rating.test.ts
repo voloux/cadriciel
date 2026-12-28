@@ -101,13 +101,15 @@ await describe("Rating", async () => {
     assert.ok(html.includes('aria-label="Score"'));
   });
 
-  await it("does not swallow the star press that follows a scrub gesture", () => {
+  await it("does not swallow the star press that follows a scrub gesture", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
     const observed: number[] = [];
     const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
         createElement(Rating, {
+          allowHalf: true,
           defaultValue: 1,
           max: 5,
           ariaLabel: "Scrub rating",
@@ -135,6 +137,16 @@ await describe("Rating", async () => {
       });
       assert.equal(root.getAttribute("aria-valuenow"), "4");
       assert.equal(observed.at(-1), 4);
+
+      // A screen reader clicks without a pointer, and means the star that it names.
+      firePointer(star2, "pointerdown", 0);
+      firePointer(star2, "pointermove", 40);
+      firePointer(star2, "pointerup", 40);
+      act(() => {
+        context.mock.timers.tick(1);
+        view.getByTestId("scrub-rating-star-5").click();
+      });
+      assert.equal(root.getAttribute("aria-valuenow"), "5");
     } finally {
       view.unmount();
     }

@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { PricingTableModel } from "../models/pricing_table_model.js";
@@ -28,11 +28,14 @@ export class PricingTableController extends BaseController<PricingTableState, Pr
       readonly cycleNode?: unknown;
     },
   ): void {
+    const isNew = nextCycle !== this.getActiveCycle();
     this.model.selectCycle(nextCycle);
     if (options.onActiveCycleElementChange !== undefined) {
       options.onActiveCycleElementChange(options.cycleNode ?? null);
     }
-    options.onBillingCycleChange?.(nextCycle);
+    if (isNew) {
+      options.onBillingCycleChange?.(nextCycle);
+    }
   }
 
   handleCycleKeyDown(
@@ -44,7 +47,7 @@ export class PricingTableController extends BaseController<PricingTableState, Pr
       readonly onActiveCycleElementChange?: ((node: unknown) => void) | undefined;
     },
   ): void {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+    if ((event.key !== "ArrowLeft" && event.key !== "ArrowRight") || isBrowserShortcut(event)) {
       return;
     }
     event.preventDefault();

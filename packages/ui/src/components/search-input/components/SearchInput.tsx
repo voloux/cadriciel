@@ -10,11 +10,28 @@ import {
   TextInputPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
-import { InputSurfaceStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import {
+  AnchoredPanel,
+  BorderStyleResolver,
+  ComponentTokenOverrideResolver,
+  FieldPressController,
+  FieldReachStyleResolver,
+  InputSurfaceStyleResolver,
+  PaintStyleResolver,
+  literalTextInput,
+} from "../../../shared/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SearchInputController } from "../controllers/search_input_controller.js";
 import { SearchSuggestionRow } from "./SearchSuggestionRow.js";
 
@@ -41,6 +58,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isInvalid = props.invalid === true || formField?.invalid === true;
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<SearchInputState, SearchInputController>(
     () => new SearchInputController(props.value ?? props.defaultValue ?? "", isControlled),
     (instance) => {
@@ -49,7 +67,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
         value: props.value,
         disabled: isDisabled,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onSearch: props.onSearch,
         onClear: props.onClear,
         onFocus: props.onFocus,
@@ -60,7 +78,16 @@ export function SearchInput(props: SearchInputProps): ReactElement {
 
   const currentValue = state.value;
   const { focused, listOpen, activeIndex } = state;
+  useFormFieldValue(currentValue, focused);
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const inputRadius = InputSurfaceStyleResolver.resolveRadius(
     tokens,
     props.shape ?? config.defaults.input.shape,
@@ -84,6 +111,14 @@ export function SearchInput(props: SearchInputProps): ReactElement {
     showSuggestions && activeIndex >= 0 && activeIndex < suggestions.length
       ? `${listboxId}-opt-${String(activeIndex)}`
       : undefined;
+
+  const rootRef = useRef<unknown>(null);
+  const panelPosition = useAnchoredPanel({
+    anchorRef: rootRef,
+    open: showSuggestions,
+    offset: tokens.spacing["1"] ?? 4,
+    zIndex: config.layout.zIndex.dropdown,
+  });
 
   const { ref: forwardedRef } = props;
   const inputNodeRef = useRef<unknown>(null);
@@ -109,15 +144,13 @@ export function SearchInput(props: SearchInputProps): ReactElement {
   const handleChangeText = useCallback(
     (nextValue: string): void => {
       controller.handleChangeText(nextValue);
-      formField?.notifyChange();
     },
-    [controller, formField],
+    [controller],
   );
 
   const handleClear = useCallback((): void => {
     controller.handleClear(inputNodeRef.current);
-    formField?.notifyChange();
-  }, [controller, formField]);
+  }, [controller]);
 
   const handleFocus = useCallback((): void => {
     controller.handleFocus(suggestions.length);
@@ -171,24 +204,24 @@ export function SearchInput(props: SearchInputProps): ReactElement {
       width: "100%",
       boxSizing: "border-box",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [props.style]);
+    return { ...base, ...given.outer };
+  }, [given.outer]);
 
   return (
     <Box
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
+      ref={rootRef}
       style={rootStyle}
       testId={props.testId !== undefined ? `${props.testId}-root` : undefined}
     >
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={inputRadius}
+        ref={FieldPressController.observe}
         state={surfaceState}
         style={{
           display: "flex",
@@ -200,6 +233,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
           width: "100%",
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           animation: shakeAnimation,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
             emphasis,
@@ -207,6 +241,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}
@@ -216,22 +251,24 @@ export function SearchInput(props: SearchInputProps): ReactElement {
           style={{
             display: "inline-flex",
             alignItems: "center",
-            color: schemeTokens.foregroundMuted,
+            color: fieldTokens.foregroundMuted,
             flexShrink: 0,
           }}
         >
-          <Icon name="search" size={16} />
+          <Icon name="search" size="md" />
         </Box>
 
         <TextInputPrimitive
+          {...literalTextInput}
           ariaActiveDescendant={activeOptionId}
           ariaControls={showSuggestions ? listboxId : undefined}
           ariaDescribedBy={formField?.describedBy}
           ariaErrorMessage={isInvalid ? formField?.errorId : undefined}
           ariaExpanded={showSuggestions}
           ariaInvalid={isInvalid ? true : undefined}
-          ariaLabel={props.ariaLabel ?? "Search"}
+          ariaLabel={props.ariaLabel ?? messages.search}
           disabled={isDisabled}
+          enterKeyHint="search"
           id={inputId}
           inputMode="search"
           inputType="search"
@@ -246,7 +283,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
           }}
           onFocus={handleFocus}
           onKeyDown={handleKeyDown}
-          placeholder={props.placeholder ?? "Search..."}
+          placeholder={props.placeholder ?? messages.searchPlaceholder}
           ref={assignInputRef}
           role="combobox"
           style={{
@@ -256,12 +293,15 @@ export function SearchInput(props: SearchInputProps): ReactElement {
             borderWidth: 0,
             outline: "none",
             backgroundColor: "transparent",
-            color: schemeTokens.foreground,
+            color: fieldTokens.foreground,
             fontFamily,
             fontSize: inputFontSize,
             lineHeight: `${String(inputLineHeight)}px`,
-            padding: 0,
+            paddingBlock: 0,
             boxSizing: "border-box",
+            ...FieldReachStyleResolver.resolve({
+              end: showShortcut || showClear ? 0 : (tokens.spacing["3"] ?? 12),
+            }),
           }}
           testId={props.testId}
           value={currentValue}
@@ -270,14 +310,13 @@ export function SearchInput(props: SearchInputProps): ReactElement {
         {showShortcut ? (
           <TextPrimitive
             as="kbd"
+            dir="ltr"
             style={{
               fontFamily: monoFontFamily,
               fontSize: tokens.typography.xs.fontSize,
               lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-              color: schemeTokens.foregroundMuted,
-              borderWidth: 1,
-              borderStyle: "solid",
-              borderColor: schemeTokens.borderSubtle,
+              color: fieldTokens.foregroundMuted,
+              ...BorderStyleResolver.resolve(tokens, fieldTokens, fieldTokens.borderSubtle),
               borderRadius: tokens.radii.xs,
               paddingInline: tokens.spacing["1.5"] ?? 6,
               paddingBlock: 1,
@@ -292,7 +331,8 @@ export function SearchInput(props: SearchInputProps): ReactElement {
 
         {showClear ? (
           <PressablePrimitive
-            ariaLabel={messages.clearInput}
+            ariaLabel={messages.clearSearch}
+            expandHitTarget
             onPress={handleClear}
             style={{
               display: "inline-flex",
@@ -300,7 +340,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
               justifyContent: "center",
               borderWidth: 0,
               backgroundColor: "transparent",
-              color: schemeTokens.foregroundMuted,
+              color: fieldTokens.foregroundMuted,
               cursor: "pointer",
               padding: tokens.spacing["0.5"] ?? 2,
               flexShrink: 0,
@@ -311,62 +351,71 @@ export function SearchInput(props: SearchInputProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-clear` : undefined}
             type="button"
           >
-            <Icon name="x-lg" size={14} />
+            <Icon name="x-lg" size="sm" />
           </PressablePrimitive>
         ) : null}
       </SurfaceFrame>
 
       {showSuggestions ? (
-        <SurfaceFrame
-          ariaLabel={props.ariaLabel ?? "Search suggestions"}
-          emphasis="soft"
-          id={listboxId}
-          radius={tokens.radii.md}
-          role="listbox"
-          style={{
-            position: "absolute",
-            top: "100%",
-            insetInline: 0,
-            marginTop: tokens.spacing["1"] ?? 4,
-            padding: tokens.spacing["1"] ?? 4,
-            display: "flex",
-            flexDirection: "column",
-            gap: tokens.spacing["0.5"] ?? 2,
-            zIndex: config.layout.zIndex.dropdown,
-            boxSizing: "border-box",
-            transformOrigin: "top center",
-            animation: reducedMotion
-              ? undefined
-              : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
-          }}
-          tier="floating"
-          tone="neutral"
-        >
-          {suggestions.map((query, index) => (
-            <SearchSuggestionRow
-              activeBackground={schemeTokens.ramps.brand.step3}
-              borderRadius={tokens.radii.sm}
-              durationScale={config.motion.durationScale}
-              fontFamily={fontFamily}
-              fontSize={tokens.typography.sm.fontSize}
-              foreground={schemeTokens.foreground}
-              gap={tokens.spacing["2"] ?? 8}
-              index={index}
-              isActive={index === activeIndex}
-              key={query}
-              onActivate={handleActivateIndex}
-              onSelect={selectQuery}
-              optionId={`${listboxId}-opt-${String(index)}`}
-              paddingBlock={tokens.spacing["1.5"] ?? 6}
-              paddingInline={tokens.spacing["2"] ?? 8}
-              query={query}
-              reducedMotion={reducedMotion}
-              testId={
-                props.testId !== undefined ? `${props.testId}-option-${String(index)}` : undefined
-              }
-            />
-          ))}
-        </SurfaceFrame>
+        <AnchoredPanel passive position={panelPosition}>
+          <SurfaceFrame
+            ariaLabel={props.ariaLabel ?? "Search suggestions"}
+            emphasis="soft"
+            id={listboxId}
+            radius={ComponentTokenOverrideResolver.resolveRadius(
+              tokens,
+              "popoverRadius",
+              tokens.radii.md,
+            )}
+            role="listbox"
+            style={{
+              padding: tokens.spacing["1"] ?? 4,
+              display: "flex",
+              flexDirection: "column",
+              gap: tokens.spacing["0.5"] ?? 2,
+              maxHeight: panelPosition.maxHeight,
+              overflowY: "auto",
+              boxSizing: "border-box",
+              transformOrigin: panelPosition.transformOrigin,
+              animation: reducedMotion
+                ? undefined
+                : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+            }}
+            tabIndex={-1}
+            tier="floating"
+            tone="neutral"
+          >
+            {suggestions.map((query, index) => (
+              <SearchSuggestionRow
+                activeBackground={TonalFillResolver.resolve(schemeTokens, "subtle", "brand")}
+                borderRadius={ComponentTokenOverrideResolver.resolveRowRadius(
+                  tokens,
+                  "popoverRadius",
+                  tokens.radii.md,
+                  tokens.spacing["1"] ?? 4,
+                )}
+                durationScale={config.motion.durationScale}
+                fontFamily={fontFamily}
+                fontSize={tokens.typography.sm.fontSize}
+                foreground={schemeTokens.foreground}
+                gap={tokens.spacing["2"] ?? 8}
+                index={index}
+                isActive={index === activeIndex}
+                key={query}
+                onActivate={handleActivateIndex}
+                onSelect={selectQuery}
+                optionId={`${listboxId}-opt-${String(index)}`}
+                paddingBlock={tokens.spacing["1.5"] ?? 6}
+                paddingInline={tokens.spacing["2"] ?? 8}
+                query={query}
+                reducedMotion={reducedMotion}
+                testId={
+                  props.testId !== undefined ? `${props.testId}-option-${String(index)}` : undefined
+                }
+              />
+            ))}
+          </SurfaceFrame>
+        </AnchoredPanel>
       ) : null}
     </Box>
   );

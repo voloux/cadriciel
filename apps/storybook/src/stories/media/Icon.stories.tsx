@@ -139,7 +139,7 @@ function BootstrapIconCatalogDemo(): ReactElement {
               <Text size="md" weight="semibold">
                 Bootstrap Icons Catalog
               </Text>
-              <Text size="sm" tone="secondary">
+              <Text muted size="sm">
                 {countSummary}
               </Text>
             </Stack>
@@ -148,7 +148,7 @@ function BootstrapIconCatalogDemo(): ReactElement {
                 Copied {`<Icon name="${copiedName}" />`}
               </Badge>
             ) : (
-              <Text size="xs" tone="secondary">
+              <Text muted size="xs">
                 Click any icon to copy JSX snippet
               </Text>
             )}
@@ -187,7 +187,7 @@ function BootstrapIconCatalogDemo(): ReactElement {
         <Surface padding="5" tier="raised">
           <Stack align="center" gap="3">
             <Icon name="search" size="xl" tone="neutral" />
-            <Text size="sm" tone="secondary">
+            <Text muted size="sm">
               No Bootstrap Icons matched &ldquo;{query}&rdquo; in {category}.
             </Text>
             <Button
@@ -216,6 +216,7 @@ function BootstrapIconCatalogDemo(): ReactElement {
             return (
               <button
                 aria-label={`Copy ${name} icon`}
+                data-vx-focus-ring="outside"
                 key={name}
                 onClick={() => {
                   void handleCopy(name);
@@ -297,7 +298,8 @@ const meta = {
     size: {
       control: "select",
       options: iconSizes,
-      description: "Tokenized size preset (xs 12px, sm 14px, md 16px, lg 20px, xl 24px) or pixels.",
+      description:
+        "Named size that follows the text size of the theme (at 16px text: xs 12px, sm 14px, md 16px, lg 20px, xl 24px), or exact pixels.",
       table: { category: "Appearance" },
     },
     tone: {

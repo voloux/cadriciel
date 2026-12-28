@@ -1,6 +1,7 @@
 import { isComposingKeyEvent } from "../../composition/utils/is_composing_key_event.js";
 import { BaseModel } from "../../mvc/models/base_model.js";
 import { OverlayStackModel } from "../../overlay-stack/models/overlay_stack_model.js";
+import { matchesShortcutKey } from "../utils/matches_shortcut_key.js";
 
 import type { ShortcutBinding } from "../types/shortcut_binding.js";
 import type { ShortcutKeyEvent } from "../types/shortcut_key_event.js";
@@ -8,7 +9,12 @@ import type { ShortcutOptions } from "../types/shortcut_options.js";
 
 export class ShortcutRegistryModel extends BaseModel<{ readonly count: number }> {
   static readonly #bindings: ShortcutBinding[] = [];
-  static readonly #chordBuffer: Array<{ readonly key: string; readonly atMs: number }> = [];
+  static readonly #chordBuffer: Array<{
+    readonly key: string;
+    readonly code: string | undefined;
+    readonly atMs: number;
+  }> = [];
+  static readonly #handledEvents = new WeakSet<object>();
   static #chordTimeoutMs = 800;
 
   constructor() {
@@ -109,6 +115,14 @@ export class ShortcutRegistryModel extends BaseModel<{ readonly count: number }>
     if (event.defaultPrevented === true || event.repeat === true || isComposingKeyEvent(event)) {
       return false;
     }
+    // Every listener passes on the same press, which counts once.
+    const { nativeEvent } = event;
+    if (typeof nativeEvent === "object" && nativeEvent !== null) {
+      if (ShortcutRegistryModel.#handledEvents.has(nativeEvent)) {
+        return false;
+      }
+      ShortcutRegistryModel.#handledEvents.add(nativeEvent);
+    }
 
     const activeModalDepth = OverlayStackModel.getTopmostModalDepth();
     const isEditable = ShortcutRegistryModel.isEditableTarget(event.target);
@@ -131,10 +145,7 @@ export class ShortcutRegistryModel extends BaseModel<{ readonly count: number }>
 
     // 1. Check multi-step sequential chords first when buffer has prior keys
     if (!hasModifier && !isEditable && eventKey.length === 1) {
-      const candidateKeys = [
-        ...ShortcutRegistryModel.#chordBuffer.map((item) => item.key),
-        eventKey,
-      ];
+      const candidateKeys = [...ShortcutRegistryModel.#chordBuffer, event];
       for (const binding of eligible) {
         if (binding.steps.length <= 1) {
           continue;
@@ -142,9 +153,8 @@ export class ShortcutRegistryModel extends BaseModel<{ readonly count: number }>
         if (binding.steps.length !== candidateKeys.length) {
           continue;
         }
-        const matched = binding.steps.every(
-          (step, idx) =>
-            !step.mod && !step.ctrl && !step.meta && !step.alt && step.key === candidateKeys[idx],
+        const matched = candidateKeys.every((pressed, idx) =>
+          ShortcutRegistryModel.#matchesChordStep(binding.steps[idx], pressed),
         );
         if (matched) {
           ShortcutRegistryModel.#chordBuffer.length = 0;
@@ -184,14 +194,16 @@ export class ShortcutRegistryModel extends BaseModel<{ readonly count: number }>
 
     // 3. Record chord prefix if any registered multi-step chord starts with this sequence
     if (!hasModifier && !isEditable && eventKey.length === 1) {
-      const nextSeq = [...ShortcutRegistryModel.#chordBuffer.map((item) => item.key), eventKey];
+      const nextSeq = [...ShortcutRegistryModel.#chordBuffer, event];
       const hasPrefix = eligible.some(
         (binding) =>
           binding.steps.length > nextSeq.length &&
-          nextSeq.every((k, idx) => binding.steps[idx]?.key === k),
+          nextSeq.every((pressed, idx) =>
+            ShortcutRegistryModel.#matchesChordStep(binding.steps[idx], pressed),
+          ),
       );
       if (hasPrefix) {
-        ShortcutRegistryModel.#chordBuffer.push({ key: eventKey, atMs: nowMs });
+        ShortcutRegistryModel.#chordBuffer.push({ key: event.key, code: event.code, atMs: nowMs });
       } else {
         ShortcutRegistryModel.#chordBuffer.length = 0;
       }
@@ -213,24 +225,32 @@ export class ShortcutRegistryModel extends BaseModel<{ readonly count: number }>
     ShortcutRegistryModel.#chordTimeoutMs = 800;
   }
 
+  static #matchesChordStep(
+    step: ShortcutBinding["steps"][number] | undefined,
+    pressed: Pick<ShortcutKeyEvent, "code" | "key">,
+  ): boolean {
+    const isPlain = step !== undefined && !step.mod && !step.ctrl && !step.meta && !step.alt;
+    return isPlain && matchesShortcutKey(pressed, step.key);
+  }
+
   static #matchesStep(
     step: ShortcutBinding["steps"][number],
     event: ShortcutKeyEvent,
     isApplePlatform: boolean,
   ): boolean {
-    if (event.key.toLowerCase() !== step.key) {
+    if (!matchesShortcutKey(event, step.key)) {
       return false;
     }
     const wantMeta = step.meta || (step.mod && isApplePlatform);
     const wantCtrl = step.ctrl || (step.mod && !isApplePlatform);
-    const wantAlt = step.alt;
-    const wantShift = step.shift;
+    // Many keyboards type signs such as "/" and "?" with Shift, which is no part of the shortcut.
+    const needsShift = /^[^\p{L}\s]$/u.test(step.key) && event.key === step.key;
 
     return (
       (event.metaKey === true) === wantMeta &&
       (event.ctrlKey === true) === wantCtrl &&
-      (event.altKey === true) === wantAlt &&
-      (event.shiftKey === true) === wantShift
+      (event.altKey === true) === step.alt &&
+      ((event.shiftKey === true) === step.shift || (needsShift && !step.shift))
     );
   }
 }

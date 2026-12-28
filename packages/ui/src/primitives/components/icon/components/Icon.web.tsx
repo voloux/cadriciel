@@ -1,18 +1,18 @@
-import { Fragment, useContext, useMemo } from "react";
+import { useContext, useMemo } from "react";
 
 import { useReducedMotion } from "@voloux/ui/motion";
 import { VolouxContext } from "@voloux/ui/surface";
 
-import { bootstrapIconPaths } from "../constants/bootstrap_icon_paths.js";
 import { IconAdapterContext } from "../context/icon_adapter_context.js";
 import { IconDefaultsContext } from "../context/icon_defaults_context.js";
 import { IconController } from "../controllers/icon_controller.js";
+import { IconRegistryController } from "../controllers/icon_registry_controller.js";
 
-import type { CSSProperties, ReactElement } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import type { IconProps } from "../types/icon_props.js";
 
-export function Icon(props: IconProps): ReactElement {
+export function Icon(props: IconProps): ReactNode {
   const adapter = useContext(IconAdapterContext);
   const explicitDefaults = useContext(IconDefaultsContext);
   const volouxCtx = useContext(VolouxContext);
@@ -21,7 +21,7 @@ export function Icon(props: IconProps): ReactElement {
     explicitDefaults?.defaultSize ??
     volouxCtx?.config.icons.defaultSize ??
     IconController.DEFAULT_SIZE;
-  const size = IconController.resolveSize(props.size, fallbackSize);
+  const size = IconController.resolveSize(props.size, fallbackSize, volouxCtx?.tokens);
 
   let toneColor: string | undefined;
   if (props.tone !== undefined && volouxCtx !== null) {
@@ -62,22 +62,27 @@ export function Icon(props: IconProps): ReactElement {
   );
 
   if (adapter !== null) {
-    return (
-      <Fragment>
-        {adapter.renderIcon({
-          name: props.name,
-          size,
-          color,
-          strokeWidth: 0,
-          lineCap: "round",
-          ariaLabel: props.ariaLabel,
-          testId: props.testId,
-        })}
-      </Fragment>
+    const adaptedIcon = adapter.renderIcon({
+      name: props.name,
+      size,
+      color,
+      ...IconController.resolveStroke({
+        defaults: explicitDefaults,
+        icons: volouxCtx?.config.icons,
+        size,
+        anchorSize: fallbackSize,
+      }),
+      ariaLabel: props.ariaLabel,
+      testId: props.testId,
+    });
+    return mergedStyle === undefined ? (
+      adaptedIcon
+    ) : (
+      <span style={{ display: "inline-flex", flexShrink: 0, ...mergedStyle }}>{adaptedIcon}</span>
     );
   }
 
-  const entries = bootstrapIconPaths[props.name];
+  const entries = IconRegistryController.resolvePaths(props.name);
   const isDecorative = props.ariaLabel === undefined;
   const seenKeys = new Map<string, number>();
 

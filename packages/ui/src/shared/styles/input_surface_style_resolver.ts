@@ -8,11 +8,19 @@ import type { SurfaceEmphasis, SurfaceInteractionState } from "@voloux/ui/surfac
 import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
 
 import type { InputSurfaceStyleInput } from "../types/input_surface_style_input.js";
+import type { RadiusStep } from "../types/radius_step.js";
 
 export class InputSurfaceStyleResolver extends BaseStyleResolver<
   InputSurfaceStyleInput,
   PrimitiveStyle
 > {
+  /** Configured fill of a field, for its `SurfaceFrame` and for `useSurfaceContent`. */
+  static resolveFill(config: ResolvedVolouxConfig, emphasis: SurfaceEmphasis): string | undefined {
+    return emphasis === "ghost"
+      ? undefined
+      : ComponentTokenOverrideResolver.resolveColorToken(config.defaults.tokens.inputBg);
+  }
+
   static resolveSurfaceStyle(
     config: ResolvedVolouxConfig,
     schemeTokens: SchemeTokenSet,
@@ -25,11 +33,8 @@ export class InputSurfaceStyleResolver extends BaseStyleResolver<
     },
   ): PrimitiveStyle {
     const resolvedFill = options.fill ?? config.defaults.input.fill;
-    const tokenBg = ComponentTokenOverrideResolver.resolveColorToken(
-      config.defaults.tokens.inputBg,
-    );
-    const baseBg =
-      tokenBg !== undefined && options.emphasis !== "ghost" ? { backgroundColor: tokenBg } : {};
+    const tokenBg = InputSurfaceStyleResolver.resolveFill(config, options.emphasis);
+    const baseBg = tokenBg === undefined ? {} : { backgroundColor: tokenBg };
 
     if (resolvedFill !== "surface" || options.emphasis !== "outline") {
       return baseBg;
@@ -45,28 +50,46 @@ export class InputSurfaceStyleResolver extends BaseStyleResolver<
     };
   }
 
+  /**
+   * Radius of a field. One with several lines keeps the corners of a single line, so that all
+   * fields of a form look alike and large corners never cut into the text.
+   */
   static resolveRadius(
     tokens: CompiledTokenSet,
     shape: "rounded" | "pill" | "sharp",
     multiline?: boolean,
     explicitShape?: boolean,
   ): number {
-    let baseRadius: number;
+    let radius = tokens.radii.md;
     if (shape === "pill") {
-      baseRadius = multiline === true ? tokens.radii.xl : tokens.radii.full;
+      radius = tokens.radii.full;
     } else if (shape === "sharp") {
-      baseRadius = 0;
-    } else {
-      baseRadius = tokens.radii.md;
+      radius = 0;
     }
+    if (explicitShape !== true) {
+      radius = ComponentTokenOverrideResolver.parseRadiusToken(
+        tokens.config.defaults.tokens.inputRadius,
+        radius,
+      );
+    }
+    return multiline === true ? Math.min(radius, tokens.controlHeights.md / 2) : radius;
+  }
 
-    if (explicitShape === true) {
-      return baseRadius;
-    }
-    return ComponentTokenOverrideResolver.parseRadiusToken(
-      tokens.config.defaults.tokens.inputRadius,
-      baseRadius,
+  /** Radius of a box with `padding` around a text field that grows with its text. */
+  static resolveBoxRadius(tokens: CompiledTokenSet, step: RadiusStep, padding: number): number {
+    return Math.min(
+      InputSurfaceStyleResolver.resolvePartRadius(tokens, step),
+      tokens.controlHeights.md / 2 + padding,
     );
+  }
+
+  /** Radius for the text fields that components draw themselves, such as a reply or filter box. */
+  static resolvePartRadius(tokens: CompiledTokenSet, step: RadiusStep = "md"): number {
+    const { input, tokens: overrides } = tokens.config.defaults;
+    if (overrides.inputRadius === undefined && input.shape !== "rounded") {
+      return input.shape === "pill" ? tokens.radii.full : 0;
+    }
+    return ComponentTokenOverrideResolver.resolvePartRadius(tokens, "inputRadius", step);
   }
 
   resolve(input: InputSurfaceStyleInput): PrimitiveStyle {

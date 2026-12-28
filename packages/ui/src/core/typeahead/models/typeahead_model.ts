@@ -80,6 +80,11 @@ export class TypeaheadModel extends BaseModel<TypeaheadState> {
     return -1;
   }
 
+  /** Whether a character that is typed at this time is added to the ones before it. */
+  isTyping(timestampMs: number): boolean {
+    return this.#buffer.length > 0 && timestampMs - this.#lastTimestampMs <= this.#timeoutMs;
+  }
+
   getBuffer(): string {
     return this.#buffer;
   }

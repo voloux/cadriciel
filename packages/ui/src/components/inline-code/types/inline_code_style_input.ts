@@ -10,4 +10,6 @@ export interface InlineCodeStyleInput {
   readonly scheme: "light" | "dark";
   readonly state: InlineCodeState;
   readonly style?: PrimitiveStyle | undefined;
+  /** The code as plain text, which tells how it may break. */
+  readonly text?: string | undefined;
 }

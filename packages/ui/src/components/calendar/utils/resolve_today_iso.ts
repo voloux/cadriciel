@@ -1,10 +1,13 @@
 import { formatIsoDate } from "./format_iso_date.js";
 import { parseIsoDate } from "./parse_iso_date.js";
+import { ZonedDayResolver } from "./zoned_day_resolver.js";
 
-export function resolveTodayIso(override: string | undefined): string {
+/** The given day, or today: in the given time zone, or else in the one of the device. */
+export function resolveTodayIso(override: string | undefined, timeZone?: string): string {
   if (override !== undefined && parseIsoDate(override) !== null) {
     return override;
   }
   const now = new Date();
-  return formatIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
+  const zonedToday = timeZone === undefined ? null : ZonedDayResolver.resolve(now, timeZone);
+  return zonedToday ?? formatIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
 }

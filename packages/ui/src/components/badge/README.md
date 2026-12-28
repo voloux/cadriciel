@@ -19,22 +19,22 @@ export function Example() {
 
 ## Props
 
-| Name        | Type                             | Default                          | Description                                                              |
-| ----------- | -------------------------------- | -------------------------------- | ------------------------------------------------------------------------ |
-| `label`     | `string`                         | `undefined`                      | Visible text label associated with the control                           |
-| `count`     | `number`                         | `undefined`                      | Configures count behavior                                                |
-| `max`       | `number`                         | `99`                             | Maximum allowed numeric value                                            |
-| `showZero`  | `boolean`                        | `undefined`                      | Controls visibility of the zero                                          |
-| `dot`       | `boolean`                        | `undefined`                      | Configures dot behavior                                                  |
-| `pulse`     | `boolean`                        | `undefined`                      | Configures pulse behavior                                                |
-| `tone`      | `SemanticTone`                   | `"brand"`                        | Semantic color ramp applied to background, border, and foreground tokens |
-| `emphasis`  | `SurfaceEmphasis`                | `config.defaults.badge.emphasis` | Surface emphasis tier controlling fill, border, and elevation weight     |
-| `shape`     | `"pill" \| "rounded" \| "sharp"` | `config.defaults.badge.shape`    | Corner geometry override (`rounded`, `pill`, or `sharp`)                 |
-| `children`  | `ReactNode`                      | `undefined`                      | Nested content rendered inside the component                             |
-| `ariaLabel` | `string`                         | `undefined`                      | Accessible label exposed to assistive technologies                       |
-| `id`        | `string`                         | `undefined`                      | Explicit element identifier used for label association and DOM targeting |
-| `testId`    | `string`                         | `undefined`                      | Stable `data-testid` selector for automated tests                        |
-| `style`     | `PrimitiveStyle`                 | `undefined`                      | Inline style overrides merged onto the root element                      |
+| Name        | Type                             | Default                          | Description                                                                  |
+| ----------- | -------------------------------- | -------------------------------- | ---------------------------------------------------------------------------- |
+| `label`     | `string`                         | `undefined`                      | Visible text label associated with the control                               |
+| `count`     | `number`                         | `undefined`                      | Number shown in the badge. Zero is hidden unless `showZero` is set           |
+| `max`       | `number`                         | `99`                             | Maximum allowed numeric value                                                |
+| `showZero`  | `boolean`                        | `undefined`                      | Shows the badge when `count` is `0`                                          |
+| `dot`       | `boolean`                        | `undefined`                      | Shows a plain dot instead of text. It is filled unless `emphasis` is passed  |
+| `pulse`     | `boolean`                        | `undefined`                      | Adds a pulsing ring around a dot                                             |
+| `tone`      | `SemanticTone`                   | `"brand"`                        | Semantic color ramp applied to background, border, and foreground tokens     |
+| `emphasis`  | `SurfaceEmphasis`                | `config.defaults.badge.emphasis` | Surface emphasis tier controlling fill, border, and elevation weight         |
+| `shape`     | `"pill" \| "rounded" \| "sharp"` | `config.defaults.badge.shape`    | Corner geometry override (`rounded`, `pill`, or `sharp`)                     |
+| `children`  | `ReactNode`                      | `undefined`                      | Element the badge is attached to, or the text of a standalone badge          |
+| `ariaLabel` | `string`                         | `undefined`                      | Announced instead of the visible content. Set it on dots, which have no text |
+| `id`        | `string`                         | `undefined`                      | Explicit element identifier used for label association and DOM targeting     |
+| `testId`    | `string`                         | `undefined`                      | Stable `data-testid` selector for automated tests                            |
+| `style`     | `PrimitiveStyle`                 | `undefined`                      | Inline style overrides merged onto the root element                          |
 
 _Source: `packages/ui/src/components/badge/types/badge_props.ts`._
 

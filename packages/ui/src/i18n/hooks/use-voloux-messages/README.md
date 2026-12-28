@@ -7,9 +7,13 @@ Returns the active locale tag and localized UI message bundle from `VolouxI18nPr
 ```tsx
 import { useVolouxMessages } from "@voloux/ui/i18n";
 
-export function Example() {
-  const result = useVolouxMessages();
-  return <pre>{String(result !== undefined)}</pre>;
+export function Example({ onClose }: { readonly onClose: () => void }) {
+  const { messages } = useVolouxMessages();
+  return (
+    <button aria-label={messages.close} onClick={onClose} type="button">
+      ×
+    </button>
+  );
 }
 ```
 

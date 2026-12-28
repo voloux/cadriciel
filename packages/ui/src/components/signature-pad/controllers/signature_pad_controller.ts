@@ -1,4 +1,5 @@
 import { BaseController, StrokeSmoother, UndoRedoController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { SignaturePadModel } from "../models/signature_pad_model.js";
@@ -60,7 +61,7 @@ export class SignaturePadController extends BaseController<SignaturePadState, Si
 
   handlePointerDown(event: SignatureCanvasPointerEvent): void {
     const state = this.getState();
-    if (state.disabled) {
+    if (state.disabled || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
     this.#startTime = Date.now();

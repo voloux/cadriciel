@@ -1,11 +1,16 @@
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  FirstLineStyleResolver,
+  FontWeightStyleResolver,
+  HeadingTextStyleResolver,
+} from "../../../shared/index.js";
 import { parseMarkdownBlocks } from "../utils/parse_markdown_blocks.js";
 import { parseMarkdownInline } from "../utils/parse_markdown_inline.js";
 
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import type { MarkdownPreviewProps } from "../types/markdown_preview_props.js";
 
@@ -15,17 +20,19 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
 
+  const bulletSize = TextScaleResolver.resolve(tokens, 6);
+
   const blocks = parseMarkdownBlocks(props.source);
 
   if (blocks.length === 0) {
     return (
-      <Box style={{ padding: 12 }} testId={props.testId}>
+      <Box style={{ padding: tokens.spacing["3"] ?? 12 }} testId={props.testId}>
         <TextPrimitive
           as="p"
           style={{
             margin: 0,
             fontSize: tokens.typography.sm.fontSize,
-            color: schemeTokens.ramps.neutral.step10,
+            color: schemeTokens.foregroundMuted,
           }}
         >
           Nothing to preview
@@ -39,9 +46,9 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
       style={{
         display: "flex",
         flexDirection: "column",
-        gap: 8,
-        padding: 12,
-        color: schemeTokens.ramps.neutral.step12,
+        gap: tokens.spacing["2"] ?? 8,
+        padding: tokens.spacing["3"] ?? 12,
+        color: schemeTokens.foreground,
       }}
       testId={props.testId}
     >
@@ -50,12 +57,13 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
           return (
             <Box
               as="pre"
+              dir="ltr"
               key={block.id}
               style={{
                 margin: 0,
-                padding: 10,
+                padding: tokens.spacing["2.5"] ?? 10,
                 borderRadius: tokens.radii.sm,
-                backgroundColor: schemeTokens.ramps.neutral.step3,
+                backgroundColor: TonalFillResolver.resolve(schemeTokens),
                 overflowX: "auto",
               }}
             >
@@ -74,58 +82,58 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
 
         const segments = parseMarkdownInline(block.text);
         const inlineChildren = segments.map((segment) => {
-          if (segment.kind === "bold") {
-            return (
-              <TextPrimitive
-                as="strong"
-                key={segment.id}
-                style={{
-                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.bold),
-                }}
-              >
-                {segment.text}
-              </TextPrimitive>
-            );
-          }
-          if (segment.kind === "italic") {
-            return (
-              <TextPrimitive as="em" key={segment.id} style={{ fontStyle: "italic" }}>
-                {segment.text}
-              </TextPrimitive>
-            );
-          }
-          if (segment.kind === "code") {
-            return (
+          let content: ReactNode = segment.text;
+          if (segment.isCode) {
+            content = (
               <TextPrimitive
                 as="code"
-                key={segment.id}
+                dir="ltr"
                 style={{
                   fontFamily: config.typography.fontFamily.mono.join(", "),
                   paddingInline: 4,
                   borderRadius: tokens.radii.xs,
-                  backgroundColor: schemeTokens.ramps.neutral.step3,
+                  backgroundColor: TonalFillResolver.resolve(schemeTokens),
                 }}
               >
-                {segment.text}
+                {content}
+              </TextPrimitive>
+            );
+          }
+          if (segment.isItalic) {
+            content = (
+              <TextPrimitive as="em" style={{ fontStyle: "italic" }}>
+                {content}
+              </TextPrimitive>
+            );
+          }
+          if (segment.isBold) {
+            content = (
+              <TextPrimitive
+                as="strong"
+                style={{
+                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.bold),
+                }}
+              >
+                {content}
               </TextPrimitive>
             );
           }
           return (
             <TextPrimitive as="span" key={segment.id}>
-              {segment.text}
+              {content}
             </TextPrimitive>
           );
         });
 
         if (block.kind === "heading") {
           let headingTag: "h1" | "h2" | "h3" = "h1";
-          let headingSize = tokens.typography.xl.fontSize;
+          let headingScale = tokens.typography.xl;
           if (block.level === 2) {
             headingTag = "h2";
-            headingSize = tokens.typography.lg.fontSize;
+            headingScale = tokens.typography.lg;
           } else if (block.level === 3) {
             headingTag = "h3";
-            headingSize = tokens.typography.md.fontSize;
+            headingScale = tokens.typography.md;
           }
 
           return (
@@ -133,8 +141,8 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
               as={headingTag}
               key={block.id}
               style={{
+                ...HeadingTextStyleResolver.resolve(config, headingScale),
                 margin: 0,
-                fontSize: headingSize,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.bold),
               }}
             >
@@ -150,12 +158,12 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
               key={block.id}
               style={{
                 margin: 0,
-                paddingInlineStart: 12,
+                paddingInlineStart: tokens.spacing["3"] ?? 12,
                 borderWidth: 0,
                 borderInlineStartWidth: 3,
                 borderStyle: "solid",
                 borderInlineStartColor: schemeTokens.ramps.brand.step7,
-                color: schemeTokens.ramps.neutral.step11,
+                color: schemeTokens.foregroundMuted,
               }}
             >
               <TextPrimitive
@@ -164,7 +172,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
                   margin: 0,
                   fontSize: tokens.typography.md.fontSize,
                   lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
-                  color: schemeTokens.ramps.neutral.step11,
+                  color: schemeTokens.foregroundMuted,
                 }}
               >
                 {inlineChildren}
@@ -177,20 +185,34 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
           return (
             <Box
               key={block.id}
-              style={{ display: "flex", flexDirection: "row", alignItems: "flex-start", gap: 8 }}
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "flex-start",
+                gap: tokens.spacing["2"] ?? 8,
+              }}
             >
               <Box
                 ariaHidden
                 style={{
-                  width: 5,
-                  height: 5,
+                  width: bulletSize,
+                  height: bulletSize,
                   borderRadius: tokens.radii.full,
                   backgroundColor: schemeTokens.ramps.neutral.step10,
                   flexShrink: 0,
-                  marginTop: 8,
+                  ...FirstLineStyleResolver.resolveShape(
+                    tokens.typography.md.lineHeight,
+                    bulletSize,
+                  ),
                 }}
               />
-              <TextPrimitive as="span" style={{ fontSize: tokens.typography.md.fontSize }}>
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontSize: tokens.typography.md.fontSize,
+                  lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
+                }}
+              >
                 {inlineChildren}
               </TextPrimitive>
             </Box>

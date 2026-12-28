@@ -142,19 +142,12 @@ export class SplitButtonController extends BaseController<SplitButtonState, Spli
     this.model.patch({ triggerFocused: false, triggerPressed: false });
   }
 
-  handleItemFocus(index: number, itemId: string, focusVisible: boolean): void {
-    this.model.patch({
-      activeIndex: index,
-      focusedItemId: focusVisible ? itemId : this.getState().focusedItemId,
-    });
+  handleItemFocus(index: number): void {
+    this.setActiveIndex(index);
   }
 
   handleItemBlur(itemId: string): void {
-    const state = this.getState();
-    this.model.patch({
-      focusedItemId: state.focusedItemId === itemId ? null : state.focusedItemId,
-      pressedItemId: state.pressedItemId === itemId ? null : state.pressedItemId,
-    });
+    this.handleItemHoverOut(itemId);
   }
 
   handleItemHoverIn(index: number, disabled: boolean | undefined): void {
@@ -181,13 +174,14 @@ export class SplitButtonController extends BaseController<SplitButtonState, Spli
     }
   }
 
+  /** State of the shared frame. Focus is left out: each half draws a ring of its own. */
   resolveSurfaceState(): SurfaceInteractionState {
     const state = this.getState();
     return InteractionController.deriveSurfaceState(
       state.disabled,
       state.loading,
       state.primaryPressed || state.triggerPressed,
-      state.primaryFocused || state.triggerFocused,
+      false,
       state.primaryHovered || state.triggerHovered,
     );
   }

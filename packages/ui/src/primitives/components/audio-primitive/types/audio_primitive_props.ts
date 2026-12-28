@@ -15,4 +15,9 @@ export interface AudioPrimitiveProps {
   readonly onTimeUpdate?: ((currentTime: number) => void) | undefined;
   readonly onEnded?: (() => void) | undefined;
   readonly onDurationChange?: ((duration: number) => void) | undefined;
+  /**
+   * Reports that the file plays or stands still when `playing` does not say so: after a key of a
+   * headset or keyboard, in a phone call, at its end, or if the browser refuses to play it.
+   */
+  readonly onPlayChange?: ((playing: boolean) => void) | undefined;
 }

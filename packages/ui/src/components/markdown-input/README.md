@@ -44,5 +44,7 @@ _Source: `packages/ui/src/components/markdown-input/types/markdown_input_props.t
 
 - **Architecture and state:** Separates state in `MarkdownInputModel` and behavior in `MarkdownInputController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.input`, `config.layout.direction`, `config.motion.durationScale`, `config.motion.reducedMotion`, `config.typography.baseSize`, `config.typography.fontFamily` from the active `VolouxProvider` context.
+- **Shortcuts:** The buttons of the toolbar, `Cmd/Ctrl+B`, and `Cmd/Ctrl+I` mark the selected text or the word around the cursor, and take the marks away where they already are. Headings, quotes, and list items mark whole lines. The focus stays in the text, and marks that would exceed `maxLength` are not added.
+- **Narrow containers:** Where the editor and its preview do not fit side by side, the preview stands below the editor.
 - **Accessibility and keyboard support:** Automatically exposes `role="tab"`, `role="tablist"`, `role="toolbar"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

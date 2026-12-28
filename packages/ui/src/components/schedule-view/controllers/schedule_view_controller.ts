@@ -1,4 +1,5 @@
-import { TemporalController } from "@voloux/ui/core";
+import { TemporalController, isBrowserShortcut } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { scheduleViewModes } from "../constants/schedule_view_modes.js";
@@ -9,6 +10,7 @@ import type { HapticEvent } from "@voloux/ui/motion";
 
 import type { ScheduleCreateDragState } from "../types/schedule_create_drag_state.js";
 import type { ScheduleEvent } from "../types/schedule_event.js";
+import type { SchedulePendingFocus } from "../types/schedule_pending_focus.js";
 import type { SchedulePointerEvent } from "../types/schedule_pointer_event.js";
 import type { ScheduleSlotRequest } from "../types/schedule_slot_request.js";
 import type { ScheduleViewMode } from "../types/schedule_view_mode.js";
@@ -16,8 +18,12 @@ import type { ScheduleViewModelOptions } from "../types/schedule_view_model_opti
 import type { ScheduleViewState } from "../types/schedule_view_state.js";
 
 export class ScheduleViewController extends TemporalController<ScheduleViewModel> {
+  /** Later than this, the focus may be wanted elsewhere already. */
+  static readonly #FOCUS_TTL_MS = 1000;
+
   #createDragState: ScheduleCreateDragState | null = null;
-  #suppressSlotClick = false;
+  #dayStep: number | null = null;
+  #pendingFocus: SchedulePendingFocus | null = null;
 
   constructor(modelOrOptions: ScheduleViewModel | ScheduleViewModelOptions) {
     super(
@@ -35,6 +41,70 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
     this.model.syncOptions(options);
   }
 
+  countLanes(): number {
+    return this.model.countLanes();
+  }
+
+  /** Lets a week scroll as soon as its area is narrower than all days need at least. */
+  measureWeek(width: number, leastWidth: number): void {
+    if (width > 0) {
+      this.model.setHasRoomForWeek(width >= leastWidth);
+    }
+  }
+
+  /**
+   * Call this when the days have been laid out. A week that is wider than the schedule opens at the
+   * current day, and shows the same days as before when their width changes.
+   */
+  alignWeek(
+    daysNode: unknown,
+    week: {
+      readonly isScrolling: boolean;
+      readonly dayStep: number;
+      readonly firstDayIndex: number;
+      readonly isRtl: boolean;
+    },
+  ): void {
+    const previousStep = this.#dayStep;
+    this.#dayStep = week.isScrolling ? week.dayStep : null;
+    if (!week.isScrolling || previousStep === week.dayStep) {
+      return;
+    }
+    const firstDay =
+      previousStep === null
+        ? week.firstDayIndex
+        : Math.abs(DomInteractionController.readScrollOffset(daysNode).x) / previousStep;
+    if (firstDay > 0) {
+      DomInteractionController.scrollToInlineOffset(
+        daysNode,
+        Math.round(firstDay * week.dayStep),
+        week.isRtl,
+      );
+    }
+  }
+
+  /** Lets an event keep the focus that the keyboard is about to move to another day. */
+  requestEventFocus(eventId: string, sourceEvents: readonly ScheduleEvent[]): void {
+    this.#pendingFocus = { eventId, sourceEvents, requestedAt: Date.now() };
+  }
+
+  consumePendingFocus(
+    events: readonly ScheduleEvent[],
+    eventNodes: ReadonlyMap<string, unknown>,
+  ): void {
+    const pending = this.#pendingFocus;
+    if (pending === null || pending.sourceEvents === events) {
+      return;
+    }
+    this.#pendingFocus = null;
+    if (Date.now() - pending.requestedAt <= ScheduleViewController.#FOCUS_TTL_MS) {
+      const node = eventNodes.get(pending.eventId);
+      DomInteractionController.focusDomElement(node);
+      // Browsers leave parts of a focused element out of sight at the side.
+      DomInteractionController.scrollIntoView(node);
+    }
+  }
+
   switchView(
     nextView: ScheduleViewMode,
     callbacks?: {
@@ -42,6 +112,9 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
+    if (nextView === this.getState().activeView) {
+      return;
+    }
     callbacks?.onHaptic?.("selection");
     this.model.setViewMode(nextView);
     callbacks?.onViewChange?.(nextView);
@@ -66,8 +139,8 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (this.#suppressSlotClick) {
-      this.#suppressSlotClick = false;
+    // The end of the drag creates an event of its own.
+    if (this.#createDragState?.dragged === true) {
       return;
     }
     callbacks?.onHaptic?.("impactLight");
@@ -100,7 +173,7 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
+    if ((event.key !== "ArrowRight" && event.key !== "ArrowLeft") || isBrowserShortcut(event)) {
       return;
     }
     event.preventDefault();
@@ -122,8 +195,11 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
     event: SchedulePointerEvent,
     context: { readonly hasOnCreateSlot: boolean; readonly gesturesEnabled: boolean },
   ): void {
-    this.#suppressSlotClick = false;
-    if (!context.hasOnCreateSlot || !context.gesturesEnabled) {
+    if (
+      !context.hasOnCreateSlot ||
+      !context.gesturesEnabled ||
+      DragOwnershipController.isSecondaryPress(event)
+    ) {
       return;
     }
     const rect = event.currentTarget?.getBoundingClientRect?.();
@@ -170,6 +246,10 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
       Math.min(endMinutes - state.snapInterval, snapScheduleMinutes(rawMin, state.snapInterval)),
     );
     if (snapped !== drag.currentMinutes) {
+      if (!drag.dragged) {
+        // The day keeps the pointer then, so that nothing around it is dragged as well.
+        DomInteractionController.safeSetPointerCapture(event.currentTarget, drag.pointerId);
+      }
       const updated: ScheduleCreateDragState = { ...drag, currentMinutes: snapped, dragged: true };
       this.#createDragState = updated;
       this.model.setCreateDrag(updated);
@@ -184,16 +264,10 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    const drag = this.#createDragState;
-    if (drag === null || drag.pointerId !== (event.pointerId ?? 0)) {
-      return;
-    }
-    this.#createDragState = null;
-    this.model.setCreateDrag(null);
-    if (drag.dragged && callbacks?.onCreateSlot !== undefined) {
+    const drag = this.#endCreateDrag(event);
+    if (drag?.dragged === true && callbacks?.onCreateSlot !== undefined) {
       const state = this.model.getState();
       const endMinutes = state.endHour * 60;
-      this.#suppressSlotClick = true;
       const rangeStart = Math.min(drag.anchorMinutes, drag.currentMinutes);
       const rangeEnd = Math.min(
         endMinutes,
@@ -208,12 +282,45 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
     }
   }
 
+  /**
+   * A mouse that is released beside the day still creates an event. A finger is only taken away by
+   * the browser, for example to scroll the page.
+   */
+  handleColumnPointerCancel(
+    event: SchedulePointerEvent,
+    callbacks?: {
+      readonly onCreateSlot?: ((slot: ScheduleSlotRequest) => void) | undefined;
+      readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
+    },
+  ): void {
+    if (DragOwnershipController.isReleased(event)) {
+      this.handleColumnPointerEnd(event, callbacks);
+    } else {
+      this.#endCreateDrag(event);
+    }
+  }
+
+  #endCreateDrag(event: SchedulePointerEvent): ScheduleCreateDragState | null {
+    const drag = this.#createDragState;
+    if (drag === null || drag.pointerId !== (event.pointerId ?? 0)) {
+      return null;
+    }
+    this.#createDragState = null;
+    DomInteractionController.safeReleasePointerCapture(event.currentTarget, drag.pointerId);
+    this.model.setCreateDrag(null);
+    return drag;
+  }
+
   setHoveredEventId(eventId: string | null): void {
     this.model.setHoveredEventId(eventId);
   }
 
   clearHoveredEventId(eventId: string): void {
     this.model.clearHoveredEventId(eventId);
+  }
+
+  setMovingEventId(eventId: string | null): void {
+    this.model.setMovingEventId(eventId);
   }
 
   setFocusedTabIdx(idx: number | null): void {
@@ -225,7 +332,8 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
   }
 
   protected override onUnmount(): void {
+    this.#dayStep = null;
+    this.#pendingFocus = null;
     this.#createDragState = null;
-    this.#suppressSlotClick = false;
   }
 }

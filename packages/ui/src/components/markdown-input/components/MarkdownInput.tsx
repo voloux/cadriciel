@@ -1,6 +1,6 @@
-import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
+import { isComposingKeyEvent, NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -9,17 +9,32 @@ import {
   TextInputPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
-import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  DomInteractionController,
+  InputSurfaceStyleResolver,
+  PaintStyleResolver,
+  SegmentedStyleResolver,
+} from "../../../shared/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { MarkdownInputController } from "../controllers/markdown_input_controller.js";
 import { MarkdownPreview } from "./MarkdownPreview.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { PrimitiveKeyEvent, PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { MarkdownInputMode } from "../types/markdown_input_mode.js";
 import type { MarkdownInputProps } from "../types/markdown_input_props.js";
@@ -36,7 +51,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
   const textareaRef = useRef<unknown>(null);
   const composingRef = useRef(false);
   const tabNodesRef = useRef<Map<MarkdownInputMode, unknown>>(new Map());
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
 
@@ -47,12 +62,26 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
   const isControlledMode = props.mode !== undefined;
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const emphasis = config.defaults.input.emphasis;
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
+  const segmented = SegmentedStyleResolver.resolve({
+    tokens,
+    schemeTokens: fieldTokens,
+    reducedMotion,
+  });
   const inputId = props.id ?? formField?.fieldId ?? `vx-markdown-input-${generatedId}`;
   const describedBy = formField?.describedBy;
 
   const [hoveredShortcutId, setHoveredShortcutId] = useState<string | null>(null);
   const [pressedShortcutId, setPressedShortcutId] = useState<string | null>(null);
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<MarkdownInputState, MarkdownInputController>(
     () =>
       new MarkdownInputController(
@@ -71,7 +100,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
         readOnly: isReadOnly,
         invalid: isInvalid,
         maxLength: props.maxLength,
-        onChange: props.onChange,
+        onChange,
         onModeChange: props.onModeChange,
       });
     },
@@ -80,13 +109,17 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
   const content = state.value;
   const activeMode = state.mode;
   const { focused } = state;
+  useFormFieldValue(content, focused);
+
+  useLayoutEffect(() => {
+    controller.restoreSelection(textareaRef.current);
+  }, [content, controller]);
 
   const updateValue = useCallback(
     (nextValue: string): void => {
       controller.updateValue(nextValue);
-      formField?.notifyChange();
     },
-    [controller, formField],
+    [controller],
   );
 
   const handleModeChange = useCallback(
@@ -98,7 +131,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
 
   // APG tabs pattern: one tab stop, arrows / Home / End move between tabs.
   const handleTabKeyDown = useCallback(
-    (event: { readonly key: string; readonly preventDefault: () => void }, index: number): void => {
+    (event: PrimitiveKeyEvent, index: number): void => {
       controller.handleTabKeyDown(event, index, isRtl, tabNodesRef.current);
     },
     [controller, isRtl],
@@ -112,17 +145,18 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
   );
 
   const handleEditorKeyDown = useCallback(
-    (event: {
-      readonly key: string;
-      readonly metaKey: boolean;
-      readonly ctrlKey: boolean;
-      readonly isComposing?: boolean | undefined;
-      readonly preventDefault: () => void;
-    }): void => {
+    (event: PrimitiveKeyEvent): void => {
       if (composingRef.current || isComposingKeyEvent(event)) {
         return;
       }
       controller.handleEditorKeyDown(event, textareaRef.current);
+    },
+    [controller],
+  );
+
+  const handleBarPress = useCallback(
+    (event: { readonly button?: number; readonly preventDefault: () => void }): void => {
+      controller.handleBarPress(event, textareaRef.current);
     },
     [controller],
   );
@@ -138,22 +172,34 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
       width: "100%",
       fontFamily: uiFontFamily,
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [uiFontFamily, props.style]);
+    return { ...base, ...given.outer };
+  }, [uiFontFamily, given.outer]);
 
-  const showWrite = activeMode === "write" || activeMode === "split";
-  const showPreview = activeMode === "preview" || activeMode === "split";
+  const isSplit = activeMode === "split";
+  const showWrite = activeMode === "write" || isSplit;
+  const showPreview = activeMode === "preview" || isSplit;
+  const lineWidth = BorderStyleResolver.resolveWidth(tokens);
+  // Beside the editor the preview shows its left line, and below it its top line. The other one
+  // lies outside of the box around both, which cuts it off.
+  const dividerStyle: PrimitiveStyle = {
+    borderWidth: 0,
+    borderInlineStartWidth: lineWidth,
+    borderTopWidth: lineWidth,
+    borderStyle: "solid",
+    borderInlineStartColor: fieldTokens.borderSubtle,
+    borderTopColor: fieldTokens.borderSubtle,
+    marginInlineStart: -lineWidth,
+    marginTop: -lineWidth,
+  };
   const charCountLabel = controller.formatCharCountLabel();
   const surfaceState = controller.deriveSurfaceState();
   const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;
 
   return (
-    <Box style={rootStyle} testId={props.testId}>
+    <Box dataAttributes={NestedEventGuard.PRESS_AREA} style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape, true)}
@@ -170,31 +216,29 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}
       >
         <Box
+          onMouseDown={handleBarPress}
           style={{
             display: "flex",
             flexDirection: "row",
             flexWrap: "wrap",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 8,
-            paddingBlock: 6,
-            paddingInline: 8,
+            gap: tokens.spacing["2"] ?? 8,
+            paddingBlock: tokens.spacing["1.5"] ?? 6,
+            paddingInline: tokens.spacing["2"] ?? 8,
             borderWidth: 0,
-            borderBottomWidth: 1,
+            borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
             borderStyle: "solid",
-            borderBottomColor: schemeTokens.ramps.neutral.step5,
+            borderBottomColor: fieldTokens.borderSubtle,
           }}
         >
-          <Box
-            ariaLabel="Editor view mode"
-            role="tablist"
-            style={{ display: "flex", flexDirection: "row", gap: 4 }}
-          >
+          <Box ariaLabel="Editor view mode" role="tablist" style={segmented.trackStyle}>
             {MarkdownInputController.MODE_TABS.map((tab, tabIndex) => {
               const isSelected = activeMode === tab.id;
               return (
@@ -216,40 +260,11 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                   }}
                   role="tab"
                   tabIndex={isSelected ? 0 : -1}
-                  style={{
-                    paddingBlock: 4,
-                    paddingInline: 10,
-                    borderRadius: tokens.radii.sm,
-                    borderWidth: 0,
-                    backgroundColor: isSelected ? schemeTokens.ramps.brand.step3 : "transparent",
-                    boxShadow: isSelected
-                      ? `inset 0 -2px 0 ${schemeTokens.ramps.brand.step9}`
-                      : undefined,
-                    cursor: "pointer",
-                    transition: reducedMotion
-                      ? undefined
-                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-                  }}
+                  style={segmented.resolveSegmentStyle({ selected: isSelected })}
                   testId={props.testId !== undefined ? `${props.testId}-mode-${tab.id}` : undefined}
                   type="button"
                 >
-                  <TextPrimitive
-                    as="span"
-                    style={{
-                      fontSize: tokens.typography.xs.fontSize,
-                      fontWeight: FontWeightStyleResolver.resolve(
-                        isSelected
-                          ? config.typography.weights.semibold
-                          : config.typography.weights.medium,
-                      ),
-                      color: isSelected
-                        ? schemeTokens.ramps.brand.step11
-                        : schemeTokens.ramps.neutral.step11,
-                      transition: reducedMotion
-                        ? undefined
-                        : "color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-                    }}
-                  >
+                  <TextPrimitive as="span" style={segmented.resolveSegmentTextStyle(isSelected)}>
                     {tab.label}
                   </TextPrimitive>
                 </PressablePrimitive>
@@ -259,8 +274,14 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
 
           <Box
             ariaLabel="Markdown shortcuts"
+            onMouseDown={DomInteractionController.keepFocus}
             role="toolbar"
-            style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 4 }}
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: tokens.spacing["1"] ?? 4,
+            }}
           >
             {MarkdownInputController.SHORTCUTS.map((shortcut) => {
               const shortcutDisabled = isDisabled || isReadOnly || activeMode === "preview";
@@ -295,18 +316,17 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 28,
-                    height: 28,
+                    width: TextScaleResolver.resolveRoom(tokens, 28),
+                    height: TextScaleResolver.resolveRoom(tokens, 28),
                     padding: 0,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     backgroundColor: isShortcutHovered
-                      ? schemeTokens.ramps.neutral.step3
+                      ? TonalFillResolver.resolve(fieldTokens)
                       : "transparent",
-                    color: isShortcutHovered
-                      ? schemeTokens.ramps.neutral.step12
-                      : schemeTokens.ramps.neutral.step11,
-                    opacity: shortcutDisabled ? 0.45 : 1,
+                    color: isShortcutHovered ? fieldTokens.foreground : fieldTokens.foregroundMuted,
+                    opacity:
+                      shortcutDisabled && !isDisabled ? config.interaction.disabledOpacity : 1,
                     cursor: shortcutDisabled ? "not-allowed" : "pointer",
                     transform: isShortcutPressed && !reducedMotion ? "scale(0.94)" : undefined,
                     transition: reducedMotion
@@ -320,7 +340,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                   }
                   type="button"
                 >
-                  <Icon name={shortcut.icon} size={15} />
+                  <Icon name={shortcut.icon} size={TextScaleResolver.resolve(tokens, 15)} />
                 </PressablePrimitive>
               );
             })}
@@ -330,17 +350,16 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
         <Box
           style={{
             display: "grid",
-            gridTemplateColumns: activeMode === "split" ? "1fr 1fr" : "1fr",
+            gridTemplateColumns: isSplit
+              ? `repeat(auto-fit, minmax(min(100%, ${String(TextScaleResolver.resolveRoom(tokens, 220))}px), 1fr))`
+              : "minmax(0, 1fr)",
             minHeight: 140,
+            overflow: "hidden",
           }}
         >
           {showWrite ? (
             <Box
               style={{
-                borderWidth: 0,
-                borderInlineEndWidth: activeMode === "split" ? 1 : 0,
-                borderStyle: "solid",
-                borderInlineEndColor: schemeTokens.ramps.neutral.step5,
                 animation: reducedMotion
                   ? undefined
                   : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)",
@@ -357,7 +376,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                 maxLength={props.maxLength}
                 multiline
                 onBlur={() => {
-                  controller.setFocused(false);
+                  controller.handleBlur();
                   formField?.notifyBlur();
                 }}
                 onChangeText={updateValue}
@@ -368,7 +387,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                   composingRef.current = true;
                 }}
                 onFocus={() => {
-                  controller.setFocused(true);
+                  controller.handleFocus(textareaRef.current);
                 }}
                 onKeyDown={handleEditorKeyDown}
                 placeholder={props.placeholder ?? "Write Markdown..."}
@@ -379,7 +398,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                   width: "100%",
                   height: "100%",
                   boxSizing: "border-box",
-                  padding: 12,
+                  padding: tokens.spacing["3"] ?? 12,
                   borderWidth: 0,
                   outline: "none",
                   resize: "none",
@@ -387,7 +406,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                   fontFamily: config.typography.fontFamily.mono.join(", "),
                   fontSize: editorFontSize,
                   lineHeight: `${String(editorLineHeight)}px`,
-                  color: schemeTokens.ramps.neutral.step12,
+                  color: fieldTokens.foreground,
                 }}
                 testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
                 value={content}
@@ -398,6 +417,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
           {showPreview ? (
             <Box
               style={{
+                ...(isSplit ? dividerStyle : undefined),
                 animation: reducedMotion
                   ? undefined
                   : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)",
@@ -412,16 +432,17 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
         </Box>
 
         <Box
+          onMouseDown={handleBarPress}
           style={{
             display: "flex",
             flexDirection: "row",
             justifyContent: "flex-end",
-            paddingBlock: 6,
-            paddingInline: 12,
+            paddingBlock: tokens.spacing["1.5"] ?? 6,
+            paddingInline: tokens.spacing["3"] ?? 12,
             borderWidth: 0,
-            borderTopWidth: 1,
+            borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
             borderStyle: "solid",
-            borderTopColor: schemeTokens.ramps.neutral.step5,
+            borderTopColor: fieldTokens.borderSubtle,
           }}
         >
           <TextPrimitive
@@ -429,7 +450,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             style={{
               fontSize: tokens.typography.xs.fontSize,
               fontVariantNumeric: "tabular-nums",
-              color: schemeTokens.ramps.neutral.step11,
+              color: fieldTokens.foregroundMuted,
             }}
             testId={props.testId !== undefined ? `${props.testId}-count` : undefined}
           >

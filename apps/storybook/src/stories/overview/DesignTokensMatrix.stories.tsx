@@ -262,6 +262,7 @@ function DesignTokensMatrixView(): ReactElement {
                           type="button"
                           aria-label={`${tone} step ${step.stepNumber} ${hex}`}
                           aria-pressed={isSelected}
+                          data-vx-focus-ring="outside"
                           onClick={() => {
                             setSelectedSwatch({
                               tone,

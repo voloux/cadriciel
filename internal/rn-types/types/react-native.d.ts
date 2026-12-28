@@ -73,14 +73,21 @@ declare module "react-native" {
     readonly nativeEvent: { readonly layout: LayoutRectangle };
   }
 
+  export interface NativeTouch {
+    readonly identifier: string;
+    readonly locationX: number;
+    readonly locationY: number;
+    readonly pageX: number;
+    readonly pageY: number;
+    readonly timestamp: number;
+  }
+
   export interface GestureResponderEvent {
-    readonly nativeEvent: {
-      readonly locationX: number;
-      readonly locationY: number;
-      readonly pageX: number;
-      readonly pageY: number;
-      readonly timestamp: number;
+    readonly nativeEvent: NativeTouch & {
+      readonly changedTouches: NativeTouch[];
+      readonly touches: NativeTouch[];
     };
+    readonly stopPropagation: () => void;
   }
 
   export interface NativeScrollEvent {
@@ -103,6 +110,8 @@ declare module "react-native" {
     readonly lineHeight?: number | undefined;
     readonly letterSpacing?: number | undefined;
     readonly textAlign?: "auto" | "left" | "right" | "center" | "justify" | undefined;
+    /** IOS only. Android follows the first letter of the text and starts left without one. */
+    readonly writingDirection?: "auto" | "ltr" | "rtl" | undefined;
   };
 
   export type ImageStyle = ViewStyle & {
@@ -114,6 +123,8 @@ declare module "react-native" {
   export interface AccessibilityProps {
     readonly accessible?: boolean | undefined;
     readonly accessibilityLabel?: string | undefined;
+    /** Android only: the `nativeID` of the views that name this one. */
+    readonly accessibilityLabelledBy?: string | string[] | undefined;
     readonly accessibilityHint?: string | undefined;
     readonly accessibilityRole?: AccessibilityRole | undefined;
     readonly accessibilityState?: AccessibilityState | undefined;
@@ -140,6 +151,13 @@ declare module "react-native" {
     readonly onResponderMove?: ((event: GestureResponderEvent) => void) | undefined;
     readonly onResponderRelease?: ((event: GestureResponderEvent) => void) | undefined;
     readonly onResponderTerminate?: ((event: GestureResponderEvent) => void) | undefined;
+    readonly onResponderTerminationRequest?:
+      | ((event: GestureResponderEvent) => boolean)
+      | undefined;
+    readonly onTouchStart?: ((event: GestureResponderEvent) => void) | undefined;
+    readonly onTouchMove?: ((event: GestureResponderEvent) => void) | undefined;
+    readonly onTouchEnd?: ((event: GestureResponderEvent) => void) | undefined;
+    readonly onTouchCancel?: ((event: GestureResponderEvent) => void) | undefined;
     readonly children?: ReactNode | undefined;
   }
 
@@ -175,6 +193,7 @@ declare module "react-native" {
       | StyleProp<ViewStyle>
       | ((state: PressableStateCallbackType) => StyleProp<ViewStyle>)
       | undefined;
+    readonly onLayout?: ((event: LayoutChangeEvent) => void) | undefined;
     readonly onPress?: ((event: GestureResponderEvent) => void) | undefined;
     readonly onPressIn?: ((event: GestureResponderEvent) => void) | undefined;
     readonly onPressOut?: ((event: GestureResponderEvent) => void) | undefined;
@@ -183,6 +202,10 @@ declare module "react-native" {
     readonly onBlur?: (() => void) | undefined;
     readonly onHoverIn?: (() => void) | undefined;
     readonly onHoverOut?: (() => void) | undefined;
+    readonly onTouchStart?: ((event: GestureResponderEvent) => void) | undefined;
+    readonly onTouchMove?: ((event: GestureResponderEvent) => void) | undefined;
+    readonly onTouchEnd?: ((event: GestureResponderEvent) => void) | undefined;
+    readonly onTouchCancel?: ((event: GestureResponderEvent) => void) | undefined;
     readonly children?: ReactNode | ((state: PressableStateCallbackType) => ReactNode) | undefined;
   }
 
@@ -201,6 +224,7 @@ declare module "react-native" {
     readonly autoFocus?: boolean | undefined;
     readonly keyboardType?: string | undefined;
     readonly returnKeyType?: string | undefined;
+    readonly submitBehavior?: "submit" | "blurAndSubmit" | "newline" | undefined;
     readonly autoComplete?: string | undefined;
     readonly textContentType?: string | undefined;
     readonly textAlignVertical?: "auto" | "top" | "bottom" | "center" | undefined;
@@ -231,9 +255,12 @@ declare module "react-native" {
 
   export interface ScrollViewProps extends ViewProps {
     readonly horizontal?: boolean | undefined;
+    readonly alwaysBounceHorizontal?: boolean | undefined;
+    readonly alwaysBounceVertical?: boolean | undefined;
     readonly showsHorizontalScrollIndicator?: boolean | undefined;
     readonly showsVerticalScrollIndicator?: boolean | undefined;
     readonly contentContainerStyle?: StyleProp<ViewStyle> | undefined;
+    readonly scrollEnabled?: boolean | undefined;
     readonly scrollEventThrottle?: number | undefined;
     readonly keyboardShouldPersistTaps?: boolean | "always" | "never" | "handled" | undefined;
     readonly nestedScrollEnabled?: boolean | undefined;
@@ -259,7 +286,13 @@ declare module "react-native" {
     readonly testID?: string | undefined;
     readonly nativeID?: string | undefined;
     readonly importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants" | undefined;
-    readonly onLoad?: (() => void) | undefined;
+    readonly onLoad?:
+      | ((event: {
+          readonly nativeEvent: {
+            readonly source?: { readonly width: number; readonly height: number } | undefined;
+          };
+        }) => void)
+      | undefined;
     readonly onError?: (() => void) | undefined;
   }
 
@@ -270,7 +303,13 @@ declare module "react-native" {
   export const TextInput: ComponentType<TextInputProps>;
   export const ScrollView: ComponentType<ScrollViewProps>;
   export const Modal: ComponentType<ModalProps>;
-  export const Image: ComponentType<ImageProps>;
+  export const Image: ComponentType<ImageProps> & {
+    readonly getSize: (
+      uri: string,
+      success: (width: number, height: number) => void,
+      failure?: (error: unknown) => void,
+    ) => void;
+  };
 
   export const StyleSheet: {
     readonly create: <T extends Record<string, ViewStyle | TextStyle | ImageStyle>>(styles: T) => T;
@@ -296,6 +335,10 @@ declare module "react-native" {
     readonly isReduceMotionEnabled: () => Promise<boolean>;
     readonly isReduceTransparencyEnabled?: (() => Promise<boolean>) | undefined;
     readonly announceForAccessibility: (announcement: string) => void;
+    readonly announceForAccessibilityWithOptions: (
+      announcement: string,
+      options: { readonly queue?: boolean | undefined },
+    ) => void;
     readonly addEventListener: (
       eventName: "reduceMotionChanged" | "reduceTransparencyChanged",
       handler: (enabled: boolean) => void,
@@ -325,6 +368,8 @@ declare module "react-native" {
       handler: (dims: { readonly window: ScaledSize; readonly screen: ScaledSize }) => void,
     ) => EmitterSubscription;
   };
+
+  export function useWindowDimensions(): ScaledSize;
 
   export const Keyboard: {
     readonly addListener: (

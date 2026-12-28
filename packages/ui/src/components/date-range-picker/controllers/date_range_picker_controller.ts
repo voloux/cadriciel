@@ -1,7 +1,9 @@
 import { TemporalController } from "@voloux/ui/core";
 
+import { ReleaseClickController } from "../../../shared/index.js";
 import { parseIsoDate } from "../../calendar/index.js";
 import { DateRangePickerModel } from "../models/date_range_picker_model.js";
+import { buildDefaultRangePresets } from "../utils/build_default_range_presets.js";
 
 import type { HapticEvent } from "@voloux/ui/motion";
 
@@ -13,9 +15,9 @@ import type { DateRangePreset } from "../types/date_range_preset.js";
 import type { DateRangeValue } from "../types/date_range_value.js";
 
 export class DateRangePickerController extends TemporalController<DateRangePickerModel> {
+  readonly #releaseClick = new ReleaseClickController();
   #dragAnchor: string | null = null;
   #dragCurrent: string | null = null;
-  #suppressNextSelect = false;
 
   constructor(modelOrOptions: DateRangePickerModel | DateRangePickerModelOptions = {}) {
     super(
@@ -34,8 +36,11 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
   }
 
   commitRange(nextRange: DateRangeValue, onChange?: (range: DateRangeValue) => void): void {
+    const { range } = this.getState();
     this.model.setRange(nextRange);
-    onChange?.(nextRange);
+    if (range.start !== nextRange.start || range.end !== nextRange.end) {
+      onChange?.(nextRange);
+    }
   }
 
   shiftMonths(
@@ -63,8 +68,7 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
     if (context.nonInteractive) {
       return;
     }
-    if (this.#suppressNextSelect) {
-      this.#suppressNextSelect = false;
+    if (this.#releaseClick.consumeClick()) {
       return;
     }
     context.onHaptic?.("selection");
@@ -86,6 +90,7 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
     if (nonInteractive) {
       return;
     }
+    this.#releaseClick.end();
     this.#dragAnchor = isoDate;
     this.#dragCurrent = isoDate;
     this.model.setDragPreview(null);
@@ -124,7 +129,8 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
     if (context.nonInteractive || anchor === null || isoDate === anchor) {
       return;
     }
-    this.#suppressNextSelect = true;
+    // Only a mouse reaches other days, because a finger stays with the day that it presses.
+    this.#releaseClick.expect({});
     const start = isoDate < anchor ? isoDate : anchor;
     const end = isoDate < anchor ? anchor : isoDate;
     context.onHaptic?.("snap");
@@ -140,6 +146,18 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
     }
   }
 
+  /** The range that a preset selects, or `null` when it lies outside of `minDate` and `maxDate`. */
+  resolvePresetRange(
+    preset: DateRangePreset,
+  ): { readonly start: string; readonly end: string } | null {
+    return this.model.resolveAllowedRange(preset);
+  }
+
+  /** The ranges on offer. Without any of the app, they count back from today. */
+  resolvePresets(given: readonly DateRangePreset[] | undefined): readonly DateRangePreset[] {
+    return given ?? buildDefaultRangePresets(this.model.readToday());
+  }
+
   selectPreset(
     preset: DateRangePreset,
     context: {
@@ -151,24 +169,15 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
     if (context.nonInteractive) {
       return;
     }
-    let start = preset.start <= preset.end ? preset.start : preset.end;
-    let end = preset.start <= preset.end ? preset.end : preset.start;
-    const minDate = this.model.getMinDate();
-    const maxDate = this.model.getMaxDate();
-    if (minDate !== undefined && start < minDate) {
-      start = minDate;
-    }
-    if (maxDate !== undefined && end > maxDate) {
-      end = maxDate;
-    }
-    if (start > end) {
+    const allowed = this.model.resolveAllowedRange(preset);
+    if (allowed === null) {
       context.onHaptic?.("boundary");
       return;
     }
     context.onHaptic?.("selection");
-    this.commitRange({ start, end }, context.onChange);
+    this.commitRange(allowed, context.onChange);
     this.model.setHoverDate(null);
-    const parsedStart = parseIsoDate(start);
+    const parsedStart = parseIsoDate(allowed.start);
     if (parsedStart !== null) {
       this.model.setViewMonth(parsedStart.year, parsedStart.month);
     }
@@ -191,7 +200,7 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
     if (context.nonInteractive) {
       return;
     }
-    const { todayIso } = this.model.getState();
+    const todayIso = this.model.readToday();
     const parsed = parseIsoDate(todayIso);
     if (parsed !== null) {
       this.model.setViewMonth(parsed.year, parsed.month);
@@ -199,12 +208,7 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
     this.model.setLeftView("month");
     this.model.setRightView("month");
     this.model.setHoverDate(null);
-    const minDate = this.model.getMinDate();
-    const maxDate = this.model.getMaxDate();
-    if (
-      (minDate !== undefined && todayIso < minDate) ||
-      (maxDate !== undefined && todayIso > maxDate)
-    ) {
+    if (this.model.resolveAllowedRange({ start: todayIso, end: todayIso }) === null) {
       context.onHaptic?.("boundary");
       return;
     }
@@ -277,6 +281,6 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
   protected override onUnmount(): void {
     this.#dragAnchor = null;
     this.#dragCurrent = null;
-    this.#suppressNextSelect = false;
+    this.#releaseClick.end();
   }
 }

@@ -1,4 +1,7 @@
+import { TextScaleResolver } from "@voloux/ui/tokens";
+
 import {
+  FittedWidthStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   SurfaceEffectsResolver,
@@ -10,12 +13,20 @@ import type { SurfaceInteractionState } from "@voloux/ui/surface";
 import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
 
 export class DatePickerStyleResolver {
-  static resolveWrapperStyle(uiFontFamily: string, style?: PrimitiveStyle): PrimitiveStyle {
+  static resolveWidth(tokens: CompiledTokenSet): number {
+    return TextScaleResolver.resolveRoom(tokens, 240);
+  }
+
+  static resolveWrapperStyle(
+    tokens: CompiledTokenSet,
+    uiFontFamily: string,
+    style?: PrimitiveStyle,
+  ): PrimitiveStyle {
     const base: PrimitiveStyle = {
       position: "relative",
       display: "inline-flex",
       flexDirection: "column",
-      width: 240,
+      ...FittedWidthStyleResolver.resolve(DatePickerStyleResolver.resolveWidth(tokens)),
       fontFamily: uiFontFamily,
     };
     if (style !== undefined) {
@@ -42,6 +53,10 @@ export class DatePickerStyleResolver {
     return "rest";
   }
 
+  static resolveInputPadding(tokens: CompiledTokenSet): number {
+    return tokens.spacing["2.5"] ?? 10;
+  }
+
   static resolveInputSurfaceStyle(options: {
     readonly config: ResolvedVolouxConfig;
     readonly tokens: CompiledTokenSet;
@@ -55,9 +70,10 @@ export class DatePickerStyleResolver {
       flexDirection: "row",
       alignItems: "center",
       minHeight: options.tokens.controlHeights.md,
-      paddingInline: options.tokens.spacing["2.5"] ?? 10,
+      paddingInline: DatePickerStyleResolver.resolveInputPadding(options.tokens),
       gap: options.tokens.spacing["2"] ?? 8,
       borderWidth: options.isBorderless ? 0 : undefined,
+      cursor: options.frameState === "disabled" ? undefined : "text",
       boxSizing: "border-box",
       ...InputSurfaceStyleResolver.resolveSurfaceStyle(options.config, options.schemeTokens, {
         emphasis: options.config.defaults.input.emphasis,

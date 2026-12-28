@@ -1,4 +1,13 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { DevDiagnosticsController, useMvcController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
@@ -9,9 +18,10 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { CornerRadiusResolver } from "@voloux/ui/tokens";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
-import { DomInteractionController } from "../../../shared/index.js";
+import { ControlAttributesController, HintController } from "../../../shared/index.js";
 import { defaultTooltipAnchorRect } from "../constants/default_tooltip_anchor_rect.js";
 import { defaultTooltipFloatingRect } from "../constants/default_tooltip_floating_rect.js";
 import { TooltipGroupContext } from "../context/tooltip_group_context.js";
@@ -23,7 +33,6 @@ import type { ReactElement } from "react";
 import type { BoundingRect, DisclosureState } from "@voloux/ui/core";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { TooltipKeyEvent } from "../types/tooltip_key_event.js";
 import type { TooltipProps } from "../types/tooltip_props.js";
 
 export function Tooltip(props: TooltipProps): ReactElement {
@@ -65,11 +74,16 @@ export function Tooltip(props: TooltipProps): ReactElement {
         controlledOpen: props.open,
         disabled: isDisabled,
         delayMs: effectiveDelayMs,
+        closeOnPress: props.closeOnPress,
         groupController,
         onOpenChange: props.onOpenChange,
       });
     },
   );
+
+  useEffect(() => {
+    controller.handleContentChange(props.content);
+  }, [controller, props.content]);
 
   const isOpen = !isDisabled && (props.open ?? controller.isTooltipOpen());
   const isInstant = controller.wasOpenedInstantly();
@@ -79,13 +93,26 @@ export function Tooltip(props: TooltipProps): ReactElement {
   });
   const isExiting = presence.phase === "exiting";
 
-  const handlePointerEnter = useCallback((): void => {
-    controller.handleEnter("hover");
-  }, [controller]);
+  // A screen reader reads the description of the element that has the focus, not of one around it.
+  const controlRef = useRef<unknown>(null);
+  const controlAttributes = useMemo(() => new ControlAttributesController(), []);
+  useLayoutEffect(() => {
+    controlAttributes.describe(controlRef.current, isOpen ? tooltipId : undefined);
+  }, [controlAttributes, isOpen, tooltipId]);
 
-  const handleFocus = useCallback((): void => {
-    controller.handleEnter("focus");
-  }, [controller]);
+  const handlePointerEnter = useCallback(
+    (event: object): void => {
+      controller.handlePointerEnter(event);
+    },
+    [controller],
+  );
+
+  const handleFocus = useCallback(
+    (event: object): void => {
+      controller.handleFocus(event);
+    },
+    [controller],
+  );
 
   const handlePointerLeave = useCallback((): void => {
     controller.handleLeave("hover");
@@ -95,28 +122,29 @@ export function Tooltip(props: TooltipProps): ReactElement {
     controller.handleLeave("blur");
   }, [controller]);
 
-  const handleKeyDown = useCallback(
-    (event: TooltipKeyEvent): void => {
-      controller.handleKeyDown(event);
+  const handleOutsidePress = useCallback((): void => {
+    controller.handleLeave("outside-press");
+  }, [controller]);
+
+  const handleUse = useCallback(
+    (event: object): void => {
+      controller.handleUse(event);
     },
     [controller],
   );
 
-  useEffect(() => {
-    const hostDocument = DomInteractionController.getHostDocument();
-    if (!isOpen || hostDocument === undefined) {
-      return undefined;
-    }
-    const onDocumentKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        controller.handleLeave("escape-key");
-      }
-    };
-    hostDocument.addEventListener("keydown", onDocumentKeyDown);
-    return (): void => {
-      hostDocument.removeEventListener("keydown", onDocumentKeyDown);
-    };
-  }, [controller, isOpen]);
+  useEffect(
+    () =>
+      isOpen
+        ? HintController.watchEscape(
+            () => contentRef.current,
+            () => {
+              controller.handleLeave("escape-key");
+            },
+          )
+        : undefined,
+    [controller, isOpen],
+  );
 
   const handleAnchorMeasure = useCallback((rect: BoundingRect): void => {
     if (rect.width > 0 || rect.height > 0) {
@@ -168,19 +196,21 @@ export function Tooltip(props: TooltipProps): ReactElement {
       id={props.id}
       onBlur={handleBlur}
       onFocus={handleFocus}
-      onKeyDown={handleKeyDown}
+      onKeyDown={handleUse}
+      onPointerDown={handleUse}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
       style={wrapperStyle}
       testId={props.testId}
     >
-      <MeasuredView measureKey={isOpen} onMeasure={handleAnchorMeasure}>
+      <MeasuredView measureKey={isOpen} onMeasure={handleAnchorMeasure} ref={controlRef}>
         {props.children}
       </MeasuredView>
       {presence.isMounted ? (
         <PortalPrimitive
           disabled={isInline}
           layer={config.layout.zIndex.tooltip}
+          onRequestClose={handleOutsidePress}
           visible={presence.isMounted}
         >
           <Box
@@ -220,7 +250,7 @@ export function Tooltip(props: TooltipProps): ReactElement {
                 <SurfaceFrame
                   emphasis="solid"
                   padding={tokens.spacing["1.5"] ?? 6}
-                  radius={tokens.radii.sm}
+                  radius={CornerRadiusResolver.fit(tokens.radii.sm, tokens.spacing["1.5"] ?? 6)}
                   style={{
                     paddingInline: tokens.spacing["2.5"] ?? 10,
                     maxWidth: 260,
@@ -250,3 +280,6 @@ export function Tooltip(props: TooltipProps): ReactElement {
     </Box>
   );
 }
+
+// As the trigger of a popover, a tooltip leaves the press to the control inside of it.
+Tooltip.wrapsTrigger = true;

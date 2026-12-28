@@ -20,35 +20,38 @@ export function useFloatingPosition(
     anchorName,
     offset,
     padding,
+    coversAnchor = false,
   } = options;
   const viewport = useViewport();
   const volouxCtx = useContext(VolouxContext);
   const direction = options.direction ?? volouxCtx?.direction ?? "ltr";
   const anchorMode = volouxCtx?.config.layout.anchorPositioning ?? "hybrid";
+  const anchorWidth = anchorRect?.width ?? 0;
+  const viewportWidth = viewport.width > 0 ? viewport.width : 1024;
+  const viewportHeight = viewport.height > 0 ? viewport.height : 768;
 
   const liveResult = useMemo<FloatingPositionResult | null>(() => {
-    if (!open) {
+    if (!open || anchorRect === null) {
       return null;
     }
     return FloatingPositionController.computeFloatingPosition({
       anchor: anchorRect,
       floating: { width: floatingRect.width, height: floatingRect.height },
-      viewport: {
-        width: viewport.width > 0 ? viewport.width : 1024,
-        height: viewport.height > 0 ? viewport.height : 768,
-      },
+      viewport: { width: viewportWidth, height: viewportHeight },
       placement,
       direction,
       offset,
       padding,
+      // Beside an anchor there is often no room on a phone. Above and below, a panel can get lower.
+      crossAxisFlip: !placement.startsWith("top") && !placement.startsWith("bottom"),
     });
   }, [
     open,
     anchorRect,
     floatingRect.width,
     floatingRect.height,
-    viewport.width,
-    viewport.height,
+    viewportWidth,
+    viewportHeight,
     placement,
     direction,
     offset,
@@ -65,7 +68,9 @@ export function useFloatingPosition(
       lastOpenResult.side !== liveResult.side ||
       lastOpenResult.align !== liveResult.align ||
       lastOpenResult.arrowX !== liveResult.arrowX ||
-      lastOpenResult.arrowY !== liveResult.arrowY)
+      lastOpenResult.arrowY !== liveResult.arrowY ||
+      lastOpenResult.availableWidth !== liveResult.availableWidth ||
+      lastOpenResult.availableHeight !== liveResult.availableHeight)
   ) {
     setLastOpenResult(liveResult);
   }
@@ -94,11 +99,18 @@ export function useFloatingPosition(
         shifted: false,
         arrowX: null,
         arrowY: null,
-        availableWidth: viewport.width > 0 ? viewport.width : 1024,
-        availableHeight: viewport.height > 0 ? viewport.height : 768,
-        anchorWidth: Math.max(0, Math.round(anchorRect.width)),
+        availableWidth: viewportWidth,
+        availableHeight: viewportHeight,
+        anchorWidth: Math.max(0, Math.round(anchorWidth)),
         transformOrigin: "center top",
       };
+
+    // Three to four rows. In a lower window a popup rather covers its anchor than show less.
+    const minHeight = 120;
+    const windowPadding = padding ?? 8;
+    const maxHeight = coversAnchor
+      ? viewportHeight - windowPadding * 2
+      : Math.max(minHeight, result.availableHeight);
 
     const floatingCssVars: Record<string, string> = {
       "--available-width": `${String(result.availableWidth)}px`,
@@ -119,6 +131,8 @@ export function useFloatingPosition(
 
     return {
       ...result,
+      maxHeight,
+      needsScroll: floatingRect.height > maxHeight - 1,
       floatingCssVars,
       floatingDataAttributes,
       anchorStyle:
@@ -138,10 +152,13 @@ export function useFloatingPosition(
     lastOpenResult,
     placement,
     direction,
-    viewport.width,
-    viewport.height,
-    anchorRect.width,
+    viewportWidth,
+    viewportHeight,
+    anchorWidth,
     anchorMode,
     anchorName,
+    padding,
+    coversAnchor,
+    floatingRect.height,
   ]);
 }

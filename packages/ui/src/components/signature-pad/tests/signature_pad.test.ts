@@ -134,6 +134,10 @@ await describe("SignaturePad", async () => {
     );
 
     try {
+      // The given width holds next to long text, but not beyond the container.
+      const { style } = tree.getByTestId("narrow");
+      assert.deepEqual([style.maxWidth, style.flexShrink], ["100%", "0"]);
+
       const canvas = tree.getByTestId("narrow-canvas");
       // A 320x160 pad squeezed into 160px: the SVG scales by 0.5 and is centred vertically.
       Object.defineProperty(canvas, "getBoundingClientRect", {

@@ -90,6 +90,8 @@ await describe("RangeSlider", async () => {
       const merged = view.getByTestId("close-range-merged-tooltip");
       assert.ok(merged.textContent.includes("45"));
       assert.ok(merged.textContent.includes("50"));
+      const thumb = view.getByTestId("close-range-thumb-end");
+      assert.ok(thumb.compareDocumentPosition(merged) === Node.DOCUMENT_POSITION_FOLLOWING);
     } finally {
       view.unmount();
     }
@@ -107,7 +109,7 @@ await describe("RangeSlider", async () => {
     assert.ok(html.includes('aria-valuenow="90"'));
   });
 
-  await it("moves the end thumb when overlapping thumbs are pressed on their right", () => {
+  await it("moves and focuses the end thumb when overlapping thumbs are pressed on their right", () => {
     const observed: Array<readonly [number, number]> = [];
     const view = DomTestController.renderWeb(
       createElement(
@@ -132,12 +134,17 @@ await describe("RangeSlider", async () => {
         value: () => ({ left: 0, top: 0, width: 200, height: 24 }),
       });
       firePointer(track, "pointerdown", 160);
+      firePointer(track, "mousedown", 160);
       firePointer(track, "pointerup", 160);
       assert.deepEqual(observed, [[50, 80]]);
+      // The arrow keys move the same thumb.
+      assert.ok(document.activeElement === view.getByTestId("overlap-range-thumb-end"));
 
       firePointer(track, "pointerdown", 20);
+      firePointer(track, "mousedown", 20);
       firePointer(track, "pointerup", 20);
       assert.deepEqual(observed.at(-1), [10, 80]);
+      assert.ok(document.activeElement === view.getByTestId("overlap-range-thumb-start"));
     } finally {
       view.unmount();
     }

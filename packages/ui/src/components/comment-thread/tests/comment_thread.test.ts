@@ -35,6 +35,16 @@ function setInputValue(element: HTMLElement, nextValue: string): void {
   }
 }
 
+function renderEmpty(emptyText?: string): string {
+  return DomTestController.renderSsr(
+    createElement(
+      VolouxProvider,
+      { locale: "de", messages: { noItems: "Keine Kommentare" } },
+      createElement(CommentThread, { comments: [], emptyText }),
+    ),
+  );
+}
+
 await describe("CommentThread", async () => {
   await it("supports collapsible vertical rail with hidden reply count, resolve toggle, and inline reply composer", () => {
     const resolvedEvents: Array<{ readonly id: string; readonly resolved: boolean }> = [];
@@ -117,6 +127,36 @@ await describe("CommentThread", async () => {
     }
   });
 
+  await it("starts the reply button below the text when no reactions stand before it", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CommentThread, {
+          comments: [
+            { id: "plain", author: "Ada", body: "Hello", timestamp: "now" },
+            {
+              id: "liked",
+              author: "Bo",
+              body: "Hi",
+              timestamp: "now",
+              reactions: [{ emoji: "👍", count: 1 }],
+            },
+          ],
+          onReply: () => {},
+          testId: "thread",
+        }),
+      ),
+    );
+    try {
+      const plain = view.getByTestId("thread-reply-toggle-plain").style;
+      assert.equal(plain.marginInlineStart, `-${plain.paddingInline}`);
+      assert.equal(view.getByTestId("thread-reply-toggle-liked").style.marginInlineStart, "");
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("manages collapse and reply draft state through CommentThreadModel and CommentItemController", () => {
     const threadModel = new CommentThreadModel({ defaultCollapsedIds: ["c1"] });
     const threadController = new CommentThreadController(threadModel);
@@ -143,6 +183,12 @@ await describe("CommentThread", async () => {
     assert.deepEqual(posted, [{ parentId: "c1", body: "Looks great" }]);
     assert.equal(itemModel.getState().replyOpen, false);
     assert.equal(itemModel.getState().replyDraft, "");
+  });
+
+  await it("says so in the application's language when there are no comments", () => {
+    assert.ok(renderEmpty().includes("Keine Kommentare"));
+    assert.ok(!renderEmpty().includes("<ul"));
+    assert.ok(renderEmpty("Be the first to comment").includes("Be the first to comment"));
   });
 
   await it("supports SSR rendering", () => {

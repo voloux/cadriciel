@@ -15,6 +15,7 @@ import {
   PressablePrimitive,
   SafeAreaPrimitive,
   TextPrimitive,
+  useViewport,
 } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
@@ -27,10 +28,16 @@ import {
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
+import { usePanelEscape } from "../../../hooks/use-panel-escape/index.js";
 import {
+  ButtonFillResolver,
+  ButtonRadiusResolver,
+  DomInteractionController,
   FontWeightStyleResolver,
   IconSlot,
+  PaintStyleResolver,
   SurfaceEffectsResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { FloatingActionButtonController } from "../controllers/floating_action_button_controller.js";
 import { FabPositionStyleResolver } from "../styles/fab_position_style_resolver.js";
@@ -66,7 +73,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
   const isEffectivelyDisabled = isDisabled || isLoading;
   const actions = props.actions ?? [];
   const hasActions = actions.length > 0;
-  const isDefaultPlusIcon = props.icon === "plus" || props.icon === undefined;
+  const isPlusIcon = props.icon === undefined || props.icon === "plus" || props.icon === "plus-lg";
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const showLabel =
     props.extended === true &&
@@ -145,15 +152,23 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
     controller.closeDial();
   }, [controller]);
 
+  const isTopPosition = position === "top-start" || position === "top-end";
+  const menuNodeRef = useRef<unknown>(null);
   const handleKeyDown = useCallback(
     (event: FabKeyEvent): void => {
-      if (event.key === "Escape" && dialOpen) {
-        event.preventDefault();
-        controller.closeDial(fabNodeRef.current);
-      }
+      controller.handleDialKeyDown(event, {
+        button: fabNodeRef.current,
+        menu: menuNodeRef.current,
+        isBelow: isTopPosition,
+      });
     },
-    [dialOpen, controller],
+    [controller, isTopPosition],
   );
+
+  const handleEscapeElsewhere = useCallback((): void => {
+    controller.closeDial(fabNodeRef.current);
+  }, [controller]);
+  usePanelEscape(dialOpen && hasActions, handleEscapeElsewhere);
 
   const handlePressIn = useCallback((): void => {
     controller.handlePressIn();
@@ -179,24 +194,31 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
     controller.handleBlur();
   }, [controller]);
 
+  const viewport = useViewport();
   const offset = tokens.spacing["5"] ?? 20;
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
   const positionStyle: PrimitiveStyle = useMemo(() => {
     const base = FabPositionStyleResolver.resolve({
       position,
       offset,
       zIndex: config.layout.zIndex.overlay,
     });
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [position, offset, config.layout.zIndex.overlay, props.style]);
+    return { ...base, ...given.outer };
+  }, [position, offset, config.layout.zIndex.overlay, given.outer]);
 
-  const isTopPosition = position === "top-start" || position === "top-end";
-  const isStartPosition = position === "bottom-start" || position === "top-start";
-
-  const alignItems = isStartPosition ? "flex-start" : "flex-end";
   const stackDirection = isTopPosition ? "column" : "column-reverse";
+  const stackGap = tokens.spacing["3"] ?? 12;
+  const edge = isTopPosition ? positionStyle.top : positionStyle.bottom;
+  const dialStyle = FabPositionStyleResolver.resolveDial({
+    position,
+    taken:
+      (typeof edge === "number" ? edge : offset) +
+      FloatingActionButtonController.FAB_SIZE_PX +
+      stackGap +
+      offset,
+    gap: tokens.spacing["2"] ?? 8,
+    isNarrow: viewport.width < viewport.height,
+  });
   const fabSurfaceState = controller.resolveSurfaceState();
 
   let safeAreaEdges: ReadonlyArray<"top" | "bottom"> = [];
@@ -238,11 +260,12 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
         <Box
           id={props.id}
           onKeyDown={handleKeyDown}
+          onMouseDown={DomInteractionController.keepFocusInside}
           style={{
             display: "flex",
             flexDirection: stackDirection,
-            alignItems,
-            gap: tokens.spacing["3"] ?? 12,
+            alignItems: FabPositionStyleResolver.resolveAlignment(position),
+            gap: stackGap,
           }}
         >
           <Box
@@ -288,7 +311,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                 <SurfaceFrame
                   as="span"
                   emphasis={emphasis}
-                  radius={tokens.radii.full}
+                  radius={ButtonRadiusResolver.resolveRound(tokens, "lg")}
                   state={fabSurfaceState}
                   style={{
                     position: "relative",
@@ -304,6 +327,15 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                     transition: reducedMotion
                       ? undefined
                       : "padding var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease), gap var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)",
+                    ...ButtonFillResolver.resolve({
+                      tokens,
+                      schemeTokens,
+                      emphasis,
+                      tone,
+                      hasExplicitTone: props.tone !== undefined,
+                      state: fabSurfaceState,
+                    }),
+                    ...given.paint,
                   }}
                   suppressTransform
                   tier="floating"
@@ -327,15 +359,13 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                         alignItems: "center",
                         justifyContent: "center",
                         transform:
-                          dialOpen && hasActions && isDefaultPlusIcon
-                            ? "rotate(45deg)"
-                            : "rotate(0deg)",
+                          dialOpen && hasActions && isPlusIcon ? "rotate(45deg)" : "rotate(0deg)",
                         transition: reducedMotion
                           ? undefined
                           : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                       }}
                     >
-                      <IconSlot icon={props.icon} size={20} />
+                      <IconSlot icon={props.icon} size="lg" />
                     </TextPrimitive>
                     {showLabel ? (
                       <TextPrimitive
@@ -351,6 +381,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                           animation: reducedMotion
                             ? undefined
                             : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter) both",
+                          ...UiLabelStyleResolver.resolveButton(config),
                         }}
                       >
                         {props.label}
@@ -377,7 +408,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                           animation: reducedMotion ? undefined : "vx-spin 0.9s linear infinite",
                         }}
                       >
-                        <Icon name="arrow-clockwise" size={20} />
+                        <Icon name="arrow-clockwise" size="lg" />
                       </TextPrimitive>
                     </TextPrimitive>
                   ) : null}
@@ -388,13 +419,9 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
 
           {dialPresence.isMounted && hasActions ? (
             <Box
+              ref={menuNodeRef}
               role="menu"
-              style={{
-                display: "flex",
-                flexDirection: stackDirection,
-                alignItems,
-                gap: tokens.spacing["2"] ?? 8,
-              }}
+              style={dialStyle}
               testId={props.testId !== undefined ? `${props.testId}-actions` : undefined}
             >
               {actions.map((action, index) => (
@@ -409,9 +436,10 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                   index={index}
                   key={action.id}
                   lineHeight={tokens.typography.sm.lineHeight}
+                  maxWidth={`calc(100vw - ${String(2 * offset)}px)`}
                   onSelect={handleSelectSpeedDialAction}
                   paddingInline={tokens.spacing["3.5"] ?? 14}
-                  radiusFull={tokens.radii.full}
+                  radius={ButtonRadiusResolver.resolveRound(tokens)}
                   reducedMotion={reducedMotion}
                   testId={
                     props.testId !== undefined ? `${props.testId}-action-${action.id}` : undefined

@@ -43,6 +43,10 @@ export class OverlayStackController extends BaseController<
     return OverlayStackModel.isEventInsideOverlayOrDescendants(id, eventPath);
   }
 
+  static isEventInsideOverlayAbove(id: symbol, eventPath: readonly unknown[]): boolean {
+    return OverlayStackModel.isEventInsideOverlayAbove(id, eventPath);
+  }
+
   static markEscapeHandled(event: object): boolean {
     return OverlayStackModel.markEscapeHandled(event);
   }

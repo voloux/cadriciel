@@ -1,16 +1,35 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { isComposingKeyEvent, UnicodeTextHelper, useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
-import { Box, TextInputPrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { Box, MeasuredView, TextInputPrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
+import {
+  FieldPressController,
+  FieldReachStyleResolver,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+  PaintStyleResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
+import {
+  FormFieldContext,
+  mergeDescribedBy,
+  useFormFieldChange,
+  useFormFieldValue,
+} from "../../form-field/index.js";
 import { TextAreaController } from "../controllers/text_area_controller.js";
 
 import type { ReactElement } from "react";
@@ -22,6 +41,7 @@ import type { TextAreaProps } from "../types/text_area_props.js";
 
 export function TextArea(props: TextAreaProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const formField = useContext(FormFieldContext);
@@ -37,11 +57,12 @@ export function TextArea(props: TextAreaProps): ReactElement {
   const isRequired = props.required === true || formField?.required === true;
   const [customHeight, setCustomHeight] = useState<number | null>(null);
   const [customWidth, setCustomWidth] = useState<number | null>(null);
-  const [measuredAutoHeight, setMeasuredAutoHeight] = useState<number | null>(null);
-  const textareaNodeRef = useRef<unknown>(null);
+  // Replaced as soon as the container has been measured.
+  const [availableWidth, setAvailableWidth] = useState(320);
   const composingRef = useRef(false);
   const tactile = useTactileFeedback();
 
+  const onChange = useFormFieldChange(props.onChange);
   const [fieldState, controller] = useMvcController<FormFieldState<string>, TextAreaController>(
     () => new TextAreaController(props.value ?? props.defaultValue ?? "", isControlled),
     (instance) => {
@@ -51,7 +72,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
         disabled: isDisabled,
         readOnly: isReadOnly,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onSubmitShortcut: props.onSubmitShortcut,
         onFocus: props.onFocus,
         onBlur: props.onBlur,
@@ -61,7 +82,16 @@ export function TextArea(props: TextAreaProps): ReactElement {
 
   const currentValue = fieldState.value;
   const { focused } = fieldState;
+  useFormFieldValue(currentValue, focused);
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const inputRadius = InputSurfaceStyleResolver.resolveRadius(
     tokens,
     props.shape ?? config.defaults.input.shape,
@@ -86,6 +116,10 @@ export function TextArea(props: TextAreaProps): ReactElement {
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
   const inputLineHeight = Math.round(inputFontSize * 1.45);
+  const paddingBlock = tokens.spacing["2.5"] ?? 10;
+  const paddingInline = tokens.spacing["3"] ?? 12;
+  // Inside of the corner, however round it is.
+  const gripInset = Math.max(4, Math.round(inputRadius * 0.3) + 2);
 
   const prevInvalidRef = useRef(isInvalid);
 
@@ -117,12 +151,14 @@ export function TextArea(props: TextAreaProps): ReactElement {
     },
   });
 
+  // The field starts as wide as its container and cannot get wider.
+  const activeWidth = Math.min(customWidth ?? availableWidth, availableWidth);
   const horizontalResize = useResizeHandle({
     orientation: "horizontal",
-    size: customWidth ?? 320,
-    defaultSize: 320,
-    minSize: 160,
-    maxSize: 960,
+    size: activeWidth,
+    defaultSize: availableWidth,
+    minSize: Math.min(160, availableWidth),
+    maxSize: availableWidth,
     enabled: canResize && resizable === "both",
     onSizeChange: (nextSize) => {
       setCustomWidth(nextSize);
@@ -140,43 +176,11 @@ export function TextArea(props: TextAreaProps): ReactElement {
     },
   });
 
-  const { ref: forwardedRef } = props;
-  const assignTextareaRef = useCallback(
-    (node: unknown): void => {
-      textareaNodeRef.current = node;
-      if (typeof forwardedRef === "function") {
-        forwardedRef(node);
-      } else if (forwardedRef !== null && forwardedRef !== undefined) {
-        forwardedRef.current = node;
-      }
-    },
-    [forwardedRef],
-  );
-
-  const measureAutoHeight = useCallback((): void => {
-    if (props.autoGrow !== true) {
-      return;
-    }
-    const node = textareaNodeRef.current;
-    if (typeof node !== "object" || node === null) {
-      return;
-    }
-    const rawScrollHeight: unknown = Reflect.get(node, "scrollHeight");
-    if (typeof rawScrollHeight === "number" && rawScrollHeight > 0) {
-      const minPx = baseRows * inputLineHeight;
-      const maxPx = maxRows * inputLineHeight;
-      const clamped = Math.max(minPx, Math.min(maxPx, rawScrollHeight));
-      setMeasuredAutoHeight((prev) => (prev === clamped ? prev : clamped));
-    }
-  }, [baseRows, inputLineHeight, maxRows, props.autoGrow]);
-
   const handleChangeText = useCallback(
     (nextValue: string): void => {
       controller.commitValue(nextValue);
-      formField?.notifyChange();
-      measureAutoHeight();
     },
-    [controller, formField, measureAutoHeight],
+    [controller],
   );
 
   const handleKeyDown = useCallback(
@@ -225,17 +229,15 @@ export function TextArea(props: TextAreaProps): ReactElement {
 
   const rootStyle = useMemo<PrimitiveStyle>(() => {
     const base: PrimitiveStyle = {
+      position: "relative",
       display: "flex",
       flexDirection: "column",
       gap: tokens.spacing["1.5"] ?? 6,
       width: "100%",
       boxSizing: "border-box",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [tokens.spacing, props.style]);
+    return { ...base, ...given.outer };
+  }, [tokens.spacing, given.outer]);
 
   const hasLabel = props.label !== undefined && props.label.length > 0;
 
@@ -246,6 +248,16 @@ export function TextArea(props: TextAreaProps): ReactElement {
       style={rootStyle}
       testId={props.testId !== undefined ? `${props.testId}-root` : undefined}
     >
+      {canResize && resizable === "both" ? (
+        <MeasuredView
+          onMeasure={(rect) => {
+            if (rect.width > 0) {
+              setAvailableWidth(rect.width);
+            }
+          }}
+          style={{ position: "absolute", insetInline: 0, top: 0, height: 0 }}
+        />
+      ) : null}
       {hasLabel ? (
         <TextPrimitive
           as="label"
@@ -256,6 +268,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
             lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
             fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
             color: isInvalid ? schemeTokens.ramps.danger.step11 : schemeTokens.foreground,
+            ...UiLabelStyleResolver.resolve(config),
           }}
         >
           {props.label}
@@ -264,20 +277,23 @@ export function TextArea(props: TextAreaProps): ReactElement {
 
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={inputRadius}
+        ref={FieldPressController.observe}
         state={surfaceState}
         style={{
           position: "relative",
           display: "flex",
-          flexDirection: "column",
-          paddingBlock: tokens.spacing["2.5"] ?? 10,
-          paddingInline: 12,
+          flexDirection: "row",
+          paddingBlock,
+          paddingInline,
           width: customWidth !== null && resizable === "both" ? customWidth : "100%",
           maxWidth: "100%",
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           animation: shakeAnimation,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
             emphasis,
@@ -285,6 +301,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}
@@ -292,10 +309,13 @@ export function TextArea(props: TextAreaProps): ReactElement {
         <TextInputPrimitive
           ariaDescribedBy={describedBy}
           ariaErrorMessage={isInvalid ? formField?.errorId : undefined}
+          autoGrow={props.autoGrow}
+          dataAttributes={{ "data-vx-scroll-inset": "true" }}
           ariaInvalid={isInvalid ? true : undefined}
           ariaLabel={props.ariaLabel}
           ariaRequired={isRequired ? true : undefined}
-          dataAttributes={props.autoGrow === true ? { "data-vx-autogrow": "true" } : undefined}
+          autoCapitalize={props.autoCapitalize}
+          autoCorrect={props.autoCorrect}
           disabled={isDisabled}
           id={inputId}
           maxLength={props.maxLength}
@@ -313,29 +333,39 @@ export function TextArea(props: TextAreaProps): ReactElement {
           onKeyDown={handleKeyDown}
           placeholder={props.placeholder}
           readOnly={isReadOnly}
-          ref={assignTextareaRef}
+          ref={props.ref}
           rows={computedRows}
+          spellCheck={props.spellCheck}
           style={{
+            flexGrow: 1,
             width: "100%",
+            minWidth: 0,
             borderWidth: 0,
             outline: "none",
             backgroundColor: "transparent",
-            color: schemeTokens.foreground,
+            color: fieldTokens.foreground,
             fontFamily,
             fontSize: inputFontSize,
             lineHeight: `${String(inputLineHeight)}px`,
-            minHeight: props.autoGrow === true ? baseRows * inputLineHeight : undefined,
-            maxHeight: props.autoGrow === true ? maxRows * inputLineHeight : undefined,
+            minHeight:
+              props.autoGrow === true ? baseRows * inputLineHeight + 2 * paddingBlock : undefined,
+            maxHeight:
+              props.autoGrow === true ? maxRows * inputLineHeight + 2 * paddingBlock : undefined,
             height:
-              props.autoGrow === true
-                ? (measuredAutoHeight ?? computedRows * inputLineHeight)
-                : (customHeight ?? undefined),
+              props.autoGrow === true || customHeight === null
+                ? undefined
+                : customHeight + 2 * paddingBlock,
             resize: "none",
             transition: animateAutoGrow
               ? "height var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
               : undefined,
-            padding: 0,
             boxSizing: "border-box",
+            ...FieldReachStyleResolver.resolve({ start: paddingInline, block: paddingBlock }),
+            // Scroll bars stand before the border, and keep their distance from the corners so.
+            borderInlineEndColor: "transparent",
+            borderInlineEndStyle: "solid",
+            borderInlineEndWidth: paddingInline,
+            marginInlineEnd: 0 - paddingInline,
           }}
           testId={props.testId}
           value={currentValue}
@@ -347,13 +377,13 @@ export function TextArea(props: TextAreaProps): ReactElement {
             role="status"
             style={{
               position: "absolute",
-              right: 8,
+              insetInlineEnd: 8,
               bottom: 24,
-              paddingBlock: 2,
-              paddingInline: 6,
+              paddingBlock: tokens.spacing["0.5"] ?? 2,
+              paddingInline: tokens.spacing["1.5"] ?? 6,
               borderRadius: tokens.radii.sm,
-              backgroundColor: schemeTokens.ramps.neutral.step12,
-              color: schemeTokens.ramps.neutral.step1,
+              backgroundColor: fieldTokens.ramps.neutral.step12,
+              color: fieldTokens.ramps.neutral.step1,
               pointerEvents: "none",
             }}
             testId={props.testId !== undefined ? `${props.testId}-resize-hud` : undefined}
@@ -367,7 +397,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
               }}
             >
               {resizable === "both"
-                ? `${String(Math.round(customWidth ?? 320))} × ${String(Math.round(activeHeight))}px`
+                ? `${String(Math.round(activeWidth))} × ${String(Math.round(activeHeight))}px`
                 : verticalResize.hudLabel}
             </TextPrimitive>
           </Box>
@@ -375,7 +405,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
 
         {canResize ? (
           <Box
-            ariaLabel="Resize text area"
+            ariaLabel={messages.resizeTextArea}
             ariaOrientation={resizable === "both" ? "vertical" : "horizontal"}
             onClick={(event) => {
               resizeDoubleTap.handleTap({
@@ -421,6 +451,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
             onPointerDown={(event) => {
               event.preventDefault();
               const payload = {
+                button: event.button,
                 pointerId: event.pointerId ?? 1,
                 clientX: event.clientX,
                 clientY: event.clientY,
@@ -458,8 +489,8 @@ export function TextArea(props: TextAreaProps): ReactElement {
             role="separator"
             style={{
               position: "absolute",
-              right: 4,
-              bottom: 4,
+              insetInlineEnd: gripInset,
+              bottom: gripInset,
               width: Math.max(16, verticalResize.hitWidthPx),
               height: Math.max(16, verticalResize.hitWidthPx),
               display: "inline-flex",
@@ -480,8 +511,8 @@ export function TextArea(props: TextAreaProps): ReactElement {
                 borderRadius: 2,
                 backgroundColor:
                   verticalResize.isResizing || horizontalResize.isResizing
-                    ? schemeTokens.ramps.brand.step9
-                    : schemeTokens.foregroundMuted,
+                    ? fieldTokens.ramps.brand.step9
+                    : fieldTokens.foregroundMuted,
                 opacity: verticalResize.isResizing || horizontalResize.isResizing ? 1 : 0.55,
               }}
             />

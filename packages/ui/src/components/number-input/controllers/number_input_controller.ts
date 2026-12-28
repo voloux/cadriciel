@@ -1,5 +1,6 @@
 import { BaseController, LocaleNumberParser } from "@voloux/ui/core";
 
+import { DomInteractionController } from "../../../shared/index.js";
 import { NumberInputModel } from "../models/number_input_model.js";
 import { clampNumericValue } from "../utils/clamp_numeric_value.js";
 import { parseNumericDraft } from "../utils/parse_numeric_draft.js";
@@ -31,13 +32,22 @@ export class NumberInputController extends BaseController<NumberInputState, Numb
     );
   }
 
+  /** The most that every engine accepts; the display never rounds a value on its own. */
+  static readonly #MAX_FRACTION_DIGITS = 20;
+
   #locale = "en-US";
 
-  static formatDisplay(value: number, precision: number | undefined, locale?: string): string {
+  static formatDisplay(
+    value: number,
+    precision: number | undefined,
+    locale?: string,
+    useGrouping = true,
+  ): string {
     if (locale !== undefined && locale.length > 0) {
       return LocaleNumberParser.formatNumber(value, locale, {
         minimumFractionDigits: precision,
-        maximumFractionDigits: precision,
+        maximumFractionDigits: precision ?? NumberInputController.#MAX_FRACTION_DIGITS,
+        useGrouping,
       });
     }
     return NumberInputModel.formatDisplay(value, precision);
@@ -49,12 +59,14 @@ export class NumberInputController extends BaseController<NumberInputState, Numb
 
   static toScrubEvent(event: {
     readonly pointerId?: number | undefined;
+    readonly button?: number | undefined;
     readonly clientX: number;
     readonly clientY: number;
     readonly currentTarget?: unknown;
   }): ScrubPointerEvent {
     return {
       pointerId: event.pointerId ?? 1,
+      button: event.button,
       clientX: event.clientX,
       clientY: event.clientY,
       shiftKey: "shiftKey" in event && event.shiftKey === true,
@@ -112,7 +124,9 @@ export class NumberInputController extends BaseController<NumberInputState, Numb
     const state = this.getState();
     const clamped = clampNumericValue(nextRaw, state.min, state.max, state.precision);
     this.model.setValue(clamped, true);
-    this.#onChange?.(clamped);
+    if (clamped !== state.value) {
+      this.#onChange?.(clamped);
+    }
     return clamped;
   }
 
@@ -136,11 +150,16 @@ export class NumberInputController extends BaseController<NumberInputState, Numb
     return { kind: "stepped", direction };
   }
 
+  #parse(text: string): number | null {
+    return (
+      parseNumericDraft(text, this.#locale) ?? LocaleNumberParser.parseNumber(text, this.#locale)
+    );
+  }
+
   handleChangeText(nextText: string): void {
     this.model.setDraftText(nextText);
-    const parsed =
-      parseNumericDraft(nextText) ?? LocaleNumberParser.parseNumber(nextText, this.#locale);
-    if (parsed !== null) {
+    const parsed = this.#parse(nextText);
+    if (parsed !== null && parsed !== this.getState().value) {
       this.model.setValue(parsed, false);
       this.#onChange?.(parsed);
     }
@@ -151,13 +170,18 @@ export class NumberInputController extends BaseController<NumberInputState, Numb
     this.#onFocus?.();
   }
 
-  handleBlur(): void {
-    const state = this.getState();
+  handleBlur(inputNode?: unknown): void {
     this.model.setFocused(false);
+    if (DomInteractionController.hasLostFocus(inputNode)) {
+      this.#settleDraft();
+    }
+    this.#onBlur?.();
+  }
+
+  #settleDraft(): void {
+    const state = this.getState();
     if (state.draftText !== undefined) {
-      const parsed =
-        parseNumericDraft(state.draftText) ??
-        LocaleNumberParser.parseNumber(state.draftText, this.#locale);
+      const parsed = this.#parse(state.draftText);
       if (parsed !== null) {
         this.commitValue(parsed);
       } else {
@@ -169,7 +193,6 @@ export class NumberInputController extends BaseController<NumberInputState, Numb
         this.commitValue(clamped);
       }
     }
-    this.#onBlur?.();
   }
 
   handleHoverIn(): void {

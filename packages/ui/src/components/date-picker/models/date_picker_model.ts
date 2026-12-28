@@ -1,10 +1,9 @@
 import { TemporalModel } from "@voloux/ui/core";
 
 import { parseIsoDate, resolveTodayIso } from "../../calendar/index.js";
-import { defaultAnchorRect } from "../constants/default_anchor_rect.js";
+import { readDateParts } from "../utils/read_date_parts.js";
 
-import type { BoundingRect } from "@voloux/ui/core";
-
+import type { DateParts } from "../types/date_parts.js";
 import type { DatePickerModelOptions } from "../types/date_picker_model_options.js";
 import type { DatePickerState } from "../types/date_picker_state.js";
 
@@ -17,13 +16,14 @@ export class DatePickerModel extends TemporalModel {
   #maxDate: string | undefined;
   #disabledDates: ReadonlySet<string>;
   #todayDateOverride: string | undefined;
+  #timeZone: string | undefined;
 
   constructor(options: DatePickerModelOptions = {}) {
     const isControlled = options.value !== undefined;
     const uncontrolledValue = options.defaultValue ?? null;
     const committedValue = isControlled ? (options.value ?? null) : uncontrolledValue;
     const initialParsed = parseIsoDate(committedValue);
-    const todayIso = resolveTodayIso(options.todayDate);
+    const todayIso = resolveTodayIso(options.todayDate, options.timeZone);
     const parsedToday = parseIsoDate(todayIso);
     const viewYear = initialParsed?.year ?? parsedToday?.year ?? new Date().getFullYear();
     const viewMonth = initialParsed?.month ?? parsedToday?.month ?? new Date().getMonth();
@@ -35,9 +35,9 @@ export class DatePickerModel extends TemporalModel {
       focusedIso: committedValue,
       open: false,
       draftText: null,
+      draftParts: null,
       calendarYear: initialParsed?.year,
       calendarMonth: initialParsed?.month,
-      anchorRect: defaultAnchorRect,
       inputFocused: false,
       triggerHovered: false,
       triggerFocused: false,
@@ -60,12 +60,18 @@ export class DatePickerModel extends TemporalModel {
     this.#maxDate = options.maxDate;
     this.#disabledDates = new Set<string>(options.disabledDates ?? []);
     this.#todayDateOverride = options.todayDate;
+    this.#timeZone = options.timeZone;
 
     this.syncStateSilent(() => initialState);
   }
 
   override getState(): Readonly<DatePickerState> {
     return this.#pickerState;
+  }
+
+  /** The parts of the date as they are shown. */
+  getParts(): DateParts {
+    return this.#pickerState.draftParts ?? readDateParts(this.#pickerState.selectedIso);
   }
 
   isDateDisabled(isoDate: string): boolean {
@@ -81,9 +87,13 @@ export class DatePickerModel extends TemporalModel {
     return false;
   }
 
+  /** Today at this moment. The state has the day of the last render, and a page can stay open. */
+  readToday(): string {
+    return resolveTodayIso(this.#todayDateOverride, this.#timeZone);
+  }
+
   syncOptions(options: DatePickerModelOptions): void {
     const prev = this.#pickerState;
-    const prevTodayOverride = this.#todayDateOverride;
 
     this.#isControlled = options.value !== undefined;
     this.#controlledValue = options.value;
@@ -91,18 +101,23 @@ export class DatePickerModel extends TemporalModel {
     this.#maxDate = options.maxDate;
     this.#disabledDates = new Set<string>(options.disabledDates ?? []);
     this.#todayDateOverride = options.todayDate;
+    this.#timeZone = options.timeZone;
 
     const committedValue = this.#isControlled
       ? (this.#controlledValue ?? null)
       : this.#uncontrolledValue;
-    const todayIso =
-      prevTodayOverride === options.todayDate ? prev.todayIso : resolveTodayIso(options.todayDate);
+    const todayIso = this.readToday();
 
     if (prev.selectedIso === committedValue && prev.todayIso === todayIso) {
       return;
     }
 
-    const next: DatePickerState = { ...prev, selectedIso: committedValue, todayIso };
+    const next: DatePickerState = {
+      ...prev,
+      selectedIso: committedValue,
+      draftParts: prev.selectedIso === committedValue ? prev.draftParts : null,
+      todayIso,
+    };
     this.#pickerState = next;
     this.syncStateSilent(() => next);
   }
@@ -119,6 +134,7 @@ export class DatePickerModel extends TemporalModel {
       selectedIso: committedValue,
       focusedIso: committedValue,
       draftText: null,
+      draftParts: null,
     };
     if (parsedNext !== null) {
       this.#commitPatch({
@@ -152,11 +168,10 @@ export class DatePickerModel extends TemporalModel {
     this.#commitPatch({ open });
   }
 
-  openWithAnchor(anchorRect: BoundingRect): void {
+  openAtSelection(): void {
     const parsedCommitted = parseIsoDate(this.#pickerState.selectedIso);
     this.#commitPatch({
       open: true,
-      anchorRect,
       calendarYear: parsedCommitted?.year,
       calendarMonth: parsedCommitted?.month,
       viewYear: parsedCommitted?.year ?? this.#pickerState.viewYear,
@@ -165,10 +180,11 @@ export class DatePickerModel extends TemporalModel {
   }
 
   closeAndClearDraft(): void {
-    if (!this.#pickerState.open && this.#pickerState.draftText === null) {
+    const { open, draftText, draftParts } = this.#pickerState;
+    if (!open && draftText === null && draftParts === null) {
       return;
     }
-    this.#commitPatch({ open: false, draftText: null });
+    this.#commitPatch({ open: false, draftText: null, draftParts: null });
   }
 
   setDraftText(draftText: string | null): void {
@@ -176,6 +192,13 @@ export class DatePickerModel extends TemporalModel {
       return;
     }
     this.#commitPatch({ draftText });
+  }
+
+  setDraftParts(draftParts: DateParts | null): void {
+    if (this.#pickerState.draftParts === draftParts) {
+      return;
+    }
+    this.#commitPatch({ draftParts });
   }
 
   setInputFocused(inputFocused: boolean): void {

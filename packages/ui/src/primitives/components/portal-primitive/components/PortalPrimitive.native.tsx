@@ -1,27 +1,17 @@
-import { Modal } from "react-native";
+import { PortalOverlay } from "./PortalOverlay.native.js";
+import { PortalWindow } from "./PortalWindow.native.js";
 
 import type { ReactNode } from "react";
 
 import type { PortalPrimitiveProps } from "../types/portal_primitive_props.js";
 
 export function PortalPrimitive(props: PortalPrimitiveProps): ReactNode {
-  if (props.visible === false) {
+  const { disabled = false, passThrough = false, visible = true, children } = props;
+  if (!visible) {
     return null;
   }
-
-  if (props.disabled === true) {
-    return props.children ?? null;
+  if (disabled) {
+    return children ?? null;
   }
-
-  return (
-    <Modal
-      animationType="none"
-      onRequestClose={props.onRequestClose}
-      statusBarTranslucent
-      transparent
-      visible={props.visible ?? true}
-    >
-      {props.children}
-    </Modal>
-  );
+  return passThrough ? <PortalOverlay {...props} /> : <PortalWindow {...props} />;
 }

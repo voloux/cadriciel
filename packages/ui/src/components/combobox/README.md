@@ -25,7 +25,7 @@ export function Example() {
 | `value`          | `string`                                                                    | `props.defaultValue`          | Controlled value of the component                                           |
 | `defaultValue`   | `string`                                                                    | `undefined`                   | Initial value used in uncontrolled mode                                     |
 | `onChange`       | `((value: string) => void)`                                                 | `undefined`                   | Callback invoked whenever the active value changes                          |
-| `onLoadOptions`  | `\| ((query: string, signal: AbortSignal) => Promise<readonly ComboboxO...` | `undefined`                   | Callback invoked on load options                                            |
+| `onLoadOptions`  | `\| ((query: string, signal: AbortSignal) => Promise<readonly ComboboxO...` | `undefined`                   | Finds options for the text, listed as returned; rejecting shows `errorSlot` |
 | `debounceMs`     | `number`                                                                    | `180`                         | Configures debounce ms behavior                                             |
 | `placeholder`    | `string`                                                                    | `"Search options..."`         | Hint text shown while the input value is empty                              |
 | `disabled`       | `boolean`                                                                   | `undefined`                   | Disables interaction and applies muted visual styling when `true`           |
@@ -49,5 +49,7 @@ _Source: `packages/ui/src/components/combobox/types/combobox_props.ts`._
 
 - **Architecture and state:** Separates state in `ComboboxModel` and behavior in `ComboboxController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.input`, `config.interaction.haptics`, `config.layout.zIndex`, `config.typography.fontFamily`, `config.typography.roles`, `config.typography.weights` from the active `VolouxProvider` context.
+- **Typed text:** The text only searches the options. A field that is left shows the chosen option again, or nothing if none is chosen. With `creatable`, a new option is made by choosing its "Create" row.
+- **Loaded options:** `onLoadOptions` gets an empty text until something is typed, also while an option is chosen. Return every option then, or the most likely ones.
 - **Accessibility and keyboard support:** Automatically exposes `role="alert"`, `role="combobox"`, `role="listbox"`, `role="option"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

@@ -21,7 +21,7 @@ export function Example() {
 
 | Name           | Type                                            | Default     | Description                                                              |
 | -------------- | ----------------------------------------------- | ----------- | ------------------------------------------------------------------------ |
-| `columns`      | `readonly KanbanColumn[]`                       | Required    | Column definitions configuring headers, widths, and cell rendering       |
+| `columns`      | `readonly KanbanColumn[]`                       | Required    | The columns with their titles and cards, from start to end               |
 | `onMoveCard`   | `((event: KanbanMoveEvent) => void)`            | `undefined` | Callback invoked on move card                                            |
 | `onMoveColumn` | `((columnId: string, toIndex: number) => void)` | `undefined` | Callback invoked on move column                                          |
 | `ariaLabel`    | `string`                                        | `undefined` | Accessible label exposed to assistive technologies                       |
@@ -36,5 +36,6 @@ _Source: `packages/ui/src/components/kanban-board/types/kanban_board_props.ts`._
 
 - **Architecture and state:** Separates state in `KanbanBoardModel`, behavior in `KanbanBoardController`, and style resolution in `KanbanBoardStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.interaction.dragAndDrop`, `config.interaction.focusRing`, `config.interaction.gestures`, `config.layout.direction`, `config.motion.reducedMotion`, `config.typography.fontFamily` from the active `VolouxProvider` context.
+- **Dragging:** Scrolls sideways for as long as a card or a column is held within `interaction.dragAndDrop.autoScrollEdgePx` of an edge. On React Native, this needs version 0.82 or later.
 - **Accessibility and keyboard support:** Automatically exposes `role="list"`, `role="region"`, `role="status"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

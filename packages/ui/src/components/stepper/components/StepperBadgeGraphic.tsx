@@ -34,7 +34,7 @@ export function StepperBadgeGraphic(props: StepperBadgeGraphicProps): ReactEleme
     );
   }
   if (status === "error") {
-    return <Icon name="exclamation-circle" size={14} />;
+    return <Icon name="exclamation-circle" size="sm" />;
   }
   return (
     <TextPrimitive

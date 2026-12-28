@@ -11,8 +11,15 @@ export class NotificationRowController extends BaseController<
   NotificationRowState,
   NotificationRowModel
 > {
+  /** How long an archived row stands aside before it comes back, if the app keeps it. */
+  static readonly ARCHIVING_MS = 200;
+
   static create(): NotificationRowController {
     return new NotificationRowController(new NotificationRowModel());
+  }
+
+  clearArchiving(): void {
+    this.model.clearArchiving();
   }
 
   setRowHovered(hovered: boolean): void {

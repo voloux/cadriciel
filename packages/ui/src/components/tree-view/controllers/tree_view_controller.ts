@@ -1,6 +1,13 @@
-import { BaseController, TreeController, TypeaheadController } from "@voloux/ui/core";
+import {
+  BaseController,
+  TreeController,
+  TypeaheadController,
+  isBrowserShortcut,
+  matchesShortcutKey,
+} from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, ReleaseClickController } from "../../../shared/index.js";
 import { TREE_HOVER_EXPAND_DELAY_MS } from "../constants/tree_hover_expand_delay_ms.js";
 import { TREE_PENDING_FOCUS_TTL_MS } from "../constants/tree_pending_focus_ttl_ms.js";
 import { TreeViewModel } from "../models/tree_view_model.js";
@@ -32,8 +39,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
   #dropTarget: TreeViewDropTarget | null = null;
   #touchTimer: ReturnType<typeof setTimeout> | null = null;
   #hoverExpandTimer: ReturnType<typeof setTimeout> | null = null;
-  #suppressClickTimer: ReturnType<typeof setTimeout> | null = null;
-  #suppressClick = false;
+  readonly #releaseClick = new ReleaseClickController();
   #pendingFocus: TreeViewPendingFocus | null = null;
 
   constructor(modelOrOptions: TreeViewModel | TreeViewModelOptions) {
@@ -101,8 +107,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
     onSelect?: (nextSelectedIds: readonly string[], nodeId: string) => void,
     onTactile?: (event: HapticEvent) => void,
   ): void {
-    if (this.#suppressClick) {
-      this.#suppressClick = false;
+    if (this.#releaseClick.consumeClick()) {
       return;
     }
     if (!isDisabled) {
@@ -192,11 +197,15 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
     isDisabled: boolean,
     context: TreeViewDragContext,
   ): void {
+    this.#releaseClick.end();
     if (!context.isDraggable || isDisabled || event.button !== 0) {
       return;
     }
     this.clearDragTimers();
     const isTouchPending = event.pointerType === "touch" && context.touchLongPressToDrag;
+    if (!isTouchPending && !DragOwnershipController.take(event, "vertical")) {
+      return;
+    }
     const nextDrag: TreeViewDragState = {
       nodeId,
       startX: event.clientX,
@@ -269,7 +278,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
             const expandTargetId = nextDrop.targetId;
             this.#hoverExpandTimer = setTimeout(() => {
               this.#hoverExpandTimer = null;
-              this.model.setNodeExpanded(expandTargetId, true);
+              this.expandNode(expandTargetId, context.onExpandedChange);
             }, TREE_HOVER_EXPAND_DELAY_MS);
           }
         }
@@ -284,14 +293,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
     }
     const finalDrop = drag.active ? this.#dropTarget : null;
     if (drag.active) {
-      this.#suppressClick = true;
-      if (this.#suppressClickTimer !== null) {
-        clearTimeout(this.#suppressClickTimer);
-      }
-      this.#suppressClickTimer = setTimeout(() => {
-        this.#suppressClickTimer = null;
-        this.#suppressClick = false;
-      }, 0);
+      this.#releaseClick.expect(event);
     }
     this.clearDrag(event);
     if (finalDrop !== null) {
@@ -360,7 +362,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
         if (prevSiblingId !== undefined) {
           event.preventDefault();
           context.onTactile?.("snap");
-          this.model.setNodeExpanded(prevSiblingId, true);
+          this.expandNode(prevSiblingId, context.onExpandedChange);
           this.model.setActiveId(nodeId);
           this.#pendingFocus = {
             id: nodeId,
@@ -383,6 +385,11 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
         context.onMoveNode({ nodeId, targetId: meta.parentId, position: "after" });
         return;
       }
+      if (event.key.startsWith("Arrow")) {
+        // Where the node can move no further, the focus stays with it, and the browser on the page.
+        event.preventDefault();
+        return;
+      }
     }
 
     if (event.key === "*" && !isNodeDisabled) {
@@ -395,7 +402,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
       return;
     }
 
-    if ((event.metaKey === true || event.ctrlKey === true) && event.key.toLowerCase() === "a") {
+    if ((event.metaKey === true || event.ctrlKey === true) && matchesShortcutKey(event, "a")) {
       const allSelected = this.model.selectAllVisible();
       if (allSelected !== null) {
         event.preventDefault();
@@ -405,6 +412,9 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
       return;
     }
 
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     if (isTreeViewMoveKey(event.key)) {
       let mappedKey: TreeViewMoveKey = event.key;
       if (context.isRtl && event.key === "ArrowRight") {
@@ -455,12 +465,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
       return;
     }
 
-    if (
-      event.key.length === 1 &&
-      event.altKey !== true &&
-      event.ctrlKey !== true &&
-      event.metaKey !== true
-    ) {
+    if (event.key.length === 1) {
       const visible = this.model.getState().visibleNodes;
       const entries = visible.map((entry) => ({
         id: entry.id,
@@ -521,10 +526,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
 
   protected override onUnmount(): void {
     this.clearDragTimers();
-    if (this.#suppressClickTimer !== null) {
-      clearTimeout(this.#suppressClickTimer);
-      this.#suppressClickTimer = null;
-    }
+    this.#releaseClick.end();
     this.#drag = null;
     this.#dropTarget = null;
     this.#pendingFocus = null;

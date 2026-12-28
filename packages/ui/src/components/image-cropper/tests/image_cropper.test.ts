@@ -13,7 +13,30 @@ import {
   ImageCropperStyleResolver,
 } from "../../../../dist/components/image-cropper/index.js";
 
+import type { ReactElement } from "react";
+
 import type { ImageCropValue } from "../../../../dist/components/image-cropper/index.js";
+
+const CROP_OPTIONS = {
+  aspectRatio: 1,
+  circularMask: false,
+  minZoom: 1,
+  maxZoom: 3,
+  resizeSnapPx: 0,
+  reducedMotion: false,
+} as const;
+
+function renderPicture(name: string): ReactElement {
+  return createElement(
+    VolouxProvider,
+    { config: { preset: "elevated" } },
+    createElement(ImageCropper, {
+      src: `https://example.com/${name}`,
+      alt: "Wide",
+      testId: "reach",
+    }),
+  );
+}
 
 await describe("ImageCropper", async () => {
   await it("adjusts zoom, rotates 90 degrees, straightens, and shows rule-of-thirds overlay during manipulation", () => {
@@ -208,6 +231,95 @@ await describe("ImageCropper", async () => {
     }
   });
 
+  await it("zooms once into the place of a double tap, and back to 100%", async () => {
+    const changes: ImageCropValue[] = [];
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(ImageCropper, {
+          src: "https://example.com/tap.jpg",
+          alt: "Tap",
+          minZoom: 0.5,
+          onCropChange: (crop: ImageCropValue) => {
+            changes.push(crop);
+          },
+          testId: "tap",
+        }),
+      ),
+    );
+    try {
+      const rect = { left: 0, top: 0, right: 600, bottom: 600, width: 600, height: 600 };
+      for (const testId of ["tap-stage", "tap-viewport"]) {
+        Object.defineProperty(view.getByTestId(testId), "getBoundingClientRect", {
+          configurable: true,
+          value: () => ({ ...rect, x: 0, y: 0, toJSON: () => rect }),
+        });
+      }
+      await act(async () => {
+        globalThis.window.dispatchEvent(new Event("resize"));
+        await new Promise((resolve) => {
+          setTimeout(resolve, 50);
+        });
+      });
+      const viewport = view.getByTestId("tap-viewport");
+      let clock = 1000;
+      const doubleTap = (): readonly number[] => {
+        changes.length = 0;
+        for (const type of ["pointerdown", "pointerup", "click", "pointerdown", "pointerup"]) {
+          const at = { bubbles: true, clientX: 450, clientY: 300, pointerId: 1 };
+          const event = new PointerEvent(type, at);
+          clock += 20;
+          Object.defineProperty(event, "timeStamp", { value: clock });
+          act(() => {
+            viewport.dispatchEvent(event);
+          });
+        }
+        act(() => {
+          viewport.click();
+        });
+        const [{ zoom, offsetX, offsetY } = { zoom: 0, offsetX: 0, offsetY: 0 }] = changes;
+        return [changes.length, zoom, offsetX, offsetY];
+      };
+      assert.deepEqual(doubleTap(), [1, 2, -150, 0]);
+      assert.deepEqual(doubleTap(), [1, 1, 0, 0]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("zooms with two quick clicks on the picture, not with those on a corner", () => {
+    const zooms: number[] = [];
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { interaction: { gestures: { pinchZoom: false } } } },
+        createElement(ImageCropper, {
+          src: "https://example.com/corner.jpg",
+          alt: "Corner",
+          onCropChange: ({ zoom }: ImageCropValue) => {
+            zooms.push(zoom);
+          },
+          testId: "corner",
+        }),
+      ),
+    );
+    const clickTwice = (testId: string): readonly number[] => {
+      for (let click = 0; click < 2; click += 1) {
+        act(() => {
+          view.getByTestId(testId).click();
+        });
+      }
+      return zooms.splice(0);
+    };
+    try {
+      assert.deepEqual(clickTwice("corner-handle-nw"), []);
+      assert.deepEqual(clickTwice("corner-viewport"), [2]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("reports the pinched zoom with the pan that follows it in the same gesture step", () => {
     const changes: ImageCropValue[] = [];
 
@@ -279,5 +391,159 @@ await describe("ImageCropper", async () => {
     assert.equal(controller.getState().activeZoom, 1);
     assert.equal(controller.getState().activeRotation, 0);
     assert.equal(typeof ImageCropperStyleResolver.resolve, "function");
+  });
+
+  await it("covers the crop at every angle, and goes back to the chosen zoom", () => {
+    const model = new ImageCropperModel({ ...CROP_OPTIONS, aspectRatio: 2 });
+    const read = (): readonly number[] => {
+      const { zoom, rotation, straightenAngle } = model.getCropValue();
+      return [zoom, rotation, straightenAngle];
+    };
+    // Lying on its side, a picture twice as wide as high needs double the size.
+    model.applyRotate90();
+    assert.deepEqual(read(), [2, 90, 0]);
+    assert.equal(model.getState().minZoom, 2);
+    model.applyRotate90();
+    assert.deepEqual(read(), [1, 180, 0]);
+    model.applyStraightenDelta(10);
+    assert.deepEqual(read(), [1.34, 180, 10]);
+    model.applyStraightenDelta(-10);
+    assert.deepEqual(read(), [1, 180, 0]);
+    model.applyZoom(1.5);
+    model.applyStraightenDelta(10);
+    assert.deepEqual(read(), [1.5, 180, 10]);
+
+    // An app that allows empty edges gets them from zooming out, and never from a turn.
+    const loose = new ImageCropperModel({ ...CROP_OPTIONS, aspectRatio: 2, minZoom: 0.5 });
+    loose.applyRotate90();
+    assert.equal(loose.getState().activeZoom, 2);
+    loose.applyZoom(0.2);
+    assert.equal(loose.getState().activeZoom, 1);
+    loose.applyRotate90();
+    assert.equal(loose.getState().activeZoom, 1);
+    loose.applyZoom(0.6);
+    loose.applyStraightenDelta(10);
+    assert.equal(loose.getState().activeZoom, 0.67);
+  });
+
+  await it("lets every part of a wide or tall picture be moved into the crop", () => {
+    const view = DomTestController.renderWeb(renderPicture("wide.jpg"));
+    try {
+      const image = view.getByTestId("reach-image");
+      const press = (key: string): void => {
+        for (let count = 0; count < 20; count += 1) {
+          act(() => {
+            view
+              .getByTestId("reach-viewport")
+              .dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey: true, bubbles: true }));
+          });
+        }
+      };
+      const load = (name: string, width: number, height: number): readonly string[] => {
+        view.rerender(renderPicture(name));
+        Object.defineProperty(image, "naturalWidth", { configurable: true, value: width });
+        Object.defineProperty(image, "naturalHeight", { configurable: true, value: height });
+        act(() => {
+          image.dispatchEvent(new Event("load"));
+        });
+        // Counted from the side where the text starts, as a wide picture does in the flow.
+        const start = image.style.getPropertyValue("inset-inline-start");
+        const { top, width: shownWidth, height: shownHeight } = image.style;
+        return [start, top, shownWidth, shownHeight];
+      };
+      const readTransform = (): string => view.getByTestId("reach-transform").style.transform;
+      // In the flow, the picture gives a container that hugs the cropper its width.
+      assert.equal(image.style.position, "relative");
+
+      press("ArrowRight");
+      assert.ok(readTransform().startsWith("translate(0px, 0px)"));
+      // The stage is 280px wide here, and the picture 420px.
+      assert.deepEqual(load("wide.jpg", 600, 400), ["-25%", "0%", "150%", "100%"]);
+      press("ArrowRight");
+      press("ArrowDown");
+      assert.ok(readTransform().startsWith("translate(70px, 0px)"), readTransform());
+      assert.deepEqual(load("tall.jpg", 300, 600), ["0%", "-50%", "100%", "200%"]);
+      press("ArrowUp");
+      assert.ok(readTransform().startsWith("translate(0px, -140px)"), readTransform());
+      // Some drawings have no size of their own.
+      assert.deepEqual(load("drawing.svg", 0, 0), ["0%", "-50%", "100%", "200%"]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("tells the app once of a crop that its own props have changed", () => {
+    const changes: ImageCropValue[] = [];
+    const render = (props: Partial<Parameters<typeof ImageCropper>[0]>): ReactElement =>
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(ImageCropper, {
+          src: "https://example.com/props.jpg",
+          alt: "Props",
+          aspectRatio: 2,
+          onCropChange: (crop: ImageCropValue) => {
+            changes.push(crop);
+          },
+          testId: "props",
+          ...props,
+        }),
+      );
+    const readChanges = (): ReadonlyArray<readonly number[]> =>
+      changes.splice(0).map(({ zoom, rotation, offsetX }) => [zoom, rotation, offsetX]);
+    const view = DomTestController.renderWeb(render({}));
+    try {
+      assert.deepEqual(readChanges(), []);
+      view.rerender(render({ rotation: 90 }));
+      view.rerender(render({ rotation: 90 }));
+      assert.deepEqual(readChanges(), [[2, 90, 0]]);
+      view.rerender(render({ rotation: 0 }));
+      assert.deepEqual(readChanges(), [[1, 0, 0]]);
+
+      // A zoom from the app is taken as it is. Less of it leaves less room to move the picture.
+      view.rerender(render({ rotation: 0, zoom: 2 }));
+      assert.deepEqual(readChanges(), []);
+      act(() => {
+        for (let count = 0; count < 20; count += 1) {
+          view
+            .getByTestId("props-viewport")
+            .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        }
+      });
+      assert.deepEqual(readChanges().at(-1), [2, 0, 140]);
+      view.rerender(render({ rotation: 0, zoom: 1.5 }));
+      view.rerender(render({ rotation: 0, zoom: 1.5 }));
+      assert.deepEqual(readChanges(), [[1.5, 0, 70]]);
+      view.rerender(render({ rotation: 90, zoom: 1.5 }));
+      assert.equal(view.getByTestId("props-zoom-value").textContent, "150%");
+      assert.deepEqual(readChanges(), [[1.5, 90, 0]]);
+
+      // An app that keeps its own zoom hears of each press, and of nothing else.
+      act(() => {
+        view.getByTestId("props-zoom-in").click();
+      });
+      view.rerender(render({ rotation: 90, zoom: 1.5 }));
+      assert.equal(readChanges().length, 1);
+      assert.equal(view.getByTestId("props-zoom-value").textContent, "150%");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("applies limits that change later, and keeps the same part in view on a new stage", () => {
+    const model = new ImageCropperModel(CROP_OPTIONS);
+    model.applyStageMeasure({ width: 400, height: 400 });
+    model.applyZoom(3);
+    model.applyPan(200, -400);
+    model.applyStageMeasure({ width: 200, height: 200 });
+    assert.deepEqual(
+      [model.getState().offsetX, model.getState().offsetY, model.getCropValue().stage],
+      [100, -200, { width: 200, height: 200 }],
+    );
+    model.syncOptions({ ...CROP_OPTIONS, maxZoom: 2 });
+    const { activeZoom, offsetX, offsetY } = model.getState();
+    assert.deepEqual([activeZoom, offsetX, offsetY], [2, 100, -100]);
+    model.syncOptions({ ...CROP_OPTIONS, minZoom: 2.5 });
+    assert.equal(model.getState().activeZoom, 3);
   });
 });

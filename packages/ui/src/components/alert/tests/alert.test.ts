@@ -75,6 +75,35 @@ await describe("Alert", async () => {
     assert.ok(forcedHtml.includes('role="alert"'));
   });
 
+  await it("tells the app once that it is dismissed, also when Enter is pressed twice", () => {
+    let dismissed = 0;
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Alert, {
+          title: "News",
+          dismissible: true,
+          testId: "news",
+          onDismiss: () => {
+            dismissed += 1;
+          },
+        }),
+      ),
+    );
+    try {
+      const button = view.getByTestId("news-dismiss");
+      // It folds away for a moment, in which its button still has the focus.
+      act(() => {
+        button.click();
+        button.click();
+      });
+      assert.equal(dismissed, 1);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("manages details disclosure, dismissal, and tone icons via AlertModel and AlertController", () => {
     const model = new AlertModel(false);
     const controller = new AlertController(model);
@@ -90,5 +119,54 @@ await describe("Alert", async () => {
     assert.equal(controller.getState().detailsOpen, true);
     controller.dismiss();
     assert.equal(controller.getState().dismissed, true);
+  });
+
+  await it("lets its action move below the text", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", typography: { baseSize: 16 } } },
+        createElement(Alert, {
+          title: "Saved",
+          dismissible: true,
+          testId: "alert",
+          action: createElement("button", { "data-testid": "undo" }, "Undo"),
+        }),
+      ),
+    );
+    try {
+      const line = view.getByTestId("undo").parentElement?.parentElement;
+      assert.ok(line !== null && line !== undefined);
+      assert.equal(line.style.flexWrap, "wrap");
+      assert.ok(line.textContent.includes("Saved"));
+      // 8px between the text and the button, whose slot is 7px less high on each side.
+      assert.equal(line.style.rowGap, "15px");
+      assert.ok(!line.contains(view.getByTestId("alert-dismiss")), "stays in its corner");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("puts its action on the line of the title without getting higher", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", typography: { baseSize: 16 } } },
+        createElement(Alert, {
+          title: "Saved",
+          action: createElement("button", { "data-testid": "undo" }, "Undo"),
+        }),
+      ),
+    );
+    try {
+      const slot = view.getByTestId("undo").parentElement;
+      assert.ok(slot !== null);
+      // The slot is as high as a small button (34px), the title's line 20px: both share a middle.
+      assert.equal(slot.style.minHeight, "34px");
+      assert.equal(slot.style.marginBlock, "-7px");
+      assert.equal(slot.style.alignItems, "center");
+    } finally {
+      view.unmount();
+    }
   });
 });

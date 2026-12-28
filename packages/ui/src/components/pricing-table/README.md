@@ -25,7 +25,7 @@ export function Example() {
 | `billingCycle`         | `PricingBillingCycle`                                                 | `undefined`       | Configures billing cycle behavior                                        |
 | `defaultBillingCycle`  | `PricingBillingCycle`                                                 | `undefined`       | Initial uncontrolled billing cycle                                       |
 | `currency`             | `string`                                                              | `"USD"`           | Configures currency behavior                                             |
-| `locale`               | `string`                                                              | `"en-US"`         | BCP 47 locale tag overriding the active i18n provider locale             |
+| `locale`               | `string`                                                              | `i18nLocale`      | BCP 47 locale tag overriding the active i18n provider locale             |
 | `annualSavingsLabel`   | `string`                                                              | `undefined`       | Configures annual savings label behavior                                 |
 | `onBillingCycleChange` | `((cycle: PricingBillingCycle) => void)`                              | `undefined`       | Callback invoked on billing cycle change                                 |
 | `onSelectTier`         | `\| ((tier: PricingTier, billingCycle: PricingBillingCycle) => void)` | `undefined`       | Callback invoked on select tier                                          |
@@ -38,7 +38,7 @@ _Source: `packages/ui/src/components/pricing-table/types/pricing_table_props.ts`
 
 ## Responsibilities
 
-- **Architecture and state:** Separates state in `PricingTableModel`, `PricingTierCardModel`, behavior in `PricingTableController`, `PricingTierCardController`, and style resolution in `PricingTableStyleResolver`, `PricingTierCardStyleResolver` under unidirectional `MVC` layer rules.
+- **Architecture and state:** Separates state in `PricingTableModel`, behavior in `PricingTableController`, `PricingTierCardController`, and style resolution in `PricingTableStyleResolver`, `PricingTierCardStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.interaction.focusRing`, `config.interaction.hover`, `config.interaction.press`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.roles` from the active `VolouxProvider` context.
 - **Accessibility and keyboard support:** Automatically exposes `role="group"`, `role="radio"`, `role="radiogroup"`, `role="region"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

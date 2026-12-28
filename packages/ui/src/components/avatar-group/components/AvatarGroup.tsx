@@ -3,8 +3,16 @@ import { useCallback, useMemo, useRef } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive, useOutsidePress } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
+import { AnchoredPanel, ComponentTokenOverrideResolver } from "../../../shared/index.js";
 import { Avatar } from "../../avatar/index.js";
 import { AvatarGroupController } from "../controllers/avatar_group_controller.js";
 import { AvatarGroupStyleResolver } from "../styles/avatar_group_style_resolver.js";
@@ -23,7 +31,7 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const resolvedShape = shape ?? config.defaults.avatar.shape;
-  const rtl = config.layout.direction === "rtl";
+  const rtl = useVolouxContext().direction === "rtl";
 
   const [state, controller] = useMvcController<AvatarGroupState, AvatarGroupController>(
     () =>
@@ -59,6 +67,14 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
   }, [controller]);
 
   useOutsidePress(containerRef, closePopover, state.popoverOpen);
+
+  const popoverPosition = useAnchoredPanel({
+    anchorRef: containerRef,
+    open: state.popoverOpen,
+    align: "start",
+    offset: tokens.spacing["2"] ?? 8,
+    zIndex: config.layout.zIndex.popover,
+  });
 
   const setMergedRef = useCallback(
     (node: unknown): void => {
@@ -129,52 +145,62 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
           testId={testId !== undefined ? `${testId}-overflow` : undefined}
           type="button"
         >
-          <TextPrimitive as="span" style={styles.overflowTextStyle}>
+          <TextPrimitive as="span" dir="ltr" style={styles.overflowTextStyle}>
             {`+${String(state.overflowCount)}`}
           </TextPrimitive>
         </PressablePrimitive>
       ) : null}
 
       {state.popoverOpen && state.overflowCount > 0 ? (
-        <SurfaceFrame
-          ariaLabel={`Members (${String(items.length)})`}
-          radius={tokens.radii.md}
-          role="dialog"
-          style={styles.popoverStyle}
-          testID={testId !== undefined ? `${testId}-popover` : undefined}
-          tier="floating"
-        >
-          <TextPrimitive as="span" style={styles.popoverTitleStyle}>
-            {`Members (${String(items.length)})`}
-          </TextPrimitive>
-          {items.map((item) => (
-            <Box
-              key={item.id}
-              style={styles.memberRowStyle}
-              testId={testId !== undefined ? `${testId}-member-${item.id}` : undefined}
-            >
-              <Avatar
-                ariaLabel={item.presence !== undefined ? `Status: ${item.presence}` : undefined}
-                decorative={item.presence === undefined}
-                name={item.name}
-                presence={item.presence}
-                shape={state.resolvedShape}
-                size="xs"
-                src={item.src}
-              />
-              <Box style={styles.memberInfoStyle}>
-                <TextPrimitive as="span" style={styles.memberNameStyle}>
-                  {item.name}
-                </TextPrimitive>
-                {item.roleLabel !== undefined ? (
-                  <TextPrimitive as="span" style={styles.memberRoleStyle}>
-                    {item.roleLabel}
+        <AnchoredPanel onRequestClose={closePopover} position={popoverPosition}>
+          <SurfaceFrame
+            ariaLabel={`Members (${String(items.length)})`}
+            radius={ComponentTokenOverrideResolver.resolveRadius(
+              tokens,
+              "popoverRadius",
+              tokens.radii.md,
+            )}
+            role="dialog"
+            style={{
+              ...styles.popoverStyle,
+              maxHeight: popoverPosition.maxHeight,
+              transformOrigin: popoverPosition.transformOrigin,
+            }}
+            testID={testId !== undefined ? `${testId}-popover` : undefined}
+            tier="floating"
+          >
+            <TextPrimitive as="span" style={styles.popoverTitleStyle}>
+              {`Members (${String(items.length)})`}
+            </TextPrimitive>
+            {items.map((item) => (
+              <Box
+                key={item.id}
+                style={styles.memberRowStyle}
+                testId={testId !== undefined ? `${testId}-member-${item.id}` : undefined}
+              >
+                <Avatar
+                  ariaLabel={item.presence !== undefined ? `Status: ${item.presence}` : undefined}
+                  decorative={item.presence === undefined}
+                  name={item.name}
+                  presence={item.presence}
+                  shape={state.resolvedShape}
+                  size="xs"
+                  src={item.src}
+                />
+                <Box style={styles.memberInfoStyle}>
+                  <TextPrimitive as="span" style={styles.memberNameStyle}>
+                    {item.name}
                   </TextPrimitive>
-                ) : null}
+                  {item.roleLabel !== undefined ? (
+                    <TextPrimitive as="span" style={styles.memberRoleStyle}>
+                      {item.roleLabel}
+                    </TextPrimitive>
+                  ) : null}
+                </Box>
               </Box>
-            </Box>
-          ))}
-        </SurfaceFrame>
+            ))}
+          </SurfaceFrame>
+        </AnchoredPanel>
       ) : null}
     </Box>
   );

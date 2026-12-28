@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, NodeBoundsReader } from "@voloux/ui/core";
 
 import { mapSurfaceDefaults } from "../constants/map_surface_defaults.js";
 import { MapSurfaceModel } from "../models/map_surface_model.js";
@@ -9,14 +9,13 @@ import type { HapticEvent } from "@voloux/ui/motion";
 import type { MapCoordinate } from "../types/map_coordinate.js";
 import type { MapKeyEvent } from "../types/map_key_event.js";
 import type { MapMarker } from "../types/map_marker.js";
-import type { MapRectProvider } from "../types/map_rect_provider.js";
 import type { MapSurfaceOptions } from "../types/map_surface_options.js";
 import type { MapSurfaceState } from "../types/map_surface_state.js";
 import type { MapWheelEvent } from "../types/map_wheel_event.js";
 
 export class MapSurfaceController extends BaseController<MapSurfaceState, MapSurfaceModel> {
   #wheelDelta = 0;
-  #viewportNode: MapRectProvider | null = null;
+  #viewportNode: unknown = null;
 
   constructor(modelOrOptions?: MapSurfaceModel | MapSurfaceOptions) {
     super(
@@ -26,21 +25,12 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
     );
   }
 
-  static #isRectProvider(node: unknown): node is MapRectProvider {
-    return (
-      typeof node === "object" &&
-      node !== null &&
-      "getBoundingClientRect" in node &&
-      typeof node.getBoundingClientRect === "function"
-    );
-  }
-
   syncOptions(options: MapSurfaceOptions): void {
     this.model.syncOptions(options);
   }
 
   setViewportNode(node: unknown): void {
-    this.#viewportNode = MapSurfaceController.#isRectProvider(node) ? node : null;
+    this.#viewportNode = node;
   }
 
   handleViewportMeasure(rect: BoundingRect): void {
@@ -50,8 +40,21 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
   }
 
   commitCenter(next: MapCoordinate, onCenterChange?: (center: MapCoordinate) => void): void {
+    const { viewCenter } = this.getState();
     const clamped = this.model.commitCenter(next);
-    onCenterChange?.(clamped);
+    if (clamped.lat !== viewCenter.lat || clamped.lng !== viewCenter.lng) {
+      onCenterChange?.(clamped);
+    }
+  }
+
+  #reportZoom(
+    previousZoom: number,
+    nextZoom: number,
+    onZoomChange: ((zoom: number) => void) | undefined,
+  ): void {
+    if (nextZoom !== previousZoom) {
+      onZoomChange?.(nextZoom);
+    }
   }
 
   updateZoom(
@@ -59,9 +62,10 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
     onZoomChange?: (zoom: number) => void,
     onHaptic?: (event: HapticEvent) => void,
   ): void {
+    const { activeZoom } = this.getState();
     const { clamped, hitBoundary } = this.model.updateZoom(nextZoom);
     onHaptic?.(hitBoundary ? "boundary" : "selection");
-    onZoomChange?.(clamped);
+    this.#reportZoom(activeZoom, clamped, onZoomChange);
   }
 
   handleSelectMarker(
@@ -90,25 +94,61 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
     readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
   }): void {
     callbacks.onHaptic?.("snap");
-    const result = this.model.recenter();
-    callbacks.onCenterChange?.(result.center);
-    callbacks.onZoomChange?.(result.zoom);
+    const { activeZoom, viewCenter } = this.getState();
+    const { center, zoom } = this.model.recenter();
+    if (center.lat !== viewCenter.lat || center.lng !== viewCenter.lng) {
+      callbacks.onCenterChange?.(center);
+    }
+    this.#reportZoom(activeZoom, zoom, callbacks.onZoomChange);
   }
 
   handlePinchScaleChange(nextScale: number, onZoomChange?: (zoom: number) => void): void {
-    const clamped = this.model.applyPinchScale(nextScale);
-    onZoomChange?.(clamped);
+    const { activeZoom } = this.getState();
+    this.#reportZoom(activeZoom, this.model.applyPinchScale(nextScale), onZoomChange);
   }
 
+  snapPinchScale(scale: number): number {
+    return this.model.snapPinchScale(scale);
+  }
+
+  /** Moves the map to a place that belongs to `scale`, which an app may not have applied yet. */
   handlePinchPanChange(
     nextPanX: number,
     nextPanY: number,
     onCenterChange?: (center: MapCoordinate) => void,
+    scale?: number,
   ): void {
     const state = this.getState();
-    const nextLng = state.panOrigin.lng - (nextPanX / Math.max(1, state.width)) * state.lngSpan;
-    const nextLat = state.panOrigin.lat + (nextPanY / Math.max(1, state.height)) * state.latSpan;
+    const { lngSpan, latSpan } = MapSurfaceModel.resolveSpan(
+      state.minZoom + Math.log2(scale ?? state.zoomScaleValue),
+    );
+    const nextLng = state.panOrigin.lng - (nextPanX / Math.max(1, state.width)) * lngSpan;
+    const nextLat = state.panOrigin.lat + (nextPanY / Math.max(1, state.height)) * latSpan;
     this.commitCenter({ lat: nextLat, lng: nextLng }, onCenterChange);
+  }
+
+  /** Moves the map so that a place in the window shows the same spot at another zoom. */
+  #centerAround(
+    point: { readonly clientX: number; readonly clientY: number },
+    nextZoom: number,
+    onCenterChange?: (center: MapCoordinate) => void,
+  ): void {
+    const rect = NodeBoundsReader.read(this.#viewportNode);
+    if (rect === null || rect.width <= 0 || rect.height <= 0) {
+      return;
+    }
+    const { activeZoom, viewCenter } = this.getState();
+    const span = MapSurfaceModel.resolveSpan(activeZoom);
+    const nextSpan = MapSurfaceModel.resolveSpan(nextZoom);
+    const relX = (point.clientX - rect.left) / rect.width - 0.5;
+    const relY = (point.clientY - rect.top) / rect.height - 0.5;
+    this.commitCenter(
+      {
+        lat: viewCenter.lat - relY * (span.latSpan - nextSpan.latSpan),
+        lng: viewCenter.lng + relX * (span.lngSpan - nextSpan.lngSpan),
+      },
+      onCenterChange,
+    );
   }
 
   handleDoubleTapMap(
@@ -121,20 +161,9 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
   ): void {
     const state = this.getState();
     const nextZoom = Math.min(state.maxZoom, state.activeZoom + 1);
-    const rect = this.#viewportNode?.getBoundingClientRect();
-    if (rect !== undefined && rect.width > 0 && rect.height > 0) {
-      const relX = (clientX - rect.left) / rect.width - 0.5;
-      const relY = (clientY - rect.top) / rect.height - 0.5;
-      this.commitCenter(
-        {
-          lat: state.viewCenter.lat - relY * state.latSpan * 0.5,
-          lng: state.viewCenter.lng + relX * state.lngSpan * 0.5,
-        },
-        callbacks.onCenterChange,
-      );
-    }
+    this.#centerAround({ clientX, clientY }, nextZoom, callbacks.onCenterChange);
     const { clamped } = this.model.updateZoom(nextZoom);
-    callbacks.onZoomChange?.(clamped);
+    this.#reportZoom(state.activeZoom, clamped, callbacks.onZoomChange);
   }
 
   handleKeyDown(
@@ -203,6 +232,7 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
   handleWheel(
     event: MapWheelEvent,
     callbacks: {
+      readonly onCenterChange?: ((center: MapCoordinate) => void) | undefined;
       readonly onZoomChange?: ((zoom: number) => void) | undefined;
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
@@ -226,7 +256,15 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
     }
     const direction = this.#wheelDelta < 0 ? 1 : -1;
     this.#wheelDelta = 0;
-    this.updateZoom(state.activeZoom + direction, callbacks.onZoomChange, callbacks.onHaptic);
+    const nextZoom = state.activeZoom + direction;
+    if (event.clientX !== undefined && event.clientY !== undefined) {
+      this.#centerAround(
+        { clientX: event.clientX, clientY: event.clientY },
+        Math.max(state.minZoom, Math.min(state.maxZoom, nextZoom)),
+        callbacks.onCenterChange,
+      );
+    }
+    this.updateZoom(nextZoom, callbacks.onZoomChange, callbacks.onHaptic);
   }
 
   handleViewportFocus(event: unknown, showRing: boolean): void {

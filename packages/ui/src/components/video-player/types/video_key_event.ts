@@ -1,5 +1,6 @@
 export interface VideoKeyEvent {
   readonly key: string;
+  readonly code?: string | undefined;
   readonly defaultPrevented?: boolean | undefined;
   readonly metaKey?: boolean | undefined;
   readonly ctrlKey?: boolean | undefined;

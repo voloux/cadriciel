@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { DomTestController } from "@voloux/test-utils";
+
 import {
   InputModalityController,
   InteractionController,
@@ -44,6 +46,12 @@ await describe("@voloux/ui/core/interaction", async () => {
 
     machine.send({ type: "SET_DISABLED", value: true });
     assert.equal(machine.getState().visualState, "disabled");
+
+    // Controls that stay focusable while disabled still have to show where the focus is.
+    machine.send({ type: "BLUR" });
+    machine.send({ type: "FOCUS", visible: true });
+    assert.equal(machine.getState().focusVisible, true);
+    assert.equal(machine.getState().visualState, "disabled");
   });
 
   await it("tracks shared input modality, focus-visible policy, and synthetic touch-mouse suppression", () => {
@@ -67,5 +75,51 @@ await describe("@voloux/ui/core/interaction", async () => {
 
     unsubscribe();
     InputModalityController.resetForTests("keyboard");
+  });
+
+  await it("tells a mouse that moves from content that scrolls under it while the keyboard is used", () => {
+    const env = DomTestController.createDomEnv();
+    const detach = InputModalityController.attach();
+    try {
+      InputModalityController.resetForTests("pointer");
+      assert.equal(InputModalityController.trackPointer({ clientX: 40, clientY: 60 }), true);
+      assert.equal(InputModalityController.isKeyboardActive(), false);
+
+      DomTestController.dispatchKey(env.document.body, "ArrowDown");
+      assert.equal(InputModalityController.isKeyboardActive(), true);
+      // The row under the resting mouse changes, and the browser reports that it was entered.
+      assert.equal(InputModalityController.trackPointer({ clientX: 40, clientY: 60 }), false);
+      assert.equal(InputModalityController.isKeyboardActive(), true);
+
+      assert.equal(InputModalityController.trackPointer({ clientX: 41, clientY: 60 }), true);
+      assert.equal(InputModalityController.isKeyboardActive(), false);
+    } finally {
+      detach();
+      InputModalityController.resetForTests("keyboard");
+      env.dispose();
+    }
+  });
+
+  await it("measures how far the pointer has been from its last press", () => {
+    const env = DomTestController.createDomEnv();
+    const detach = InputModalityController.attach();
+    const send = (type: string, clientX: number, clientY: number): number => {
+      env.document.body.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, clientX, clientY, pointerId: 1 }),
+      );
+      return InputModalityController.getPressDistance();
+    };
+    try {
+      InputModalityController.resetForTests("pointer");
+      assert.equal(send("pointermove", 500, 0), 0, "nothing was pressed yet");
+      assert.equal(send("pointerdown", 100, 100), 0);
+      assert.equal(send("pointermove", 103, 104), 5);
+      assert.equal(send("pointermove", 100, 100), 5, "it has been there");
+      assert.equal(send("pointerdown", 100, 100), 0);
+    } finally {
+      detach();
+      InputModalityController.resetForTests("keyboard");
+      env.dispose();
+    }
   });
 });

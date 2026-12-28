@@ -2,7 +2,8 @@ import { useCallback, useRef, useState } from "react";
 
 import { useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { useVolouxConfig } from "@voloux/ui/surface";
+import { useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { FontWeightStyleResolver } from "../../../shared/index.js";
@@ -14,6 +15,7 @@ import type { TimePeriodSwitchProps } from "../types/time_period_switch_props.js
 export function TimePeriodSwitch(props: TimePeriodSwitchProps): ReactElement {
   const {
     isPm,
+    labels,
     disabled,
     activeBackgroundColor,
     activeColor,
@@ -27,6 +29,7 @@ export function TimePeriodSwitch(props: TimePeriodSwitchProps): ReactElement {
     onSelectPeriod,
   } = props;
 
+  const tokens = useVolouxTokens();
   const semiboldWeight = FontWeightStyleResolver.resolve(
     useVolouxConfig().typography.weights.semibold,
   );
@@ -55,7 +58,7 @@ export function TimePeriodSwitch(props: TimePeriodSwitchProps): ReactElement {
 
   return (
     <Box
-      ariaLabel="Period AM or PM"
+      ariaLabel={`Period ${labels.AM} or ${labels.PM}`}
       onLostPointerCapture={periodSwipe.handlers.onLostPointerCapture}
       onPointerCancel={periodSwipe.handlers.onPointerCancel}
       onPointerDown={periodSwipe.handlers.onPointerDown}
@@ -73,10 +76,11 @@ export function TimePeriodSwitch(props: TimePeriodSwitchProps): ReactElement {
         padding: 2,
         borderRadius,
         backgroundColor: trackBackgroundColor,
-        height: 36,
+        height: TextScaleResolver.resolveRoom(tokens, 36),
         boxSizing: "border-box",
-        touchAction: disabled ? undefined : "pan-y",
+        touchAction: periodSwipe.touchAction,
       }}
+      swipeDirections={periodSwipe.swipeDirections}
       testId={testId}
     >
       {indicator.ready && indicator.rect !== null ? (
@@ -99,17 +103,17 @@ export function TimePeriodSwitch(props: TimePeriodSwitchProps): ReactElement {
           }}
         />
       ) : null}
-      {(["AM", "PM"] as const).map((periodLabel) => {
-        const optionIsPm = periodLabel === "PM";
+      {(["AM", "PM"] as const).map((period) => {
+        const optionIsPm = period === "PM";
         const isSelected = optionIsPm === isPm;
         return (
           <PressablePrimitive
-            ariaLabel={`Select ${periodLabel}`}
+            ariaLabel={`Select ${labels[period]}`}
             ariaPressed={isSelected}
             disabled={disabled}
-            key={periodLabel}
+            key={period}
             onPress={() => {
-              handleSelectPeriod(periodLabel);
+              handleSelectPeriod(period);
             }}
             ref={(el) => {
               if (isSelected && el !== activeEl) {
@@ -122,8 +126,8 @@ export function TimePeriodSwitch(props: TimePeriodSwitchProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              minWidth: 32,
-              height: 32,
+              minWidth: TextScaleResolver.resolveRoom(tokens, 32),
+              height: TextScaleResolver.resolveRoom(tokens, 32),
               paddingInline,
               borderRadius: Math.max(0, borderRadius - 2),
               borderWidth: 0,
@@ -133,15 +137,16 @@ export function TimePeriodSwitch(props: TimePeriodSwitchProps): ReactElement {
               fontSize,
               fontWeight: semiboldWeight,
               letterSpacing: "0.06em",
+              whiteSpace: "nowrap",
               cursor: disabled ? "not-allowed" : "pointer",
               transition: reducedMotion
                 ? undefined
                 : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
             }}
-            testId={testId !== undefined ? `${testId}-${periodLabel.toLowerCase()}` : undefined}
+            testId={testId !== undefined ? `${testId}-${period.toLowerCase()}` : undefined}
             type="button"
           >
-            <TextPrimitive as="span">{periodLabel}</TextPrimitive>
+            <TextPrimitive as="span">{labels[period]}</TextPrimitive>
           </PressablePrimitive>
         );
       })}

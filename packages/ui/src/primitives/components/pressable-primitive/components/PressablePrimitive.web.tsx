@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 
-import { InputModalityController, useMvcController } from "@voloux/ui/core";
+import { InputModalityController, NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { VolouxContext } from "@voloux/ui/surface";
 
 import { SlotPrimitive } from "../../slot-primitive/components/SlotPrimitive.web.js";
@@ -16,6 +16,7 @@ import type {
 } from "react";
 
 import type { PressablePrimitiveProps } from "../types/pressable_primitive_props.js";
+import type { PressablePrimitiveState } from "../types/pressable_primitive_state.js";
 
 export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement {
   const {
@@ -32,12 +33,14 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     expandHitTarget,
     role,
     ariaLabel,
+    ariaLabelledBy,
     ariaPressed,
     ariaExpanded,
     ariaSelected,
     ariaChecked,
     ariaHasPopup,
     ariaControls,
+    ariaActiveDescendant,
     ariaDescribedBy,
     ariaErrorMessage,
     ariaInvalid,
@@ -49,8 +52,10 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     dataAttributes,
     translate,
     render,
+    passive,
     testId,
     suppressDefaultFocusRing,
+    focusRing = "outside",
     style,
     onPress,
     onPressIn,
@@ -70,13 +75,19 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     volouxCtx?.config.interaction.press.touchSyntheticMouseDelayMs ?? 500;
   const focusVisibility = volouxCtx?.config.interaction.focusRing.visibility ?? "keyboard-only";
 
-  const isNativeDisabled = disabled === true && accessibleDisabled !== true;
-  const isAccessibleDisabled = accessibleDisabled === true || ariaDisabled === true;
+  const [{ hasKeyboardFocus }, controller] = useMvcController<
+    PressablePrimitiveState,
+    PressablePrimitiveController
+  >(() => new PressablePrimitiveController());
+  // Browsers take the focus from a button that is disabled, so that the next key reaches nothing.
+  // One that disables itself, such as "Next page" on the last page, keeps it until the user leaves.
+  const isFocusKept = disabled === true && accessibleDisabled !== true && hasKeyboardFocus;
+  const isNativeDisabled = disabled === true && accessibleDisabled !== true && !hasKeyboardFocus;
+  const isAccessibleDisabled = accessibleDisabled === true || ariaDisabled === true || isFocusKept;
   const isEffectivelyDisabled = PressablePrimitiveController.isEffectivelyDisabled(
     disabled,
     isAccessibleDisabled,
   );
-  const [, controller] = useMvcController(() => new PressablePrimitiveController());
   const nodeRef = useRef<HTMLElement | null>(null);
   const pressOriginRef = useRef<{
     readonly x: number;
@@ -84,6 +95,9 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     readonly pointerType: string;
   } | null>(null);
   const cancelledByDragRef = useRef(false);
+  /** Whether the next click ends a press that has started on this element. */
+  const hasStartedPressRef = useRef(false);
+  const isUnderRestingPointerRef = useRef(false);
   const dragCancelResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -110,6 +124,11 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
 
   const handleClick = useCallback(
     (event: MouseEvent<HTMLElement>): void => {
+      if (NestedEventGuard.isFromControl(event)) {
+        return;
+      }
+      const hasStartedPress = hasStartedPressRef.current;
+      hasStartedPressRef.current = false;
       if (isEffectivelyDisabled) {
         event.preventDefault();
         return;
@@ -120,17 +139,26 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
           dragCancelResetTimerRef.current = null;
         }
         cancelledByDragRef.current = false;
-        event.preventDefault();
-        return;
+        // A drag released outside the element never produces a click, so the flag can outlive it.
+        // Keyboard and screen-reader activation (`detail` 0) is never part of a drag.
+        if (event.detail > 0) {
+          event.preventDefault();
+          return;
+        }
       }
+      // When a finger presses something that disappears at once, such as a backdrop, the browser
+      // clicks what lies behind it.
       if (
         event.detail > 0 &&
+        !hasStartedPress &&
         InputModalityController.isSyntheticMouseEvent(syntheticMouseDelayMs)
       ) {
         event.preventDefault();
         return;
       }
-      if (controller.consumeLongPressFired()) {
+      // No click follows a long press that is released beside the element. The next one is meant
+      // when it comes from a screen reader.
+      if (controller.consumeLongPressFired() && event.detail > 0) {
         return;
       }
       onPress?.();
@@ -141,6 +169,11 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
   const handlePointerDown = useCallback(
     (event: PointerEvent<HTMLElement>): void => {
       if (isEffectivelyDisabled) {
+        return;
+      }
+      if (NestedEventGuard.isFromControl(event)) {
+        // Browsers click the element around both when such a press ends beside the control.
+        cancelledByDragRef.current = true;
         return;
       }
       // Only the primary button presses. A right/middle click opens a native menu that swallows
@@ -159,6 +192,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
         dragCancelResetTimerRef.current = null;
       }
       cancelledByDragRef.current = false;
+      hasStartedPressRef.current = true;
       pressOriginRef.current = {
         x: event.clientX,
         y: event.clientY,
@@ -174,6 +208,10 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
 
   const handlePointerMove = useCallback(
     (event: PointerEvent<HTMLElement>): void => {
+      if (isUnderRestingPointerRef.current) {
+        isUnderRestingPointerRef.current = false;
+        onHoverIn?.();
+      }
       const origin = pressOriginRef.current;
       if (origin === null || dragSlopPx <= 0) {
         return;
@@ -183,13 +221,14 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       if (Math.hypot(dx, dy) > dragSlopPx) {
         pressOriginRef.current = null;
         cancelledByDragRef.current = true;
+        hasStartedPressRef.current = false;
         if (nodeRef.current !== null) {
           delete nodeRef.current.dataset.pressed;
         }
         controller.endPress(isEffectivelyDisabled, onPressOut);
       }
     },
-    [controller, dragSlopPx, isEffectivelyDisabled, onPressOut],
+    [controller, dragSlopPx, isEffectivelyDisabled, onHoverIn, onPressOut],
   );
 
   const handlePointerUp = useCallback(
@@ -217,6 +256,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
 
   const handlePointerCancel = useCallback((): void => {
     pressOriginRef.current = null;
+    hasStartedPressRef.current = false;
     if (cancelledByDragRef.current) {
       if (dragCancelResetTimerRef.current !== null) {
         clearTimeout(dragCancelResetTimerRef.current);
@@ -232,12 +272,24 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     controller.endPress(isEffectivelyDisabled, onPressOut);
   }, [controller, isEffectivelyDisabled, onPressOut]);
 
+  const handleContextMenu = useCallback((): void => {
+    // A click with Ctrl on a Mac is a press of the primary button, but its release goes to the
+    // menu. A finger that is held down stays on the element.
+    if (pressOriginRef.current?.pointerType === "mouse") {
+      handlePointerCancel();
+    }
+  }, [handlePointerCancel]);
+
   const handlePointerEnter = useCallback(
     (event: PointerEvent<HTMLElement>): void => {
       if (event.pointerType === "touch") {
         return;
       }
-      onHoverIn?.();
+      // A row that the keyboard scrolls under a resting mouse is hovered once the mouse moves.
+      isUnderRestingPointerRef.current = !InputModalityController.trackPointer(event);
+      if (!isUnderRestingPointerRef.current) {
+        onHoverIn?.();
+      }
     },
     [onHoverIn],
   );
@@ -251,13 +303,18 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       if (nodeRef.current !== null) {
         delete nodeRef.current.dataset.pressed;
       }
-      controller.leavePress(isEffectivelyDisabled, onPressOut, onHoverOut);
+      const wasHovered = !isUnderRestingPointerRef.current;
+      isUnderRestingPointerRef.current = false;
+      controller.leavePress(isEffectivelyDisabled, onPressOut, wasHovered ? onHoverOut : undefined);
     },
     [controller, isEffectivelyDisabled, onHoverOut, onPressOut],
   );
 
   const handleFocus = useCallback(
     (event: FocusEvent<HTMLElement>): void => {
+      if (event.target !== event.currentTarget) {
+        return;
+      }
       const showRing =
         focusVisibility === "always" ||
         InputModalityController.shouldShowFocusVisible(event.target);
@@ -268,21 +325,39 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
           delete nodeRef.current.dataset.focusVisible;
         }
       }
+      controller.setKeyboardFocus(
+        InputModalityController.getModality() !== "pointer",
+        isEffectivelyDisabled,
+      );
       onFocus?.();
     },
-    [focusVisibility, onFocus],
+    [controller, focusVisibility, isEffectivelyDisabled, onFocus],
   );
 
-  const handleBlur = useCallback((): void => {
-    if (nodeRef.current !== null) {
-      delete nodeRef.current.dataset.focusVisible;
-    }
-    onBlur?.();
-  }, [onBlur]);
+  const handleBlur = useCallback(
+    (event: FocusEvent<HTMLElement>): void => {
+      if (event.target !== event.currentTarget) {
+        return;
+      }
+      if (nodeRef.current !== null) {
+        delete nodeRef.current.dataset.focusVisible;
+      }
+      controller.setKeyboardFocus(false, isEffectivelyDisabled);
+      onBlur?.();
+    },
+    [controller, isEffectivelyDisabled, onBlur],
+  );
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLElement>): void => {
-      onKeyDown?.(event);
+      // Something inside of the element has the focus, such as a link in the label of a check box.
+      if (event.target !== event.currentTarget) {
+        return;
+      }
+      controller.setKeyboardFocus(true, isEffectivelyDisabled);
+      if (!isFocusKept) {
+        onKeyDown?.(event);
+      }
       if (isEffectivelyDisabled) {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
@@ -316,13 +391,20 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
         }
       }
     },
-    [onKeyDown, isEffectivelyDisabled, href, onPress, type],
+    [controller, onKeyDown, isEffectivelyDisabled, isFocusKept, href, onPress, type],
   );
 
   const safeHref = PressablePrimitiveController.sanitizeHref(href);
-  const showDefaultFocusRing = suppressDefaultFocusRing !== true && style?.outline === undefined;
+  const showDefaultFocusRing =
+    suppressDefaultFocusRing !== true &&
+    style?.outline === undefined &&
+    style?.outlineStyle === undefined;
   const isLink = href !== undefined;
-  const shouldExpandHitTarget = expandHitTarget === true || hitSlop !== undefined;
+  // Safari focuses a button or link that is clicked, and stops there with Tab, only when it has a
+  // tab index. So does every browser with a link whose address is gone because it is disabled.
+  // An app's own element stays as it is, since it may be a label.
+  const ownTabIndex = tabIndex ?? (render === undefined || isLink ? 0 : undefined);
+  const hitExpansion = PressablePrimitiveController.resolveHitExpansion(expandHitTarget, hitSlop);
 
   const computedStyle: CSSProperties = useMemo(
     () =>
@@ -341,13 +423,27 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     ...dataAttributes,
     "data-disabled": isEffectivelyDisabled ? "true" : undefined,
     "data-testid": testId,
-    "data-vx-hit-expand": shouldExpandHitTarget ? "true" : undefined,
+    "data-vx-focus-ring": showDefaultFocusRing ? focusRing : undefined,
+    "data-vx-hit-expand": hitExpansion,
     "data-vx-pressable": showDefaultFocusRing ? "true" : undefined,
   };
+
+  if (passive === true) {
+    return (
+      <SlotPrimitive
+        ref={assignRef}
+        render={render ?? <span />}
+        slotProps={{ style: PressablePrimitiveController.PASSIVE_STYLE }}
+      >
+        {children}
+      </SlotPrimitive>
+    );
+  }
 
   if (render !== undefined) {
     const slotProps: Record<string, unknown> = {
       ...commonDataProps,
+      "aria-activedescendant": ariaActiveDescendant,
       "aria-busy": ariaBusy === true ? true : undefined,
       "aria-checked": ariaChecked,
       "aria-controls": ariaControls,
@@ -358,6 +454,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       "aria-expanded": ariaExpanded,
       "aria-haspopup": ariaHasPopup,
       "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
       "aria-pressed": ariaPressed,
       "aria-selected": ariaSelected,
       className,
@@ -365,6 +462,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       id,
       onBlur: handleBlur,
       onClick: handleClick,
+      onContextMenu: handleContextMenu,
       onFocus: handleFocus,
       onKeyDown: handleKeyDown,
       onPointerCancel: handlePointerCancel,
@@ -376,7 +474,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       rel: isLink ? computedRel : undefined,
       role,
       style: computedStyle,
-      tabIndex: isNativeDisabled ? -1 : tabIndex,
+      tabIndex: isNativeDisabled ? -1 : ownTabIndex,
       target: isLink ? target : undefined,
       translate,
     };
@@ -402,6 +500,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
         aria-haspopup={ariaHasPopup}
         aria-invalid={ariaInvalid === true ? true : undefined}
         aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
         aria-pressed={ariaPressed}
         aria-required={ariaRequired === true ? true : undefined}
         aria-selected={ariaSelected}
@@ -410,6 +509,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
         id={id}
         onBlur={handleBlur}
         onClick={handleClick}
+        onContextMenu={handleContextMenu}
         onFocus={handleFocus}
         onKeyDown={handleKeyDown}
         onPointerCancel={handlePointerCancel}
@@ -422,7 +522,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
         rel={computedRel}
         role={role}
         style={computedStyle}
-        tabIndex={isNativeDisabled ? -1 : tabIndex}
+        tabIndex={isNativeDisabled ? -1 : ownTabIndex}
         target={target}
         translate={translate}
       >
@@ -433,6 +533,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
 
   const sharedButtonProps = {
     ...commonDataProps,
+    "aria-activedescendant": ariaActiveDescendant,
     "aria-busy": ariaBusy === true ? true : undefined,
     "aria-checked": ariaChecked,
     "aria-controls": ariaControls,
@@ -444,6 +545,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     "aria-haspopup": ariaHasPopup,
     "aria-invalid": ariaInvalid === true ? true : undefined,
     "aria-label": ariaLabel,
+    "aria-labelledby": ariaLabelledBy,
     "aria-pressed": ariaPressed,
     "aria-required": ariaRequired === true ? true : undefined,
     "aria-selected": ariaSelected,
@@ -452,6 +554,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     id,
     onBlur: handleBlur,
     onClick: handleClick,
+    onContextMenu: handleContextMenu,
     onFocus: handleFocus,
     onKeyDown: handleKeyDown,
     onPointerCancel: handlePointerCancel,
@@ -462,7 +565,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     onPointerUp: handlePointerUp,
     role,
     style: computedStyle,
-    tabIndex,
+    tabIndex: isNativeDisabled ? tabIndex : ownTabIndex,
     translate,
   };
 

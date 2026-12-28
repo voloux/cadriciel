@@ -2,8 +2,10 @@ export { FileUpload } from "./components/FileUpload.js";
 export { FileUploadRow } from "./components/FileUploadRow.js";
 export { FileUploadController } from "./controllers/file_upload_controller.js";
 export { FileUploadModel } from "./models/file_upload_model.js";
+export { createFileCandidate } from "./utils/create_file_candidate.js";
 export { extractPastedFileCandidates } from "./utils/extract_pasted_file_candidates.js";
 export { formatFileSize } from "./utils/format_file_size.js";
+export { isBrowserFile } from "./utils/is_browser_file.js";
 export { reorderFileItems } from "./utils/reorder_file_items.js";
 export { validateFileCandidates } from "./utils/validate_file_candidates.js";
 

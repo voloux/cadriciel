@@ -14,6 +14,8 @@ import {
 } from "../../../../dist/components/aspect-ratio/index.js";
 import { Surface } from "../../../../dist/components/surface/index.js";
 
+import type { AspectRatioProps } from "../../../../dist/components/aspect-ratio/index.js";
+
 await describe("AspectRatio", async () => {
   await it("locks aspect ratio with safe overflow clipping and token radius", () => {
     const view = DomTestController.renderWeb(
@@ -35,6 +37,44 @@ await describe("AspectRatio", async () => {
       assert.ok(el.style.borderRadius.length > 0);
     } finally {
       view.unmount();
+    }
+  });
+
+  await it("gives the content a box that fills the frame exactly", () => {
+    const cases: ReadonlyArray<{ props: AspectRatioProps; isInFrame: boolean }> = [
+      { props: {}, isInFrame: false },
+      { props: { style: { width: 320, borderWidth: 1, padding: 8 } }, isInFrame: false },
+      // An app that lays out the content itself, or lets it grow the frame, needs it in the frame.
+      { props: { style: { display: "flex", alignItems: "center" } }, isInFrame: true },
+      { props: { style: { gap: 8 } }, isInFrame: true },
+      { props: { overflow: "visible" }, isInFrame: true },
+      { props: { as: "figure" }, isInFrame: true },
+    ];
+    for (const { props, isInFrame } of cases) {
+      const view = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          null,
+          createElement(
+            AspectRatio,
+            { ratio: 16 / 9, testId: "media-frame", ...props },
+            createElement("span", { "data-testid": "media" }, "Media"),
+          ),
+        ),
+      );
+      try {
+        const frame = view.getByTestId("media-frame");
+        const parent = view.getByTestId("media").parentElement;
+        const name = JSON.stringify(props);
+        assert.equal(parent === frame, isInFrame, name);
+        if (!isInFrame) {
+          assert.equal(parent?.style.flexGrow, "1", name);
+          // Out of the flow, it would leave a frame that hugs it without a width.
+          assert.equal(parent.style.position, "", name);
+        }
+      } finally {
+        view.unmount();
+      }
     }
   });
 

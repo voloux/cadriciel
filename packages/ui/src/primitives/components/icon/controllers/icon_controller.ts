@@ -2,6 +2,8 @@ import { BaseController } from "@voloux/ui/core";
 
 import { IconModel } from "../models/icon_model.js";
 
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
+
 import type { PrimitiveStyle } from "../../../types/primitive_style.js";
 import type { VectorPathCommand } from "../../vector-canvas/types/vector_path_command.js";
 import type { BootstrapIconName } from "../types/bootstrap_icon_name.js";
@@ -20,8 +22,18 @@ export class IconController extends BaseController<IconState, IconModel> {
     return IconModel.isDirectionalIcon(name);
   }
 
-  static resolveSize(size: IconSize | undefined, fallbackSize: number): number {
-    return IconModel.resolveSize(size, fallbackSize);
+  static resolveStroke(
+    params: Parameters<typeof IconModel.resolveStroke>[0],
+  ): ReturnType<typeof IconModel.resolveStroke> {
+    return IconModel.resolveStroke(params);
+  }
+
+  static resolveSize(
+    size: IconSize | undefined,
+    fallbackSize: number,
+    tokens?: Pick<CompiledTokenSet, "typography">,
+  ): number {
+    return IconModel.resolveSize(size, fallbackSize, tokens);
   }
 
   static resolveWebColor(

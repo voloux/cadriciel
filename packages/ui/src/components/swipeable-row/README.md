@@ -39,4 +39,6 @@ _Source: `packages/ui/src/components/swipeable-row/types/swipeable_row_props.ts`
 
 - **Architecture and state:** Separates state in `SwipeableRowModel`, behavior in `SwipeableRowController`, and style resolution in `SwipeableRowStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.interaction.gestures`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.roles`, `config.typography.weights` from the active `VolouxProvider` context.
+- **Layout:** Cuts the content off while that slides, and paints the color of its surroundings behind it, so that no action shows through. At rest, shadows and focus rings of the content reach past the row, unless its `style` gives it round corners.
+- **Actions at hand:** A mouse resting on the row shows the actions as buttons at its end. A swiped row and a finger only show the actions behind the row.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

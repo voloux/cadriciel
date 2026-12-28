@@ -5,9 +5,18 @@ import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  BoxStyleResolver,
+  ControlLabelStyleResolver,
+  FontWeightStyleResolver,
+  IconSlot,
+  PillRadiusResolver,
+  SurfaceEffectsResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { ChipController } from "../controllers/chip_controller.js";
 
 import type { ReactElement } from "react";
@@ -33,7 +42,6 @@ export function Chip(props: ChipProps): ReactElement {
   const isAccessibleDisabled = props.accessibleDisabled === true;
   const tone = props.tone ?? (selected ? "brand" : "neutral");
   const emphasis = selected ? "soft" : "outline";
-  const ramp = schemeTokens.ramps[tone];
   const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
     config.interaction.focusRing,
     schemeTokens,
@@ -93,23 +101,30 @@ export function Chip(props: ChipProps): ReactElement {
 
   const hasLeading = selected || props.leadingIcon !== undefined;
   const hasTrailingRemove = onRemove !== undefined;
+  const isStatusOnly = variant === "status" && onPress === undefined && onRemove === undefined;
+  const labelGap = tokens.spacing["1.5"] ?? 6;
+  const labelPadding = tokens.spacing["2.5"] ?? 10;
+  const labelPaddingStart = hasLeading ? (tokens.spacing["2"] ?? 8) : labelPadding;
+  const radius = PillRadiusResolver.resolveChip(tokens);
 
+  const box = useMemo(() => BoxStyleResolver.split(props.style), [props.style]);
   const frameStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       display: "inline-flex",
       flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
+      alignItems: isStatusOnly ? "center" : "stretch",
+      gap: isStatusOnly ? labelGap : 0,
+      ...ControlLabelStyleResolver.CONTROL,
       height: tokens.controlHeights.sm,
-      paddingInlineStart: hasLeading ? 8 : 10,
-      paddingInlineEnd: hasTrailingRemove ? 6 : 10,
+      ...(isStatusOnly
+        ? { paddingInlineStart: labelPaddingStart, paddingInlineEnd: labelPadding }
+        : {}),
       boxSizing: "border-box",
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontSize: tokens.typography.xs.fontSize,
       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
       fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-      opacity: pressMotion.opacity,
-      boxShadow: focused ? focusRingShadow : undefined,
+      opacity: disabled ? config.interaction.disabledOpacity : pressMotion.opacity,
       transform: !isMotionReduced
         ? `translateY(${String(pressMotion.translateY)}px) scale(${String(pressMotion.scale)})`
         : undefined,
@@ -117,16 +132,26 @@ export function Chip(props: ChipProps): ReactElement {
         ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
         : undefined,
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
+    // A chip that only shows a status is a single box.
+    return {
+      ...base,
+      ...(isStatusOnly ? box.outer : box.fill),
+      ...box.surface,
+      boxShadow: SurfaceEffectsResolver.layerFocusRing(
+        focused ? focusRingShadow : undefined,
+        box.surface.boxShadow,
+      ),
+    };
   }, [
     tokens.controlHeights.sm,
     tokens.typography.xs.fontSize,
     tokens.typography.xs.lineHeight,
-    hasLeading,
-    hasTrailingRemove,
+    isStatusOnly,
+    labelGap,
+    labelPadding,
+    labelPaddingStart,
+    disabled,
+    config.interaction.disabledOpacity,
     config.typography.fontFamily,
     config.typography.roles.ui,
     config.typography.weights.medium,
@@ -136,7 +161,7 @@ export function Chip(props: ChipProps): ReactElement {
     focused,
     focusRingShadow,
     isMotionReduced,
-    props.style,
+    box,
   ]);
 
   const leadingSlot = useMemo(() => {
@@ -146,37 +171,35 @@ export function Chip(props: ChipProps): ReactElement {
           ariaHidden
           as="span"
           style={{
-            display: "inline-flex",
-            alignItems: "center",
+            ...ControlLabelStyleResolver.ICON,
             animation: !isMotionReduced
               ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
               : undefined,
           }}
           testId={props.testId !== undefined ? `${props.testId}-check` : undefined}
         >
-          <Icon name="check-lg" size={14} />
+          <Icon name="check-lg" size="sm" />
         </Box>
       );
     }
     if (props.leadingIcon !== undefined) {
       return (
-        <Box ariaHidden as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-          {props.leadingIcon}
+        <Box ariaHidden as="span" style={ControlLabelStyleResolver.ICON}>
+          <IconSlot icon={props.leadingIcon} size="sm" />
         </Box>
       );
     }
     return null;
   }, [selected, isMotionReduced, props.testId, props.leadingIcon]);
 
-  const isStatusOnly = variant === "status" && onPress === undefined && onRemove === undefined;
-
   if (isStatusOnly) {
     return (
       <SurfaceFrame
         as="span"
+        distinct
         emphasis={emphasis}
         id={props.id}
-        radius={tokens.radii.full}
+        radius={radius}
         role="status"
         state={disabled ? "disabled" : "rest"}
         style={frameStyle}
@@ -185,11 +208,13 @@ export function Chip(props: ChipProps): ReactElement {
         tone={tone}
       >
         {props.leadingIcon !== undefined ? (
-          <Box ariaHidden as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-            {props.leadingIcon}
+          <Box ariaHidden as="span" style={ControlLabelStyleResolver.ICON}>
+            <IconSlot icon={props.leadingIcon} size="sm" />
           </Box>
         ) : null}
-        <TextPrimitive as="span">{props.label}</TextPrimitive>
+        <TextPrimitive as="span" numberOfLines={1} style={UiLabelStyleResolver.resolve(config)}>
+          {props.label}
+        </TextPrimitive>
       </SurfaceFrame>
     );
   }
@@ -199,13 +224,19 @@ export function Chip(props: ChipProps): ReactElement {
   return (
     <Box
       id={props.id}
-      style={{ display: "inline-flex", alignItems: "center" }}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        ...ControlLabelStyleResolver.CONTROL,
+        ...box.outer,
+      }}
       testId={props.testId}
     >
       <SurfaceFrame
         as="span"
+        distinct
         emphasis={emphasis}
-        radius={tokens.radii.full}
+        radius={radius}
         state={surfaceState}
         style={frameStyle}
         suppressTransform
@@ -241,8 +272,13 @@ export function Chip(props: ChipProps): ReactElement {
             display: "inline-flex",
             flexDirection: "row",
             alignItems: "center",
-            gap: 6,
-            padding: 0,
+            ...ControlLabelStyleResolver.WRAPPER,
+            gap: labelGap,
+            // The label fills the chip up to its edges, so the whole chip can be pressed.
+            paddingBlock: 0,
+            paddingInlineStart: labelPaddingStart,
+            paddingInlineEnd: hasTrailingRemove ? (tokens.spacing["1"] ?? 4) : labelPadding,
+            borderRadius: radius,
             borderWidth: 0,
             outlineStyle: "none",
             backgroundColor: "transparent",
@@ -254,7 +290,9 @@ export function Chip(props: ChipProps): ReactElement {
           type="button"
         >
           {leadingSlot}
-          <TextPrimitive as="span">{props.label}</TextPrimitive>
+          <TextPrimitive as="span" numberOfLines={1} style={UiLabelStyleResolver.resolve(config)}>
+            {props.label}
+          </TextPrimitive>
         </PressablePrimitive>
         {onRemove !== undefined ? (
           <PressablePrimitive
@@ -263,7 +301,7 @@ export function Chip(props: ChipProps): ReactElement {
               props.removeAriaLabel ?? formatMessage(messages.removeItem, { label: props.label })
             }
             disabled={disabled && !isAccessibleDisabled}
-            expandHitTarget
+            expandHitTarget="end"
             onBlur={() => {
               controller.handleRemoveBlur();
             }}
@@ -281,13 +319,19 @@ export function Chip(props: ChipProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              width: 18,
-              height: 18,
+              alignSelf: "center",
+              flexShrink: 0,
+              width: TextScaleResolver.resolveRoom(tokens, 20),
+              height: TextScaleResolver.resolveRoom(tokens, 20),
+              marginInlineEnd: 5,
               padding: 0,
-              borderRadius: tokens.radii.full,
+              borderRadius: radius === 0 ? 0 : tokens.radii.full,
               borderWidth: 0,
               outlineStyle: "none",
-              backgroundColor: removeHovered || removeFocused ? ramp.step4 : "transparent",
+              backgroundColor:
+                removeHovered || removeFocused
+                  ? TonalFillResolver.resolve(schemeTokens, "medium", tone)
+                  : "transparent",
               boxShadow: removeFocused ? focusRingShadow : undefined,
               color: "inherit",
               transform: removeHovered && !isMotionReduced ? "scale(1.04)" : "scale(1)",
@@ -298,7 +342,7 @@ export function Chip(props: ChipProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-remove` : undefined}
             type="button"
           >
-            <Icon name="x-lg" size={12} />
+            <Icon name="x-lg" size={TextScaleResolver.resolve(tokens, 10)} />
           </PressablePrimitive>
         ) : null}
       </SurfaceFrame>

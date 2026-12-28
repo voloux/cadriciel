@@ -11,8 +11,12 @@ import {
 } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import {
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { RadioGroupController } from "../controllers/radio_group_controller.js";
 import { RadioOptionItem } from "./RadioOptionItem.js";
 
@@ -53,13 +57,12 @@ export function RadioGroup<TValue extends string = string>(
 
   const { onChange, options: propOptions } = props;
 
-  const handleValueChange = (nextValue: string): void => {
+  const handleValueChange = useFormFieldChange((nextValue: string): void => {
     const matched = propOptions.find((option) => option.value === nextValue);
     if (matched !== undefined) {
       onChange?.(matched.value);
     }
-    formField?.notifyChange(nextValue);
-  };
+  });
 
   const [state, controller] = useMvcController<RadioGroupState, RadioGroupController>(
     () =>
@@ -79,6 +82,7 @@ export function RadioGroup<TValue extends string = string>(
       });
     },
   );
+  useFormFieldValue(state.selectedValue);
 
   const wrapperStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -121,6 +125,7 @@ export function RadioGroup<TValue extends string = string>(
             lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
             fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
             color: schemeTokens.foreground,
+            ...UiLabelStyleResolver.resolve(config),
           }}
         >
           {props.label}
@@ -133,6 +138,9 @@ export function RadioGroup<TValue extends string = string>(
           flexDirection: orientation === "horizontal" ? "row" : "column",
           flexWrap: orientation === "horizontal" ? "wrap" : "nowrap",
           gap: variant === "card" ? (tokens.spacing["2.5"] ?? 10) : (tokens.spacing["2"] ?? 8),
+          // Side by side, options must sit further apart than a box and its own label.
+          columnGap:
+            variant === "card" ? (tokens.spacing["2.5"] ?? 10) : (tokens.spacing["5"] ?? 20),
         }}
       >
         {props.options.map((option, idx) => {

@@ -1,6 +1,6 @@
-import { useCallback, useContext, useMemo } from "react";
+import { useCallback, useContext, useMemo, useRef } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, MeasuredView, TextPrimitive } from "@voloux/ui/primitives";
 import {
@@ -10,12 +10,13 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FontWeightStyleResolver, MinimumWidth } from "../../../shared/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SliderController } from "../controllers/slider_controller.js";
 import { buildSliderTicks } from "../utils/build_slider_ticks.js";
 
@@ -39,6 +40,7 @@ export function Slider(props: SliderProps): ReactElement {
   const tactile = useTactileFeedback();
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const isRtl = direction === "rtl";
+  const thumbRef = useRef<unknown>(null);
 
   const min = props.min ?? 0;
   const max = props.max ?? 100;
@@ -48,6 +50,7 @@ export function Slider(props: SliderProps): ReactElement {
   const isControlled = props.value !== undefined;
   const resetTargetValue = props.defaultValue ?? min;
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<SliderState, SliderController>(
     () =>
       new SliderController({
@@ -66,13 +69,14 @@ export function Slider(props: SliderProps): ReactElement {
         max,
         step,
         disabled: isDisabled,
-        onChange: props.onChange,
+        onChange,
       });
     },
   );
 
   const currentValue = state.value;
   const { percent, dragging, focused, thumbHovered } = state;
+  useFormFieldValue(currentValue, dragging);
 
   const thumbDoubleTap = useDoubleTap({
     enabled: !isDisabled,
@@ -83,9 +87,13 @@ export function Slider(props: SliderProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: SliderKeyEvent): void => {
+      // A key shows the ring of a thumb that a press has focused.
+      if (!isDisabled && shouldShowFocusRing()) {
+        controller.handleFocus(true);
+      }
       controller.handleKeyDown(event, isRtl, tactile.trigger);
     },
-    [controller, isRtl, tactile.trigger],
+    [controller, isDisabled, isRtl, shouldShowFocusRing, tactile.trigger],
   );
 
   const handleTrackPointerDown = useCallback(
@@ -93,6 +101,13 @@ export function Slider(props: SliderProps): ReactElement {
       controller.handleTrackPointerDown(event, isRtl, tactile.trigger);
     },
     [controller, isRtl, tactile.trigger],
+  );
+
+  const handleTrackMouseDown = useCallback(
+    (event: { readonly preventDefault: () => void }): void => {
+      controller.handleTrackMouseDown(event, thumbRef.current);
+    },
+    [controller],
   );
 
   const handleTrackPointerMove = useCallback(
@@ -122,8 +137,8 @@ export function Slider(props: SliderProps): ReactElement {
 
   const handleBlur = useCallback((): void => {
     controller.handleBlur();
-    formField?.notifyBlur(currentValue);
-  }, [controller, currentValue, formField]);
+    formField?.notifyBlur();
+  }, [controller, formField]);
 
   const ticks = useMemo(() => {
     if (props.showTicks !== true) {
@@ -159,6 +174,11 @@ export function Slider(props: SliderProps): ReactElement {
     thumbCursor = "grabbing";
   }
 
+  const tooltipRoom = Math.max(
+    28,
+    tokens.typography.xs.lineHeight + 2 * (tokens.spacing["1"] ?? 4) + 4,
+  );
+
   return (
     <Box
       id={props.id}
@@ -167,9 +187,9 @@ export function Slider(props: SliderProps): ReactElement {
         display: "flex",
         flexDirection: "column",
         width: "100%",
-        paddingTop: props.showValueTooltip === true ? 28 : 8,
+        paddingTop: props.showValueTooltip === true ? tooltipRoom : 8,
         paddingBottom: props.showTicks === true ? 12 : 8,
-        opacity: isDisabled ? 0.5 : 1,
+        opacity: isDisabled ? config.interaction.disabledOpacity : 1,
         fontFamily,
         userSelect: "none",
         ...props.style,
@@ -178,7 +198,9 @@ export function Slider(props: SliderProps): ReactElement {
     >
       <MeasuredView onMeasure={handleMeasure} style={{ position: "relative", width: "100%" }}>
         <Box
+          dataAttributes={NestedEventGuard.PRESS_AREA}
           onLostPointerCapture={handleTrackPointerUp}
+          onMouseDown={handleTrackMouseDown}
           onPointerCancel={handleTrackPointerUp}
           onPointerDown={handleTrackPointerDown}
           onPointerMove={handleTrackPointerMove}
@@ -204,7 +226,7 @@ export function Slider(props: SliderProps): ReactElement {
               overflow: "hidden",
               boxSizing: "border-box",
               borderWidth: 0,
-              backgroundColor: schemeTokens.ramps.neutral.step4,
+              backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
             }}
             suppressTransform
             tier="recessed"
@@ -224,44 +246,6 @@ export function Slider(props: SliderProps): ReactElement {
             />
           </SurfaceFrame>
 
-          {props.showValueTooltip === true ? (
-            <Box
-              style={{
-                position: "absolute",
-                left: `${String(visualPercent)}%`,
-                bottom: 24,
-                transform: "translateX(-50%)",
-                paddingBlock: 2,
-                paddingInline: 6,
-                borderRadius: tokens.radii.sm,
-                backgroundColor: schemeTokens.foreground,
-                color: schemeTokens.canvas,
-                pointerEvents: "none",
-                transition:
-                  !dragging && !reducedMotion
-                    ? "left var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
-                    : "none",
-                animation: reducedMotion
-                  ? undefined
-                  : "vx-pop var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
-              }}
-              testId={props.testId !== undefined ? `${props.testId}-tooltip` : undefined}
-            >
-              <TextPrimitive
-                as="span"
-                style={{
-                  fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                  fontVariantNumeric: "tabular-nums",
-                  color: schemeTokens.canvas,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {formattedValue}
-              </TextPrimitive>
-            </Box>
-          ) : null}
-
           <Box
             ariaDescribedBy={formField?.describedBy}
             ariaDisabled={isDisabled}
@@ -273,7 +257,7 @@ export function Slider(props: SliderProps): ReactElement {
             ariaValueMin={min}
             ariaValueNow={currentValue}
             ariaValueText={formattedValue}
-            id={props.id ?? formField?.fieldId}
+            id={formField?.fieldId}
             onBlur={handleBlur}
             onClick={(event) => {
               event.stopPropagation();
@@ -291,6 +275,7 @@ export function Slider(props: SliderProps): ReactElement {
             onPointerLeave={() => {
               controller.handleThumbHoverOut();
             }}
+            ref={thumbRef}
             role="slider"
             style={{
               position: "absolute",
@@ -322,12 +307,55 @@ export function Slider(props: SliderProps): ReactElement {
                 height: "100%",
                 boxSizing: "border-box",
                 pointerEvents: "none",
+                // The whole slider is already faded when disabled.
+                opacity: 1,
               }}
               suppressTransform
               tier="raised"
               tone={tone}
             />
           </Box>
+
+          {/* Drawn after the thumb, so that no shadow of it falls on the value. */}
+          {props.showValueTooltip === true ? (
+            <Box
+              style={{
+                position: "absolute",
+                left: `${String(visualPercent)}%`,
+                bottom: 24,
+                transform: "translateX(-50%)",
+                display: "flex",
+                paddingBlock: tokens.spacing["1"] ?? 4,
+                paddingInline: tokens.spacing["1.5"] ?? 6,
+                borderRadius: tokens.radii.sm,
+                backgroundColor: schemeTokens.foreground,
+                color: schemeTokens.canvas,
+                pointerEvents: "none",
+                transition:
+                  !dragging && !reducedMotion
+                    ? "left var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                    : "none",
+                animation: reducedMotion
+                  ? undefined
+                  : "vx-pop var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+              }}
+              testId={props.testId !== undefined ? `${props.testId}-tooltip` : undefined}
+            >
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontSize: tokens.typography.xs.fontSize,
+                  lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
+                  fontVariantNumeric: "tabular-nums",
+                  color: schemeTokens.canvas,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {formattedValue}
+              </TextPrimitive>
+            </Box>
+          ) : null}
         </Box>
 
         {ticks.length > 0 ? (
@@ -365,6 +393,7 @@ export function Slider(props: SliderProps): ReactElement {
           </Box>
         ) : null}
       </MeasuredView>
+      <MinimumWidth width={160} />
     </Box>
   );
 }

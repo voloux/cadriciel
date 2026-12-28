@@ -1,7 +1,14 @@
 import { useContext, useEffect, useMemo, useRef } from "react";
-import { Animated } from "react-native";
+import { Animated, Text } from "react-native";
 
-import { useMvcController } from "@voloux/ui/core";
+import {
+  InheritedTextStyleContext,
+  NativeFlowContext,
+  NativeFlowResolver,
+  NativeTextStyleResolver,
+  NativeTextWrapper,
+  useMvcController,
+} from "@voloux/ui/core";
 
 import { MotionConfigContext } from "../../../context/motion_config_context.js";
 import { useReducedMotion } from "../../../hooks/use-reduced-motion/index.native.js";
@@ -30,7 +37,7 @@ export function MotionView(props: MotionViewProps): ReactElement {
   } = props;
 
   const motionConfig = useContext(MotionConfigContext);
-  const systemReducedMotion = useReducedMotion();
+  const systemReducedMotion = useReducedMotion({ systemOnly: true });
 
   const [state] = useMvcController<MotionViewState, MotionViewController>(
     () =>
@@ -164,9 +171,10 @@ export function MotionView(props: MotionViewProps): ReactElement {
     timing.mode,
   ]);
 
+  const flow = useContext(NativeFlowContext);
   const cleanedStyle = useMemo<ViewStyle | undefined>(
-    () => MotionViewController.cleanNativeStyle(style),
-    [style],
+    () => MotionViewController.cleanNativeStyle(style, flow),
+    [style, flow],
   );
 
   const rotateInterpolation = useMemo(
@@ -193,12 +201,32 @@ export function MotionView(props: MotionViewProps): ReactElement {
     [animatedValues, rotateInterpolation],
   );
 
+  const parentTextStyle = useContext(InheritedTextStyleContext);
+  const textStyle = useMemo(
+    () =>
+      style === undefined
+        ? parentTextStyle
+        : NativeTextStyleResolver.inherit(
+            parentTextStyle,
+            NativeTextStyleResolver.extract(style, flow.direction),
+          ),
+    [flow.direction, parentTextStyle, style],
+  );
+
   return (
     <Animated.View
       style={cleanedStyle !== undefined ? [cleanedStyle, animatedStyle] : animatedStyle}
       testID={testID}
     >
-      {children}
+      <InheritedTextStyleContext value={textStyle}>
+        <NativeFlowContext value={NativeFlowResolver.resolve(style, flow)}>
+          {NativeTextWrapper.wrap(children, (text, key) => (
+            <Text key={key} style={NativeTextStyleResolver.resolve(textStyle)}>
+              {text}
+            </Text>
+          ))}
+        </NativeFlowContext>
+      </InheritedTextStyleContext>
     </Animated.View>
   );
 }

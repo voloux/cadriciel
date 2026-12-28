@@ -5,11 +5,23 @@ Tracks element visibility via `IntersectionObserver` to pause offscreen `CSS` an
 ## Usage
 
 ```tsx
+import { useRef } from "react";
+
 import { useAnimationPaused } from "@voloux/ui/motion";
 
 export function Example() {
-  const result = useAnimationPaused();
-  return <pre>{String(result !== undefined)}</pre>;
+  const ref = useRef<HTMLDivElement>(null);
+  // True while the element is out of sight or the page lies in the background.
+  const isPaused = useAnimationPaused(ref);
+  return (
+    <div
+      ref={ref}
+      style={{
+        animation: "drift 6s linear infinite",
+        animationPlayState: isPaused ? "paused" : "running",
+      }}
+    />
+  );
 }
 ```
 

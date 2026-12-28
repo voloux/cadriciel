@@ -102,6 +102,7 @@ export function Blockquote(props: BlockquoteProps): ReactElement {
       {state.isCollapsible ? (
         <PressablePrimitive
           ariaExpanded={state.expanded}
+          expandHitTarget
           onHoverIn={() => {
             controller.setToggleHovered(true);
           }}

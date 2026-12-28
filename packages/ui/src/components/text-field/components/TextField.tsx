@@ -1,6 +1,7 @@
 import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
 
 import { UnicodeTextHelper, useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -9,17 +10,33 @@ import {
   TextInputPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
+  FieldPressController,
+  FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  PaintStyleResolver,
   SurfaceEffectsResolver,
   TextSlot,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
+import {
+  FormFieldContext,
+  mergeDescribedBy,
+  useFormFieldChange,
+  useFormFieldValue,
+} from "../../form-field/index.js";
 import { TextFieldController } from "../controllers/text_field_controller.js";
 import { TextFieldMetricsStyleResolver } from "../styles/text_field_metrics_style_resolver.js";
 
@@ -32,6 +49,7 @@ import type { TextFieldProps } from "../types/text_field_props.js";
 
 export function TextField(props: TextFieldProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const formField = useContext(FormFieldContext);
@@ -44,6 +62,14 @@ export function TextField(props: TextFieldProps): ReactElement {
   const size = props.size ?? "md";
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
   const isInvalid = props.invalid === true || formField?.invalid === true;
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isReadOnly = props.readOnly === true;
   const isRequired = props.required === true || formField?.required === true;
@@ -57,6 +83,7 @@ export function TextField(props: TextFieldProps): ReactElement {
   const [clearFocused, setClearFocused] = useState(false);
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
+  const onChange = useFormFieldChange(props.onChange);
   const [fieldState, controller] = useMvcController<FormFieldState<string>, TextFieldController>(
     () => new TextFieldController(props.value ?? props.defaultValue ?? "", isControlled),
     (instance) => {
@@ -66,7 +93,7 @@ export function TextField(props: TextFieldProps): ReactElement {
         disabled: isDisabled,
         readOnly: isReadOnly,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onClear: props.onClear,
         onFocus: props.onFocus,
         onBlur: props.onBlur,
@@ -76,6 +103,7 @@ export function TextField(props: TextFieldProps): ReactElement {
 
   const currentValue = fieldState.value;
   const { focused } = fieldState;
+  useFormFieldValue(currentValue, focused);
   const isFloated = controller.isFloated(props.placeholder);
 
   const resolvedShape = props.shape ?? config.defaults.input.shape;
@@ -102,9 +130,8 @@ export function TextField(props: TextFieldProps): ReactElement {
   const handleChangeText = useCallback(
     (nextValue: string): void => {
       controller.commitValue(nextValue);
-      formField?.notifyChange();
     },
-    [controller, formField],
+    [controller],
   );
 
   const inputNodeRef = useRef<unknown>(null);
@@ -145,6 +172,8 @@ export function TextField(props: TextFieldProps): ReactElement {
   const showClearButton = controller.canClear(props.clearable);
   const { maxLength, onSubmit } = props;
   const showCounter = maxLength !== undefined && props.showCharacterCount !== false;
+  const reachStart = props.prefix === undefined ? metrics.paddingInline : 0;
+  const reachEnd = props.suffix === undefined && !showClearButton ? metrics.paddingInline : 0;
 
   const rootStyle = useMemo<PrimitiveStyle>(() => {
     const base: PrimitiveStyle = {
@@ -154,11 +183,8 @@ export function TextField(props: TextFieldProps): ReactElement {
       width: "100%",
       boxSizing: "border-box",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [tokens.spacing, props.style]);
+    return { ...base, ...given.outer };
+  }, [tokens.spacing, given.outer]);
 
   const inputStyle = useMemo<PrimitiveStyle>(
     () => ({
@@ -168,17 +194,33 @@ export function TextField(props: TextFieldProps): ReactElement {
       borderWidth: 0,
       outline: "none",
       backgroundColor: "transparent",
-      color: schemeTokens.foreground,
+      color: fieldTokens.foreground,
       fontFamily,
       fontSize: metrics.fontSize,
       lineHeight: `${String(metrics.lineHeight)}px`,
       paddingTop: isFloating ? 16 : 0,
       paddingBottom: isFloating ? 4 : 0,
-      paddingInline: 0,
+      ...FieldReachStyleResolver.resolvePadding({ start: reachStart, end: reachEnd }),
       boxSizing: "border-box",
     }),
-    [schemeTokens.foreground, fontFamily, metrics.fontSize, metrics.lineHeight, isFloating],
+    [
+      fieldTokens.foreground,
+      fontFamily,
+      metrics.fontSize,
+      metrics.lineHeight,
+      isFloating,
+      reachStart,
+      reachEnd,
+    ],
   );
+
+  const affixTextStyle: PrimitiveStyle = {
+    fontFamily,
+    fontSize: metrics.fontSize,
+    lineHeight: `${String(metrics.lineHeight)}px`,
+    color: fieldTokens.foregroundMuted,
+    whiteSpace: "nowrap",
+  };
 
   return (
     <Box
@@ -197,6 +239,7 @@ export function TextField(props: TextFieldProps): ReactElement {
             lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
             fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
             color: isInvalid ? schemeTokens.ramps.danger.step11 : schemeTokens.foreground,
+            ...UiLabelStyleResolver.resolve(config),
           }}
         >
           {props.label}
@@ -205,9 +248,11 @@ export function TextField(props: TextFieldProps): ReactElement {
 
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={metrics.radius}
+        ref={FieldPressController.observe}
         state={surfaceState}
         style={{
           display: "flex",
@@ -220,6 +265,7 @@ export function TextField(props: TextFieldProps): ReactElement {
           width: "100%",
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           animation: shakeAnimation,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
             emphasis,
@@ -228,6 +274,7 @@ export function TextField(props: TextFieldProps): ReactElement {
             borderless: isBorderless,
             fill: props.fill,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}
@@ -238,10 +285,10 @@ export function TextField(props: TextFieldProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               flexShrink: 0,
-              color: schemeTokens.foregroundMuted,
+              color: fieldTokens.foregroundMuted,
             }}
           >
-            <TextSlot content={props.prefix} style={{ color: schemeTokens.foregroundMuted }} />
+            <TextSlot content={props.prefix} style={affixTextStyle} />
           </Box>
         ) : null}
 
@@ -252,6 +299,7 @@ export function TextField(props: TextFieldProps): ReactElement {
             flexDirection: "column",
             flexGrow: 1,
             minWidth: 0,
+            ...FieldReachStyleResolver.resolveBox({ start: reachStart, end: reachEnd }),
           }}
         >
           {isFloating ? (
@@ -260,16 +308,17 @@ export function TextField(props: TextFieldProps): ReactElement {
               htmlFor={inputId}
               style={{
                 position: "absolute",
-                insetInlineStart: 0,
+                insetInlineStart: reachStart,
                 top: isFloated ? 2 : "50%",
                 transform: isFloated ? "translateY(0)" : "translateY(-50%)",
                 fontFamily,
                 fontSize: isFloated ? tokens.typography.xs.fontSize : metrics.fontSize,
                 lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                color: isInvalid ? schemeTokens.ramps.danger.step11 : schemeTokens.foregroundMuted,
+                color: isInvalid ? fieldTokens.ramps.danger.step11 : fieldTokens.foregroundMuted,
                 pointerEvents: "none",
                 transition: floatingLabelTransition,
+                ...UiLabelStyleResolver.resolve(config),
               }}
             >
               {props.label}
@@ -281,8 +330,11 @@ export function TextField(props: TextFieldProps): ReactElement {
             ariaInvalid={isInvalid ? true : undefined}
             ariaLabel={props.ariaLabel}
             ariaRequired={isRequired ? true : undefined}
+            autoCapitalize={props.autoCapitalize}
             autoComplete={props.autoComplete}
+            autoCorrect={props.autoCorrect}
             disabled={isDisabled}
+            enterKeyHint={props.enterKeyHint}
             id={inputId}
             inputMode={props.inputMode}
             inputType={props.inputType ?? "text"}
@@ -295,6 +347,7 @@ export function TextField(props: TextFieldProps): ReactElement {
             placeholder={props.placeholder}
             readOnly={isReadOnly}
             ref={assignInputRef}
+            spellCheck={props.spellCheck}
             style={inputStyle}
             testId={props.testId}
             value={currentValue}
@@ -303,7 +356,8 @@ export function TextField(props: TextFieldProps): ReactElement {
 
         {showClearButton ? (
           <PressablePrimitive
-            ariaLabel={props.clearLabel ?? "Clear input"}
+            ariaLabel={props.clearLabel ?? messages.clearInput}
+            expandHitTarget
             onBlur={() => {
               setClearFocused(false);
             }}
@@ -321,20 +375,20 @@ export function TextField(props: TextFieldProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              width: 22,
-              height: 22,
+              width: TextScaleResolver.resolveRoom(tokens, 22),
+              height: TextScaleResolver.resolveRoom(tokens, 22),
               flexShrink: 0,
               borderWidth: 0,
               borderRadius: tokens.radii.full,
-              backgroundColor: clearHovered ? schemeTokens.ramps.neutral.step3 : "transparent",
+              backgroundColor: clearHovered
+                ? TonalFillResolver.resolve(fieldTokens)
+                : "transparent",
               color:
-                clearHovered || clearFocused
-                  ? schemeTokens.foreground
-                  : schemeTokens.foregroundMuted,
+                clearHovered || clearFocused ? fieldTokens.foreground : fieldTokens.foregroundMuted,
               boxShadow: clearFocused
                 ? SurfaceEffectsResolver.resolveFocusRingShadow(
                     config.interaction.focusRing,
-                    schemeTokens,
+                    fieldTokens,
                   )
                 : undefined,
               outline: "none",
@@ -351,7 +405,7 @@ export function TextField(props: TextFieldProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-clear` : undefined}
             type="button"
           >
-            <Icon name="x-lg" size={12} />
+            <Icon name="x-lg" size="xs" />
           </PressablePrimitive>
         ) : null}
 
@@ -361,10 +415,10 @@ export function TextField(props: TextFieldProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               flexShrink: 0,
-              color: schemeTokens.foregroundMuted,
+              color: fieldTokens.foregroundMuted,
             }}
           >
-            <TextSlot content={props.suffix} style={{ color: schemeTokens.foregroundMuted }} />
+            <TextSlot content={props.suffix} style={affixTextStyle} />
           </Box>
         ) : null}
       </SurfaceFrame>

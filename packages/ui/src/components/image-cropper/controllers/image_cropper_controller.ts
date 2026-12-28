@@ -1,8 +1,10 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { imageCropperDefaults } from "../constants/image_cropper_defaults.js";
 import { ImageCropperModel } from "../models/image_cropper_model.js";
+import { isSameCrop } from "../utils/is_same_crop.js";
 
 import type { BoundingRect } from "@voloux/ui/core";
 import type { HapticEvent } from "@voloux/ui/motion";
@@ -42,6 +44,23 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
     });
   }
 
+  handlePictureLoad(size: { readonly width: number; readonly height: number } | null): void {
+    if (size !== null) {
+      this.model.applyPictureSize(size);
+    }
+  }
+
+  /** Tells the app of a crop that a new prop or stage size has changed, and not the user. */
+  reportAdjustedCrop(onCropChange?: (crop: ImageCropValue) => void): void {
+    if (onCropChange === undefined) {
+      return;
+    }
+    const crop = this.model.takeAdjustedCrop();
+    if (crop !== null) {
+      onCropChange(crop);
+    }
+  }
+
   flashManipulating(): void {
     this.model.setIsManipulating(true);
     if (this.#manipulateTimer !== null) {
@@ -56,9 +75,8 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
   }
 
   applyZoom(rawZoom: number, onCropChange?: (crop: ImageCropValue) => void): void {
-    const crop = this.model.applyZoom(rawZoom);
     this.flashManipulating();
-    onCropChange?.(crop);
+    this.#change(() => this.model.applyZoom(rawZoom), onCropChange);
   }
 
   handleZoomDelta(
@@ -80,10 +98,9 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
     onCropChange?: (crop: ImageCropValue) => void,
     onHaptic?: (event: HapticEvent) => void,
   ): void {
-    const crop = this.model.applyRotate90();
     onHaptic?.("snap");
     this.flashManipulating();
-    onCropChange?.(crop);
+    this.#change(() => this.model.applyRotate90(), onCropChange);
   }
 
   handleStraightenDelta(
@@ -91,7 +108,11 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
     onCropChange?: (crop: ImageCropValue) => void,
     onHaptic?: (event: HapticEvent) => void,
   ): void {
-    const { crop, nextStraighten } = this.model.applyStraightenDelta(delta);
+    this.flashManipulating();
+    const { straightenAngle: nextStraighten } = this.#change(
+      () => this.model.applyStraightenDelta(delta).crop,
+      onCropChange,
+    );
     if (nextStraighten === 0) {
       onHaptic?.("snap");
     } else if (
@@ -102,8 +123,6 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
     } else {
       onHaptic?.("selection");
     }
-    this.flashManipulating();
-    onCropChange?.(crop);
   }
 
   handleReset(
@@ -114,9 +133,16 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
       clearTimeout(this.#manipulateTimer);
       this.#manipulateTimer = null;
     }
-    const crop = this.model.applyReset();
     onHaptic?.("snap");
-    onCropChange?.(crop);
+    this.#change(() => this.model.applyReset(), onCropChange);
+  }
+
+  /** The nearest place at which the picture still covers the stage. */
+  limitPan(
+    pan: { readonly x: number; readonly y: number },
+    zoom: number,
+  ): { readonly x: number; readonly y: number } {
+    return this.model.clampOffsets(pan.x, pan.y, zoom);
   }
 
   handlePanChange(
@@ -124,14 +150,15 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
     nextY: number,
     onCropChange?: (crop: ImageCropValue) => void,
   ): void {
-    const crop = this.model.applyPan(nextX, nextY);
-    onCropChange?.(crop);
+    this.#change(() => this.model.applyPan(nextX, nextY), onCropChange);
   }
 
-  handleDoubleTapViewport(onCropChange?: (crop: ImageCropValue) => void): void {
-    const crop = this.model.applyDoubleTapToggle();
+  handleDoubleTapViewport(
+    onCropChange?: (crop: ImageCropValue) => void,
+    anchor?: { readonly x: number; readonly y: number },
+  ): void {
     this.flashManipulating();
-    onCropChange?.(crop);
+    this.#change(() => this.model.applyDoubleTapToggle(anchor), onCropChange);
   }
 
   handleViewportKeyDown(
@@ -197,7 +224,7 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
     resizingEnabled: boolean,
     onHaptic?: (event: HapticEvent) => void,
   ): void {
-    if (!resizingEnabled) {
+    if (!resizingEnabled || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
     event.stopPropagation?.();
@@ -260,7 +287,7 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
     this.#cornerSession = null;
     this.model.setIsResizingFrame(false);
     this.model.setIsManipulating(false);
-    this.#emitFrameChange(this.model.getLiveCropInsets(), onCropChange);
+    this.#emitFrameChange(session.startInsets, this.model.getLiveCropInsets(), onCropChange);
   }
 
   handleCornerDoubleClick(
@@ -278,9 +305,10 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
       bottom: imageCropperDefaults.cropInset,
       left: imageCropperDefaults.cropInset,
     };
+    const previousInsets = this.model.getLiveCropInsets();
     this.model.setCropInsets(defaultInsets);
     onHaptic?.("snap");
-    this.#emitFrameChange(defaultInsets, onCropChange);
+    this.#emitFrameChange(previousInsets, defaultInsets, onCropChange);
   }
 
   handleCornerKeyDown(
@@ -290,7 +318,7 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
     onCropChange?: (crop: ImageCropValue) => void,
     onHaptic?: (event: HapticEvent) => void,
   ): void {
-    if (!resizingEnabled) {
+    if (!resizingEnabled || isBrowserShortcut(event)) {
       return;
     }
     const growHorizontal = corner === "nw" || corner === "sw" ? "ArrowLeft" : "ArrowRight";
@@ -308,23 +336,21 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
     const snapPx = this.model.getResizeSnapPx();
     const baseStep = snapPx > 0 ? snapPx : imageCropperDefaults.keyboardResizeStep;
     const step = event.shiftKey === true ? baseStep * 3 : baseStep;
-    const result = this.model.computeResizedFrame(
-      corner,
-      this.model.getLiveCropInsets(),
-      direction * step,
-    );
+    const previousInsets = this.model.getLiveCropInsets();
+    const result = this.model.computeResizedFrame(corner, previousInsets, direction * step);
     onHaptic?.(result.hitBoundary ? "boundary" : "selection");
     this.model.setCropInsets(result.insets);
     this.flashManipulating();
-    this.#emitFrameChange(result.insets, onCropChange);
+    this.#emitFrameChange(previousInsets, result.insets, onCropChange);
   }
 
   applyFrameWidthResize(nextWidthPx: number, onCropChange?: (crop: ImageCropValue) => void): void {
     const state = this.getState();
     const delta = nextWidthPx - state.cropWidthPx;
-    const result = this.model.computeResizedFrame("se", this.model.getLiveCropInsets(), delta);
+    const previousInsets = this.model.getLiveCropInsets();
+    const result = this.model.computeResizedFrame("se", previousInsets, delta);
     this.model.setCropInsets(result.insets);
-    this.#emitFrameChange(result.insets, onCropChange);
+    this.#emitFrameChange(previousInsets, result.insets, onCropChange);
   }
 
   handleViewportFocus(event: unknown, showRing: boolean): void {
@@ -359,8 +385,30 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
     }
   }
 
-  #emitFrameChange(insets: ImageCropInsets, onCropChange?: (crop: ImageCropValue) => void): void {
-    if (onCropChange === undefined) {
+  /** A zoom at its limit or a reset without anything to reset is not reported. */
+  #change(
+    apply: () => ImageCropValue,
+    onCropChange: ((crop: ImageCropValue) => void) | undefined,
+  ): ImageCropValue {
+    const previous = this.model.getCropValue();
+    const crop = apply();
+    if (!isSameCrop(previous, crop)) {
+      onCropChange?.(crop);
+    }
+    return crop;
+  }
+
+  #emitFrameChange(
+    previous: ImageCropInsets,
+    insets: ImageCropInsets,
+    onCropChange?: (crop: ImageCropValue) => void,
+  ): void {
+    const isSame =
+      previous.top === insets.top &&
+      previous.right === insets.right &&
+      previous.bottom === insets.bottom &&
+      previous.left === insets.left;
+    if (isSame || onCropChange === undefined) {
       return;
     }
     const state = this.getState();

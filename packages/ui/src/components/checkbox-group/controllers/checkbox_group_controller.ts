@@ -41,11 +41,7 @@ export class CheckboxGroupController extends BaseController<
       return null;
     }
     const selection = new SelectionController(this.model.createSelectionModel());
-    const nextEnabled = selection.toggle(optionValue);
-    const nextValues = [...this.model.getLockedValues(), ...nextEnabled];
-    this.model.commitValues(nextValues);
-    this.#onChange?.(nextValues);
-    return nextValues;
+    return this.#commitEnabledValues(selection.toggle(optionValue));
   }
 
   toggleSelectAll(): readonly string[] | null {
@@ -53,11 +49,18 @@ export class CheckboxGroupController extends BaseController<
       return null;
     }
     const selection = new SelectionController(this.model.createSelectionModel());
-    const nextEnabled =
-      selection.getSelectAllState() === "checked" ? selection.clearAll() : selection.selectAll();
-    const nextValues = [...this.model.getLockedValues(), ...nextEnabled];
-    this.model.commitValues(nextValues);
-    this.#onChange?.(nextValues);
+    return this.#commitEnabledValues(
+      selection.getSelectAllState() === "checked" ? selection.clearAll() : selection.selectAll(),
+    );
+  }
+
+  #commitEnabledValues(nextEnabled: readonly string[]): readonly string[] {
+    const nextValues = this.model.resolveNextValues(nextEnabled);
+    // A press that `min` or `max` forbids changes nothing, so there is nothing to report.
+    if (nextValues !== this.model.getState().values) {
+      this.model.commitValues(nextValues);
+      this.#onChange?.(nextValues);
+    }
     return nextValues;
   }
 }

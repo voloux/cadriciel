@@ -15,6 +15,17 @@ import {
 
 import type { CommandPaletteItem } from "../../../../dist/components/command-palette/index.js";
 
+/** The headings and rows of the list, from top to bottom. */
+function readRows(view: ReturnType<typeof DomTestController.renderWeb>): readonly string[] {
+  return view
+    .queryAll("[data-testid^='cmd-group-'], [role='option']")
+    .map((row) =>
+      row.getAttribute("role") === "option"
+        ? (row.getAttribute("aria-label") ?? "")
+        : `# ${row.textContent}`,
+    );
+}
+
 const COMMAND_ITEMS: readonly CommandPaletteItem[] = [
   { id: "new-file", label: "New File", shortcut: "⌘N" },
   {
@@ -39,6 +50,50 @@ const renderPalette = (open: boolean) =>
       testId: "cmd-reset",
     }),
   );
+
+function typeQuery(input: HTMLElement, query: string): void {
+  assert.ok(input instanceof HTMLInputElement);
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  descriptor?.set?.call(input, query);
+  const propsKey = Object.keys(input).find((key) => key.startsWith("__reactProps$"));
+  assert.ok(propsKey !== undefined);
+  const reactProps: unknown = Reflect.get(input, propsKey);
+  assert.ok(typeof reactProps === "object" && reactProps !== null && "onChange" in reactProps);
+  const { onChange } = reactProps;
+  if (typeof onChange !== "function") {
+    throw new TypeError("Expected onChange handler");
+  }
+  act(() => {
+    Reflect.apply(onChange, undefined, [{ currentTarget: input, target: input }]);
+  });
+}
+
+/** A search that fails with the response of a server instead of an Error. */
+async function failWithResponse(): Promise<readonly CommandPaletteItem[]> {
+  return new Promise((_resolve, reject) => {
+    Reflect.apply(reject, undefined, [{ status: 503 }]);
+  });
+}
+
+const openPalette = (): ReturnType<typeof createElement> =>
+  createElement(
+    VolouxProvider,
+    null,
+    createElement(CommandPalette, {
+      open: true,
+      testId: "palette",
+      items: [{ id: "home", label: "Go home" }],
+    }),
+  );
+
+/** What stands below the results of `openPalette`, and the room that is left below the panel. */
+function readBottom(): { readonly hasHints: boolean; readonly padding: string | undefined } {
+  const overlay = document.querySelector('[data-testid="palette-overlay"]');
+  return {
+    hasHints: document.querySelector('[data-testid="palette-footer"]') !== null,
+    padding: overlay instanceof HTMLElement ? overlay.style.paddingBottom : undefined,
+  };
+}
 
 await describe("CommandPalette", async () => {
   await it("supports keyboard navigation, nested sub-page stack, Backspace pop, and selection", () => {
@@ -186,30 +241,7 @@ await describe("CommandPalette", async () => {
       // Fuzzy match highlighting renders <mark> spans
       const input = view.getByTestId("cmd-rich-input");
       assert.ok(input instanceof HTMLInputElement);
-      const nativeValueSetter = Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        "value",
-      )?.set;
-      assert.ok(nativeValueSetter !== undefined);
-
-      const triggerInputChange = (nextValue: string): void => {
-        nativeValueSetter.call(input, nextValue);
-        const propsKey = Object.keys(input).find((key) => key.startsWith("__reactProps$"));
-        assert.ok(propsKey !== undefined);
-        const reactProps: unknown = Reflect.get(input, propsKey);
-        assert.ok(
-          typeof reactProps === "object" && reactProps !== null && "onChange" in reactProps,
-        );
-        const handler: unknown = Reflect.get(reactProps, "onChange");
-        if (typeof handler !== "function") {
-          throw new TypeError("Expected onChange handler");
-        }
-        act(() => {
-          Reflect.apply(handler, undefined, [{ currentTarget: input, target: input }]);
-        });
-      };
-
-      triggerInputChange("Set");
+      typeQuery(input, "Set");
 
       const highlightedLabel = view.getByTestId("cmd-rich-highlight-label-settings");
       const marks = highlightedLabel.querySelectorAll("mark");
@@ -217,10 +249,10 @@ await describe("CommandPalette", async () => {
       assert.equal(marks[0]?.textContent, "Set");
 
       // Empty state with clear search button
-      triggerInputChange("zzzz-no-match");
+      typeQuery(input, "zzzz-no-match");
 
       const emptyBox = view.getByTestId("cmd-rich-empty");
-      assert.ok(emptyBox.textContent.includes("No commands match 'zzzz-no-match'"));
+      assert.ok(emptyBox.textContent.includes('No commands match "zzzz-no-match"'));
 
       const clearBtn = view.getByTestId("cmd-rich-clear-search");
       act(() => {
@@ -254,6 +286,83 @@ await describe("CommandPalette", async () => {
       view.rerender(renderPalette(true));
       assert.equal(view.query('[data-testid="cmd-reset-back"]'), null);
       assert.ok(view.query('[data-testid="cmd-reset-item-new-file"]') !== null);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("does not call a failed search one that is loading, whatever it fails with", async () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(CommandPalette, {
+          asyncDebounceMs: 0,
+          items: COMMAND_ITEMS,
+          onAsyncSearch: failWithResponse,
+          open: true,
+          portalDisabled: true,
+          testId: "cmd-failed",
+        }),
+      ),
+    );
+    try {
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 20);
+        });
+      });
+      assert.equal(view.getByTestId("cmd-failed-error").textContent, "No results found");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("leads past its rows with Tab, since the arrow keys lead through them", () => {
+    const view = DomTestController.renderWeb(renderPalette(true));
+    try {
+      const rows = [...view.container.querySelectorAll('[role="option"]')];
+      assert.ok(rows.length > 0);
+      assert.deepEqual(new Set(rows.map((row) => row.getAttribute("tabindex"))), new Set(["-1"]));
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("ends above an open keyboard, without the hints for its keys", () => {
+    const tree = DomTestController.renderWeb(createElement("main"));
+    try {
+      tree.rerender(openPalette());
+      assert.deepEqual(readBottom(), { hasHints: true, padding: "16px" });
+
+      tree.rerender(createElement("main"));
+      const viewport = Object.assign(new EventTarget(), {
+        height: (document.defaultView?.innerHeight ?? 0) - 300,
+        offsetTop: 0,
+        scale: 1,
+      });
+      for (const target of [globalThis, document.defaultView]) {
+        Object.assign(target ?? {}, { visualViewport: viewport });
+      }
+      tree.rerender(openPalette());
+      assert.deepEqual(readBottom(), { hasHints: false, padding: "316px" });
+    } finally {
+      for (const target of [globalThis, document.defaultView]) {
+        Reflect.deleteProperty(target ?? {}, "visualViewport");
+      }
+      tree.unmount();
+    }
+  });
+
+  await it("shows the shadow of its surface, which clips its own content", () => {
+    const view = DomTestController.renderWeb(renderPalette(true));
+    try {
+      const dialog = view.getByTestId("cmd-reset");
+      const surface = dialog.firstElementChild;
+      assert.ok(surface instanceof HTMLElement);
+      assert.notEqual(surface.style.boxShadow, "");
+      assert.equal(surface.style.overflow, "hidden");
+      assert.equal(dialog.style.overflow, "");
     } finally {
       view.unmount();
     }
@@ -297,5 +406,132 @@ await describe("CommandPalette", async () => {
     );
     assert.equal(html.includes("<img src=x"), false);
     assert.ok(html.includes("&lt;img"));
+  });
+
+  await it("shows a group's header above the rows that stay in it, not above recent ones", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CommandPalette, {
+          open: true,
+          portalDisabled: true,
+          items: [
+            { id: "open", label: "Open file", group: "Files" },
+            { id: "save", label: "Save file", group: "Files" },
+            { id: "theme", label: "Switch theme", group: "View" },
+          ],
+          recentIds: ["save"],
+          testId: "cmd",
+        }),
+      ),
+    );
+    try {
+      const headers = [...view.container.querySelectorAll("[data-testid^='cmd-group-']")];
+      assert.deepEqual(
+        headers.map((header) => header.textContent),
+        ["Files", "View"],
+      );
+      const [files] = headers;
+      const order = (testId: string): number =>
+        files?.compareDocumentPosition(view.getByTestId(testId)) ?? 0;
+      assert.equal(order("cmd-item-save"), Node.DOCUMENT_POSITION_PRECEDING);
+      assert.equal(order("cmd-item-open"), Node.DOCUMENT_POSITION_FOLLOWING);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("lists each group once, those with the best results first", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CommandPalette, {
+          open: true,
+          portalDisabled: true,
+          items: [
+            { id: "usage", label: "Show disk usage", group: "View" },
+            { id: "open", label: "Open file", group: "Files" },
+            { id: "samples", label: "Samples", group: "View" },
+            { id: "save", label: "Save", group: "Files" },
+            { id: "all", label: "Close and save all files", group: "Files" },
+          ],
+          testId: "cmd",
+        }),
+      ),
+    );
+    const input = view.getByTestId("cmd-input");
+    try {
+      assert.deepEqual(readRows(view), [
+        "# View",
+        "Show disk usage",
+        "Samples",
+        "# Files",
+        "Open file",
+        "Save",
+        "Close and save all files",
+      ]);
+
+      typeQuery(input, "sa");
+      // In the test DOM, React reports the typed text once more with the next key.
+      DomTestController.dispatchKey(input, "Shift");
+      const rows = readRows(view);
+      assert.deepEqual(rows, [
+        "# Files",
+        "Save",
+        "Close and save all files",
+        "# View",
+        "Samples",
+        "Show disk usage",
+      ]);
+
+      const reached = rows.flatMap((row) => {
+        if (row.startsWith("#")) {
+          return [];
+        }
+        const id = input.getAttribute("aria-activedescendant") ?? "";
+        DomTestController.dispatchKey(input, "ArrowDown");
+        return [document.getElementById(id)?.getAttribute("aria-label")];
+      });
+      assert.deepEqual(
+        reached,
+        rows.filter((row) => !row.startsWith("#")),
+        "the arrow keys follow what is on the screen",
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("shows a group's header once in the results of a search, also with a recent row", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CommandPalette, {
+          open: true,
+          portalDisabled: true,
+          items: [
+            { id: "save", label: "Save file", group: "Files" },
+            { id: "sort", label: "Save files as", group: "Files" },
+            { id: "theme", label: "Switch theme", group: "View" },
+          ],
+          recentIds: ["save"],
+          testId: "cmd",
+        }),
+      ),
+    );
+    try {
+      typeQuery(view.getByTestId("cmd-input"), "save");
+      const headers = [...view.container.querySelectorAll("[data-testid^='cmd-group-']")];
+      assert.deepEqual(
+        headers.map((header) => header.textContent),
+        ["Files"],
+      );
+      assert.equal(view.queryAll("[role='option']").length, 2);
+    } finally {
+      view.unmount();
+    }
   });
 });

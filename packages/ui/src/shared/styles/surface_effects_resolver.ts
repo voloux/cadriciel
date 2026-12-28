@@ -1,8 +1,8 @@
-import { ColorSpaceController } from "@voloux/ui/tokens";
+import { FocusRingShadowResolver, SurfaceRecipeController } from "@voloux/ui/surface";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
-import type { SchemeTokenSet } from "@voloux/ui/tokens";
+import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
 
 export class SurfaceEffectsResolver {
   static resolveBackdropBlurStyle(options: {
@@ -25,47 +25,52 @@ export class SurfaceEffectsResolver {
     };
   }
 
+  /**
+   * How the backdrop around the panel of a dialog appears and leaves. A panel of glass blurs only
+   * what is inside of the nearest translucent box, so the color of the backdrop fades around it,
+   * and not the backdrop. A backdrop with a blur of its own hides the page from the panel anyway.
+   */
+  static resolveBackdropAnimation(options: {
+    readonly tokens: CompiledTokenSet;
+    readonly scheme: "light" | "dark";
+    readonly backdropBlur: boolean;
+    readonly reducedTransparency: boolean;
+    readonly isExiting: boolean;
+  }): string {
+    const { tokens, scheme, reducedTransparency } = options;
+    const isPanelGlass =
+      SurfaceRecipeController.resolve(tokens, {
+        emphasis: "soft",
+        reducedTransparency,
+        scheme,
+        state: "rest",
+        tier: "overlay",
+        tone: "neutral",
+      }).backdropBlur > 0;
+    const name = isPanelGlass && !options.backdropBlur ? "vx-backdrop" : "vx-fade";
+    return options.isExiting
+      ? `${name}-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards`
+      : `${name}-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)`;
+  }
+
   static resolveFocusRingShadow(
     focusRing: ResolvedVolouxConfig["interaction"]["focusRing"],
     schemeTokens: SchemeTokenSet,
   ): string {
-    const { width, offset, style } = focusRing;
-    const ringColor = schemeTokens.focusRing;
-    const canvasColor = schemeTokens.canvas;
+    return FocusRingShadowResolver.resolve(focusRing, schemeTokens);
+  }
 
-    if (style === "glow") {
-      const glowColor = ColorSpaceController.formatWithAlpha(
-        ColorSpaceController.parseToOklch(ringColor),
-        0.45,
-      );
-      const blurRadius = width * 4;
-      if (offset > 0) {
-        return `0 0 0 ${String(offset)}px ${canvasColor}, 0 0 0 ${String(offset + width)}px ${ringColor}, 0 0 ${String(blurRadius)}px ${glowColor}`;
-      }
-      return `0 0 0 ${String(width)}px ${ringColor}, 0 0 ${String(blurRadius)}px ${glowColor}`;
-    }
+  /** For a control that takes the style of an app: its ring stays in front of a given shadow. */
+  static layerFocusRing(ring: string | undefined, given: string | undefined): string | undefined {
+    return FocusRingShadowResolver.layer(ring, given);
+  }
 
-    if (style === "double") {
-      const innerGap = Math.max(offset, 0);
-      const outerGap = offset > 0 ? offset : 1;
-      const innerRingEnd = innerGap + width;
-      const outerGapEnd = innerRingEnd + outerGap;
-      const outerRingEnd = outerGapEnd + width;
-      const layers: string[] = [];
-      if (innerGap > 0) {
-        layers.push(`0 0 0 ${String(innerGap)}px ${canvasColor}`);
-      }
-      layers.push(`0 0 0 ${String(innerRingEnd)}px ${ringColor}`);
-      layers.push(`0 0 0 ${String(outerGapEnd)}px ${canvasColor}`);
-      layers.push(`0 0 0 ${String(outerRingEnd)}px ${ringColor}`);
-      return layers.join(", ");
-    }
-
-    if (offset > 0) {
-      return `0 0 0 ${String(offset)}px ${canvasColor}, 0 0 0 ${String(offset + width)}px ${ringColor}`;
-    }
-
-    return `0 0 0 ${String(width)}px ${ringColor}`;
+  /** Ring for items inside a clipped or scrolling container, where an outer ring is cut off. */
+  static resolveInsetFocusRingShadow(
+    focusRing: ResolvedVolouxConfig["interaction"]["focusRing"],
+    schemeTokens: SchemeTokenSet,
+  ): string {
+    return FocusRingShadowResolver.resolveInset(focusRing, schemeTokens);
   }
 
   resolveBackdropBlurStyle(options: {

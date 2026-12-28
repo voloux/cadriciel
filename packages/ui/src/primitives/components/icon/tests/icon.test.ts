@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createElement } from "react";
+import { createElement, isValidElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
@@ -10,9 +10,30 @@ import { Box } from "../../../../../dist/primitives/components/box/index.web.js"
 import {
   Icon,
   IconAdapterContext,
+  IconRegistryController,
 } from "../../../../../dist/primitives/components/icon/index.web.js";
 
 import type { IconAdapter } from "../../../../../dist/primitives/components/icon/index.web.js";
+
+/** Widths of icons with a named size, a number, and no size beside text of the given size. */
+const widthsAt = (baseSize: number): ReadonlyArray<string | null> => {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { typography: { baseSize } } },
+      createElement(Icon, { name: "alarm", size: "sm", testId: "named" }),
+      createElement(Icon, { name: "alarm", size: 14, testId: "exact" }),
+      createElement(Icon, { name: "alarm", testId: "default" }),
+    ),
+  );
+  try {
+    return ["named", "exact", "default"].map((testId) =>
+      tree.getByTestId(testId).getAttribute("width"),
+    );
+  } finally {
+    tree.unmount();
+  }
+};
 
 await describe("Icon", async () => {
   await it("renders special converted Bootstrap Icons with accurate fillRule and fillOpacity", () => {
@@ -66,6 +87,31 @@ await describe("Icon", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("draws an empty picture for a name that is not in the icon set", () => {
+    // Stored data knows no types.
+    const icon: unknown = Reflect.apply(createElement, undefined, [
+      Icon,
+      { name: "no-such-icon", size: 18, testId: "unknown" },
+    ]);
+    assert.ok(isValidElement(icon));
+    const tree = DomTestController.renderWeb(icon);
+    try {
+      const picture = tree.getByTestId("unknown");
+      assert.equal(picture.getAttribute("width"), "18");
+      assert.equal(picture.childElementCount, 0);
+    } finally {
+      tree.unmount();
+    }
+    assert.deepEqual(IconRegistryController.resolvePaths("constructor"), []);
+    assert.ok(IconRegistryController.resolvePaths("alarm").length > 0);
+  });
+
+  await it("lets named sizes follow the text of the brand and keeps numbers in pixels", () => {
+    assert.deepEqual(widthsAt(16), ["14", "14", "20"]);
+    assert.deepEqual(widthsAt(22), ["20", "14", "20"]);
+    assert.deepEqual(widthsAt(12), ["10", "14", "20"]);
   });
 
   await it("renders sizes, tones, transforms, RTL mirroring, spin, accessibility, and IconAdapterContext", () => {

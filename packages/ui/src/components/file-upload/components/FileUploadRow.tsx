@@ -1,3 +1,4 @@
+import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import {
   Box,
   Icon,
@@ -5,10 +6,17 @@ import {
   PressablePrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 import { FileUploadController } from "../controllers/file_upload_controller.js";
 import { formatFileSize } from "../utils/format_file_size.js";
 
@@ -18,6 +26,7 @@ import type { FileUploadRowProps } from "../types/file_upload_row_props.js";
 
 export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
@@ -41,7 +50,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
     onDragCancel,
     onKeyboardReorder,
   } = rowProps;
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
   const mediumWeight = FontWeightStyleResolver.resolve(config.typography.weights.medium);
   let dropLineShadow: string | undefined;
   if (showDropLine) {
@@ -75,6 +84,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
 
   return (
     <Box
+      holdsTouch={canReorder ? isBeingDragged : undefined}
       onKeyDown={(event) => {
         if (!canReorder || !event.altKey) {
           return;
@@ -97,9 +107,14 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
       style={{
         opacity: isBeingDragged ? 0.45 : 1,
         cursor: canReorder ? "grab" : undefined,
+        touchAction:
+          canReorder && !config.interaction.dragAndDrop.touchLongPressToDrag ? "none" : undefined,
+        userSelect: canReorder ? "none" : undefined,
         boxShadow: dropLineShadow,
         borderRadius: showDropGhost ? tokens.radii.md : undefined,
-        backgroundColor: showDropGhost ? schemeTokens.ramps.brand.step3 : undefined,
+        backgroundColor: showDropGhost
+          ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+          : undefined,
       }}
       tabIndex={canReorder ? 0 : undefined}
     >
@@ -160,10 +175,10 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 40,
-                    height: 40,
+                    width: TextScaleResolver.resolveRoom(tokens, 40),
+                    height: TextScaleResolver.resolveRoom(tokens, 40),
                     borderRadius: tokens.radii.sm,
-                    backgroundColor: schemeTokens.ramps.neutral.step3,
+                    backgroundColor: TonalFillResolver.resolve(schemeTokens),
                     flexShrink: 0,
                   }}
                   testId={testId !== undefined ? `${testId}-icon-${item.id}` : undefined}
@@ -171,7 +186,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                   <Icon
                     color={schemeTokens.foregroundMuted}
                     name={isImage ? "image" : "file-earmark"}
-                    size={18}
+                    size={TextScaleResolver.resolve(tokens, 18)}
                   />
                 </Box>
               )}
@@ -229,25 +244,26 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 26,
-                    height: 26,
+                    width: TextScaleResolver.resolveRoom(tokens, 26),
+                    height: TextScaleResolver.resolveRoom(tokens, 26),
                     padding: 0,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     backgroundColor: "transparent",
                     color: schemeTokens.foreground,
                     cursor: isDisabled ? "not-allowed" : "pointer",
+                    opacity: isDisabled ? config.interaction.disabledOpacity : 1,
                   }}
                   testId={testId !== undefined ? `${testId}-retry-${item.id}` : undefined}
                   type="button"
                 >
-                  <Icon name="arrow-clockwise" size={14} />
+                  <Icon name="arrow-clockwise" size="sm" />
                 </PressablePrimitive>
               ) : null}
 
               {onRemoveFile !== undefined ? (
                 <PressablePrimitive
-                  ariaLabel={`Remove ${item.name}`}
+                  ariaLabel={formatMessage(messages.removeItem, { label: item.name })}
                   disabled={isDisabled}
                   onPress={() => {
                     onRemoveFile(item.id);
@@ -256,19 +272,20 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 26,
-                    height: 26,
+                    width: TextScaleResolver.resolveRoom(tokens, 26),
+                    height: TextScaleResolver.resolveRoom(tokens, 26),
                     padding: 0,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     backgroundColor: "transparent",
                     color: schemeTokens.foregroundMuted,
                     cursor: isDisabled ? "not-allowed" : "pointer",
+                    opacity: isDisabled ? config.interaction.disabledOpacity : 1,
                   }}
                   testId={testId !== undefined ? `${testId}-remove-${item.id}` : undefined}
                   type="button"
                 >
-                  <Icon name="x-lg" size={14} />
+                  <Icon name="x-lg" size="sm" />
                 </PressablePrimitive>
               ) : null}
             </Box>
@@ -285,7 +302,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
               width: "100%",
               height: 4,
               borderRadius: tokens.radii.full,
-              backgroundColor: schemeTokens.ramps.neutral.step4,
+              backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
               overflow: "hidden",
             }}
             testId={testId !== undefined ? `${testId}-progress-${item.id}` : undefined}

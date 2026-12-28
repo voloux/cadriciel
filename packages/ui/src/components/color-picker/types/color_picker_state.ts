@@ -1,10 +1,8 @@
-import type { OklchColor } from "@voloux/ui/tokens";
-
+import type { ColorChannels } from "./color_channels.js";
 import type { ColorDragChannel } from "./color_drag_channel.js";
 import type { ColorFocusableControl } from "./color_focusable_control.js";
-import type { ColorHsv } from "./color_hsv.js";
 
-export interface ColorPickerState {
+export interface ColorPickerState extends ColorChannels {
   readonly currentHex: string;
   readonly hexDraft: string;
   readonly hexFocused: boolean;
@@ -14,9 +12,6 @@ export interface ColorPickerState {
   readonly focusedSwatchIndex: number | null;
   readonly disabled: boolean;
   readonly showAlpha: boolean;
-  readonly oklch: OklchColor;
-  readonly hsv: ColorHsv;
-  readonly planeHue: number;
   readonly pureHueHex: string;
   readonly opaqueCurrentHex: string;
   readonly contrastWcagRatio: number;

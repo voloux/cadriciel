@@ -14,7 +14,6 @@ export class SplitButtonModel extends BaseModel<SplitButtonState> {
       triggerPressed: false,
       triggerFocused: false,
       pressedItemId: null,
-      focusedItemId: null,
       disabled,
       loading,
     });

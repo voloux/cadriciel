@@ -1,7 +1,14 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
-import { ColorSpaceController } from "@voloux/ui/tokens";
+import { ColorSpaceController, TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  RatioFrameStyleResolver,
+  SurfaceEffectsResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet } from "@voloux/ui/tokens";
@@ -29,22 +36,23 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
       display: "inline-flex",
       alignItems: "center",
       justifyContent: "center",
-      minWidth: 32,
-      height: 32,
+      minWidth: TextScaleResolver.resolveRoom(tokens, 32),
+      height: TextScaleResolver.resolveRoom(tokens, 32),
       paddingInline: tokens.spacing["2"] ?? 8,
-      borderRadius: tokens.radii.sm,
-      borderWidth: 1,
-      borderStyle: "solid",
-      borderColor:
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+      ...BorderStyleResolver.resolve(
+        tokens,
+        schemeTokens,
         state.hoveredControl === controlId && disabled !== true
           ? schemeTokens.borderStrong
           : schemeTokens.borderSubtle,
+      ),
       backgroundColor:
         state.hoveredControl === controlId && disabled !== true
-          ? schemeTokens.ramps.neutral.step3
+          ? TonalFillResolver.resolve(schemeTokens)
           : schemeTokens.canvas,
       color: schemeTokens.foreground,
-      opacity: disabled === true ? 0.45 : 1,
+      opacity: disabled === true ? tokens.config.interaction.disabledOpacity : 1,
       cursor: disabled === true ? "not-allowed" : "pointer",
       outline: "none",
       boxShadow: state.focusedControl === controlId ? focusRingShadow : undefined,
@@ -113,6 +121,29 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
     };
   }
 
+  /** The whole picture around the middle of the stage, as large as it has to be to cover it. */
+  static #resolveImageStyle(state: Readonly<ImageCropperState>): PrimitiveStyle {
+    const base: PrimitiveStyle = { display: "block", pointerEvents: "none" };
+    const wide =
+      state.pictureRatio === null
+        ? 1
+        : (state.pictureRatio * state.stageHeight) / Math.max(1, state.stageWidth);
+    const width = Math.max(1, wide);
+    const height = Math.max(1, 1 / wide);
+    return {
+      ...base,
+      // In the flow, so that a container that hugs the cropper gets as wide as the picture.
+      position: "relative",
+      // A picture that is wider than the stage starts at its right edge from right to left.
+      insetInlineStart: `${String((1 - width) * 50)}%`,
+      top: `${String((1 - height) * 50)}%`,
+      width: `${String(width * 100)}%`,
+      height: `${String(height * 100)}%`,
+      maxWidth: "none",
+      maxHeight: "none",
+    };
+  }
+
   static resolve(input: ImageCropperStyleInput): ImageCropperStyles {
     const { tokens, config, scheme, state, isDragging, isActiveManipulation, style } = input;
     const schemeTokens = tokens[scheme];
@@ -144,12 +175,13 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
       stageFrameStyle: {
         position: "relative",
         width: "100%",
+        ...RatioFrameStyleResolver.FRAME,
         aspectRatio: String(state.safeAspectRatio),
         minHeight: 160,
         overflow: "hidden",
         zIndex: 0,
       },
-      measuredStyle: { width: "100%", height: "100%" },
+      measuredStyle: RatioFrameStyleResolver.CONTENT,
       viewportStyle: {
         position: "relative",
         width: "100%",
@@ -160,6 +192,7 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
         outline: "none",
       },
       transformStyle: {
+        position: "relative",
         width: "100%",
         height: "100%",
         transform: `translate(${String(state.offsetX)}px, ${String(state.offsetY)}px) scale(${String(state.activeZoom)}) rotate(${String(state.totalAngle)}deg)`,
@@ -169,9 +202,9 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
             ? "transform var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
             : undefined,
       },
-      imageStyle: { width: "100%", height: "100%", display: "block", pointerEvents: "none" },
+      imageStyle: ImageCropperStyleResolver.#resolveImageStyle(state),
+      scrimColor: schemeTokens.scrim,
       maskStyle: {
-        position: "absolute",
         top: state.cropInsets.top,
         right: state.cropInsets.right,
         bottom: state.cropInsets.bottom,
@@ -181,7 +214,6 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
         borderWidth: 1,
         borderStyle: "solid",
         borderColor: schemeTokens.borderStrong,
-        boxShadow: `0 0 0 9999px ${schemeTokens.scrim}`,
         boxSizing: "border-box",
       },
       dimensionHudStyle: {
@@ -189,7 +221,7 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
         top: 8,
         left: "50%",
         transform: "translateX(-50%)",
-        paddingInline: 8,
+        paddingInline: tokens.spacing["2"] ?? 8,
         paddingBlock: 3,
         borderRadius: tokens.radii.sm,
         backgroundColor: tokens.dark.scrim,
@@ -222,7 +254,10 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
         inset: 0,
         pointerEvents: "none",
         borderRadius: tokens.radii.md,
-        boxShadow: `inset 0 0 0 ${String(Math.max(1, config.interaction.focusRing.width))}px ${schemeTokens.focusRing}`,
+        boxShadow: SurfaceEffectsResolver.resolveInsetFocusRingShadow(
+          config.interaction.focusRing,
+          schemeTokens,
+        ),
         zIndex: 6,
       },
       toolbarStyle: {
@@ -234,14 +269,19 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
         gap: tokens.spacing["2"] ?? 8,
         padding: tokens.spacing["2"] ?? 8,
       },
-      toolbarGroupStyle: { display: "flex", flexDirection: "row", alignItems: "center", gap: 6 },
+      toolbarGroupStyle: {
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "center",
+        gap: tokens.spacing["1.5"] ?? 6,
+      },
       zoomValueStyle: {
         fontFamily: monoFontFamily,
         fontSize: tokens.typography.xs.fontSize,
         fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
         fontVariantNumeric: "tabular-nums",
         color: schemeTokens.foreground,
-        minWidth: 40,
+        minWidth: TextScaleResolver.resolveRoom(tokens, 40),
         textAlign: "center",
       },
       monoBtnTextStyle: {
@@ -254,6 +294,7 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
         fontFamily: uiFontFamily,
         fontSize: tokens.typography.xs.fontSize,
         color: schemeTokens.foregroundMuted,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       ruleOfThirdsPaths: [
         { d: "M 33.33 0 L 33.33 100", stroke: gridStroke, strokeWidth: 0.75 },

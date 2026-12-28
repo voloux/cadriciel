@@ -6,6 +6,7 @@ export interface DiffViewerStyleInput {
   readonly config: ResolvedVolouxConfig;
   readonly tokens: CompiledTokenSet;
   readonly scheme: "light" | "dark";
+  readonly lineCount: number;
   readonly splitPercent: number;
   readonly splitHitWidthPx: number;
   readonly reducedMotion: boolean;

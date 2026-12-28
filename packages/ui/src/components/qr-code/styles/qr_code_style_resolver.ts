@@ -1,5 +1,7 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
+import { FittedWidthStyleResolver } from "../../../shared/index.js";
+
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { QrCodeStyleInput } from "../types/qr_code_style_input.js";
@@ -8,22 +10,23 @@ import type { QrCodeStyles } from "../types/qr_code_styles.js";
 export class QrCodeStyleResolver extends BaseStyleResolver<QrCodeStyleInput, QrCodeStyles> {
   static resolve(input: QrCodeStyleInput): QrCodeStyles {
     const { tokens, config, state, style } = input;
+    const logoSize = `${String(Math.round(state.logoShare * 1000) / 10)}%`;
     const baseRootStyle: PrimitiveStyle = {
       position: "relative",
       display: "inline-flex",
       alignItems: "center",
       justifyContent: "center",
-      width: state.safeSize,
-      height: state.safeSize,
+      ...FittedWidthStyleResolver.resolveGiven(state.safeSize),
       overflow: "hidden",
-      backgroundColor: state.backgroundColor,
       boxSizing: "border-box",
     };
 
-    const logoBoxSize = Math.round(state.safeSize * 0.24);
-
     return {
       rootStyle: style !== undefined ? { ...baseRootStyle, ...style } : baseRootStyle,
+      // A code that is cut off cannot be scanned, so in a narrow container it gets smaller as a
+      // whole. On the root, React Native would take the height from the width without its limit.
+      squareStyle: { width: "100%", aspectRatio: "1 / 1" },
+      canvasStyle: { display: "block", width: "100%", height: "100%" },
       errorContainerStyle: {
         position: "absolute",
         inset: 0,
@@ -42,8 +45,8 @@ export class QrCodeStyleResolver extends BaseStyleResolver<QrCodeStyleInput, QrC
       },
       logoSlotStyle: {
         position: "absolute",
-        width: logoBoxSize,
-        height: logoBoxSize,
+        width: logoSize,
+        height: logoSize,
         borderRadius: tokens.radii.sm,
         backgroundColor: state.backgroundColor,
         display: "flex",

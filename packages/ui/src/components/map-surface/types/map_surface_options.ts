@@ -6,7 +6,7 @@ export interface MapSurfaceOptions {
   readonly hasOnZoomChange: boolean;
   readonly minZoom: number;
   readonly maxZoom: number;
-  readonly selectedMarkerId?: string | undefined;
+  readonly selectedMarkerId?: string | null | undefined;
   readonly explicitWidth?: number | undefined;
   readonly height: number;
   readonly reducedMotion: boolean;

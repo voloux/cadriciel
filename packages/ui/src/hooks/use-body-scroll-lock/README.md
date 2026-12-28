@@ -7,9 +7,10 @@ Acquires and releases a reference-counted document scroll lock while modal overl
 ```tsx
 import { useBodyScrollLock } from "./index.js";
 
-export function Example() {
-  const result = useBodyScrollLock(true);
-  return <pre>{String(result !== undefined)}</pre>;
+/** The page behind the dialog stays where it is. */
+export function Example({ isOpen }: { readonly isOpen: boolean }) {
+  useBodyScrollLock(isOpen);
+  return isOpen ? <div role="dialog">Delete this project?</div> : null;
 }
 ```
 
@@ -24,4 +25,5 @@ _Source: `packages/ui/src/hooks/use-body-scroll-lock/use_body_scroll_lock.ts`._
 
 ## Responsibilities
 
+- **Text fields on phones:** Safari on iPhones and iPads moves the page to show a text field above the on-screen keyboard, also a locked page. The lock moves it back when the keyboard has closed or the dialog returns the focus. Where the app itself scrolls to in the meantime stays.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

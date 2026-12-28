@@ -23,10 +23,10 @@ const releaseItems: TimelineItems = [
     tone: "success",
     details: (
       <Stack gap="1">
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           P95 latency: 18 ms (baseline 20 ms)
         </Text>
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           Error budget burn: 0.00%
         </Text>
       </Stack>
@@ -165,7 +165,7 @@ export const IncidentWithErrorState: Story = {
         tone: "danger",
         defaultExpanded: true,
         details: (
-          <Text size="xs" tone="secondary">
+          <Text muted size="xs">
             Root cause: connection pool exhaustion on replica-03.
           </Text>
         ),

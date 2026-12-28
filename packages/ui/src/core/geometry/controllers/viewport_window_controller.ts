@@ -1,4 +1,5 @@
 import type { PaginationWindowOptions } from "../types/pagination_window_options.js";
+import type { RevealOffsetOptions } from "../types/reveal_offset_options.js";
 import type { VirtualWindow } from "../types/virtual_window.js";
 import type { VirtualWindowOptions } from "../types/virtual_window_options.js";
 
@@ -33,6 +34,26 @@ export class ViewportWindowController {
     }
 
     return { startIndex, endIndex, totalHeight, offsetTop: startIndex * itemHeight, items };
+  }
+
+  /** The items in view, and one that must stay rendered, such as the one that holds the focus. */
+  static resolveRenderedIndices(
+    virtualWindow: VirtualWindow,
+    keptIndex: number,
+  ): readonly number[] {
+    const { endIndex, startIndex } = virtualWindow;
+    const indices = virtualWindow.items.map((item) => item.index);
+    if (keptIndex < 0 || (keptIndex >= startIndex && keptIndex <= endIndex)) {
+      return indices;
+    }
+    return keptIndex < startIndex ? [keptIndex, ...indices] : [...indices, keptIndex];
+  }
+
+  /** Scroll position that shows a whole item and moves the list as little as possible. */
+  static resolveRevealOffset(options: RevealOffsetOptions): number {
+    const top = options.index * options.itemHeight;
+    const lowestVisible = top + options.itemHeight - options.viewportHeight;
+    return Math.max(0, Math.min(top, Math.max(lowestVisible, options.scrollTop)));
   }
 
   static createPaginationWindow(

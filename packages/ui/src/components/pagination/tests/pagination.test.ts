@@ -13,7 +13,60 @@ import {
   PaginationModel,
 } from "../../../../dist/components/pagination/index.js";
 
+import type { ReactElement } from "react";
+
+function onPage(content: ReactElement | null): ReactElement {
+  const config = { preset: "elevated", typography: { baseSize: 16 } } as const;
+  return createElement(VolouxProvider, { config }, content);
+}
+
+/** The entries of the pager in a container of this width, or its compact label. */
+function readEntries(width: number, page: number): readonly string[] {
+  const view = DomTestController.renderWeb(onPage(null));
+  Object.defineProperty(HTMLElement.prototype, "getBoundingClientRect", {
+    configurable: true,
+    value: () => ({ x: 0, y: 0, left: 0, top: 0, right: width, bottom: 34, width, height: 34 }),
+  });
+  try {
+    view.rerender(onPage(createElement(Pagination, { page, totalPages: 40, testId: "pager" })));
+    return [...view.queryAll('[data-testid^="pager-page-"], [data-testid$="compact-label"]')].map(
+      (entry) => entry.textContent.trim(),
+    );
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, "getBoundingClientRect");
+    view.unmount();
+  }
+}
+
 await describe("Pagination", async () => {
+  await it("shows as many pages as fit, and else the compact label", () => {
+    assert.deepEqual(readEntries(400, 20), ["1", "19", "20", "21", "40"]);
+    assert.deepEqual(readEntries(300, 20), ["1", "20", "40"]);
+    assert.deepEqual(readEntries(200, 20), ["20 / 40"]);
+  });
+
+  await it("keeps the width of its row on every page, and never adds pages nobody asked for", () => {
+    const metrics = { buttonSize: 34, gap: 4, digitWidth: 9, inset: 18 };
+    const options = { page: 1, totalPages: 40, siblingCount: 2, boundaryCount: 2, metrics };
+    const controller = new PaginationController(options);
+    const { fullWidth } = controller.getState();
+    const countAt = (width: number): number => {
+      controller.measureRoom(width);
+      return controller.getState().windowEntries.length;
+    };
+    assert.deepEqual([countAt(5000), countAt(fullWidth), countAt(fullWidth - 1)], [11, 11, 9]);
+    assert.deepEqual([countAt(350), countAt(270)], [7, 5]);
+    assert.equal(controller.getState().fitsPages, true);
+    controller.syncOptions({ ...options, page: 40 });
+    assert.equal(controller.getState().windowEntries.length, 5);
+    assert.equal(controller.getState().fullWidth, fullWidth);
+    assert.equal(countAt(200), 0);
+    assert.equal(controller.getState().fitsPages, false);
+    // A page that is hidden has no width, which says nothing about its room.
+    assert.equal(countAt(0), 0);
+    assert.equal(countAt(5000), 11);
+  });
+
   await it("renders page window with aria-current and handles page changes", () => {
     const visited: number[] = [];
 

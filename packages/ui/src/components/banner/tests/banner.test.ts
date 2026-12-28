@@ -66,6 +66,31 @@ await describe("Banner", async () => {
     }
   });
 
+  await it("moves its action below a text that would get too narrow beside it", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Banner, {
+          actionLabel: "Details",
+          dismissible: true,
+          testId: "banner",
+          title: "Scheduled maintenance",
+        }),
+      ),
+    );
+    try {
+      const row = view.getByTestId("banner-action").parentElement;
+      const text = row?.querySelector<HTMLElement>(":scope > div");
+      assert.equal(row?.style.flexWrap, "wrap");
+      assert.equal(text?.style.flexBasis, "160px");
+      assert.equal(text.textContent, "Scheduled maintenance");
+      assert.ok(!row.contains(view.getByTestId("banner-dismiss")));
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("renders SSR markup with role=status", () => {
     const html = DomTestController.renderSsr(
       createElement(
@@ -76,6 +101,35 @@ await describe("Banner", async () => {
     );
     assert.ok(html.includes('role="status"'));
     assert.ok(html.includes("System operational"));
+  });
+
+  await it("tells the app once that it is dismissed, also when Enter is pressed twice", () => {
+    let dismissed = 0;
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Banner, {
+          title: "News",
+          dismissible: true,
+          testId: "news",
+          onDismiss: () => {
+            dismissed += 1;
+          },
+        }),
+      ),
+    );
+    try {
+      const button = view.getByTestId("news-dismiss");
+      // It folds away for a moment, in which its button still has the focus.
+      act(() => {
+        button.click();
+        button.click();
+      });
+      assert.equal(dismissed, 1);
+    } finally {
+      view.unmount();
+    }
   });
 
   await it("tracks dismissal and control interaction states via BannerModel and BannerController", () => {

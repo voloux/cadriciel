@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef } from "react";
+import { useCallback, useId, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
@@ -23,12 +23,21 @@ import {
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+  HeadingTextStyleResolver,
+  PanelContent,
+  PanelSizeStyleResolver,
+  SurfaceEffectsResolver,
+  SwipeGestureController,
+} from "../../../shared/index.js";
+import { SHEET_SWIPE_DIRECTIONS } from "../constants/sheet_swipe_directions.js";
 import { BottomSheetController } from "../controllers/bottom_sheet_controller.js";
 
 import type { ReactElement } from "react";
 
-import type { OpenChangeReason } from "@voloux/ui/core";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { BottomSheetDragCallbacks } from "../types/bottom_sheet_drag_callbacks.js";
@@ -66,13 +75,6 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
     defaultOpen: props.defaultOpen,
     onOpenChange,
   });
-  const pendingReasonRef = useRef<OpenChangeReason>("close-button");
-  const handleControllerOpenChange = useCallback(
-    (nextOpen: boolean): void => {
-      setOpen(nextOpen, pendingReasonRef.current);
-    },
-    [setOpen],
-  );
 
   const [state, controller] = useMvcController<BottomSheetState, BottomSheetController>(
     () => new BottomSheetController(isOpen, clampedInitialIndex),
@@ -86,7 +88,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
         rubberBand: gesturesConfig.rubberBand,
         swipeThresholdPx: gesturesConfig.swipeThresholdPx,
         swipeVelocityPxPerSec: gesturesConfig.swipeVelocityPxPerSec,
-        onOpenChange: handleControllerOpenChange,
+        onOpenChange: setOpen,
         onDetentChange,
       });
     },
@@ -115,9 +117,8 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
     [tactile],
   );
 
-  const handleClose = useCallback((): void => {
-    pendingReasonRef.current = "escape-key";
-    controller.requestClose(dragCallbacks);
+  const handleEscape = useCallback((): void => {
+    controller.requestClose(dragCallbacks, "escape-key");
   }, [controller, dragCallbacks]);
 
   const handleCycleDetent = useCallback((): void => {
@@ -154,7 +155,6 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
 
   const handlePointerUp = useCallback(
     (event: BottomSheetPointerEvent): void => {
-      pendingReasonRef.current = "swipe-dismiss";
       controller.endSheetDrag(event, dragCallbacks);
     },
     [controller, dragCallbacks],
@@ -172,7 +172,6 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
   }, [controller]);
 
   const handleBackdropClick = useCallback((): void => {
-    pendingReasonRef.current = "outside-press";
     controller.handleBackdropClick(dragCallbacks);
   }, [controller, dragCallbacks]);
 
@@ -199,20 +198,29 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
     [controller],
   );
 
-  const panelStyle: PrimitiveStyle = useMemo(() => {
+  const panelPadding = tokens.spacing["5"] ?? 20;
+  const { frame: frameStyle, panel: panelStyle } = useMemo(() => {
+    const { frame, panel } = PanelSizeStyleResolver.split({
+      style: props.style,
+      own: {
+        width: "100%",
+        maxWidth: 640,
+        height: `${String(Math.round(activeDetent * 100))}dvh`,
+        maxHeight: keyboard > 0 ? `calc(95dvh - ${String(keyboard)}px)` : "95dvh",
+      },
+    });
     const base: PrimitiveStyle = {
       width: "100%",
-      height: `${String(Math.round(activeDetent * 100))}vh`,
-      maxHeight: "95vh",
       display: "flex",
       flexDirection: "column",
       gap: tokens.spacing["3"] ?? 12,
       borderEndStartRadius: 0,
       borderEndEndRadius: 0,
-      borderWidth: 0,
-      borderTopWidth: 1,
-      borderTopStyle: "solid",
-      borderTopColor: schemeTokens.borderSubtle,
+      ...BorderStyleResolver.resolveEdge(
+        "Top",
+        BorderStyleResolver.resolveWidth(tokens),
+        BorderStyleResolver.resolveColor(tokens, schemeTokens, schemeTokens.borderSubtle),
+      ),
       overflow: "hidden",
       boxSizing: "border-box",
       transition:
@@ -220,17 +228,15 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
           ? "none"
           : "height var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
+    return { frame, panel: { ...base, ...panel } };
   }, [
     activeDetent,
-    state.isDragging,
     isMotionReduced,
-    schemeTokens.borderSubtle,
-    tokens.spacing,
+    keyboard,
     props.style,
+    schemeTokens,
+    state.isDragging,
+    tokens,
   ]);
 
   const backdropBlurStyle = useMemo(
@@ -253,9 +259,13 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
   let backdropAnimation: string | undefined;
   let sheetAnimation: string | undefined;
   if (!isMotionReduced) {
-    backdropAnimation = isExiting
-      ? "vx-fade-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
-      : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)";
+    backdropAnimation = SurfaceEffectsResolver.resolveBackdropAnimation({
+      backdropBlur: shouldBlurBackdrop,
+      isExiting,
+      reducedTransparency,
+      scheme,
+      tokens,
+    });
     sheetAnimation = isExiting
       ? "vx-sheet-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
       : "vx-sheet-in var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)";
@@ -265,7 +275,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
     <PortalPrimitive
       disabled={props.portalDisabled}
       layer={config.layout.zIndex.modal}
-      onRequestClose={handleClose}
+      onRequestClose={isOpen ? handleEscape : undefined}
       visible={presence.isMounted}
     >
       <Box
@@ -292,9 +302,15 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
           autoFocus
           finalFocusRef={props.finalFocusRef}
           initialFocusRef={props.initialFocusRef}
-          onEscapeKeyDown={handleClose}
+          onEscapeKeyDown={isOpen ? handleEscape : undefined}
           restoreFocus
-          style={{ width: "100%", maxWidth: 640, outline: "none", touchAction: "pan-x" }}
+          style={{
+            ...frameStyle,
+            outline: "none",
+            touchAction: gesturesConfig.enabled
+              ? SwipeGestureController.resolveTouchAction("vertical")
+              : undefined,
+          }}
           testId={props.testId !== undefined ? `${props.testId}-focus-scope` : undefined}
           trapped
         >
@@ -321,8 +337,12 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
             >
               <SurfaceFrame
                 emphasis="soft"
-                padding={tokens.spacing["5"] ?? 20}
-                radius={tokens.radii.xl}
+                padding={panelPadding}
+                radius={ComponentTokenOverrideResolver.resolveRadius(
+                  tokens,
+                  "modalRadius",
+                  tokens.radii.xl,
+                )}
                 style={panelStyle}
                 tier="overlay"
                 tone="neutral"
@@ -344,6 +364,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
                 >
                   <PressablePrimitive
                     ariaLabel={`Resize sheet (${String(Math.round(activeDetent * 100))}%)`}
+                    expandHitTarget
                     onKeyDown={handleGrabKeyDown}
                     onPress={handleCycleDetent}
                     style={{
@@ -353,6 +374,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
                       width: 48,
                       height: 16,
                       padding: 0,
+                      borderRadius: tokens.radii.full,
                       borderWidth: 0,
                       backgroundColor: "transparent",
                     }}
@@ -398,10 +420,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
                         id={titleId}
                         style={{
                           margin: 0,
-                          fontFamily:
-                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                          fontSize: tokens.typography.lg.fontSize,
-                          lineHeight: `${String(tokens.typography.lg.lineHeight)}px`,
+                          ...HeadingTextStyleResolver.resolve(config, tokens.typography.lg),
                           fontWeight: FontWeightStyleResolver.resolve(
                             config.typography.weights.semibold,
                           ),
@@ -430,17 +449,21 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
                   </Box>
                 ) : null}
 
-                <Box
+                <PanelContent
+                  ariaLabelledBy={props.title !== undefined ? titleId : undefined}
+                  hasFooter={false}
+                  hasHeader
                   onLostPointerCapture={handlePointerCancel}
                   onPointerCancel={handlePointerCancel}
                   onPointerDown={handleContentPointerDown}
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}
+                  panelStyle={{ padding: panelPadding, ...panelStyle }}
                   ref={handleContentScrollRef}
-                  style={{ flex: 1, minHeight: 0, overflowY: "auto" }}
+                  swipeDirections={gesturesConfig.enabled ? SHEET_SWIPE_DIRECTIONS : undefined}
                 >
                   <SafeAreaPrimitive edges={safeAreaEdges}>{props.children}</SafeAreaPrimitive>
-                </Box>
+                </PanelContent>
               </SurfaceFrame>
             </Box>
           </Box>

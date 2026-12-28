@@ -1,100 +1,60 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
-import type { RefObject } from "react";
+import { countFittingItems } from "../../shared/index.js";
+
+import type { BoundingRect } from "@voloux/ui/core";
+
+import type { OverflowMeasureOptions, OverflowMeasureResult } from "../../shared/index.js";
 
 /**
- * Observes a horizontal container via `ResizeObserver` and computes how many items fit within the
- * available width before overflowing into an overflow menu trigger.
+ * Counts how many items of a row fit their container, from the widths they really have. The others
+ * belong in a menu behind one more button.
+ *
+ * Only the first item may shrink, and only while the row is tight. All items count as visible until
+ * each one has been measured, which includes the server.
  */
-export function useOverflowMeasure(options: {
-  readonly containerRef: RefObject<unknown>;
-  readonly itemCount: number;
-  readonly estimatedItemWidthPx?: number | undefined;
-  readonly overflowButtonWidthPx?: number | undefined;
-  readonly gapPx?: number | undefined;
-  readonly enabled?: boolean | undefined;
-}): number {
+export function useOverflowMeasure(options: OverflowMeasureOptions): OverflowMeasureResult {
   const {
-    containerRef,
-    itemCount,
-    estimatedItemWidthPx = 96,
-    overflowButtonWidthPx = 44,
-    gapPx = 8,
-    enabled = true,
+    itemKeys,
+    fixedKeys = [],
+    fixedWidth = 0,
+    gap,
+    overflowButtonWidth,
+    minimumItemWidth,
   } = options;
-  const [visibleCount, setVisibleCount] = useState<number>(itemCount);
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [widths, setWidths] = useState<Readonly<Record<string, number>>>({});
 
-  useEffect(() => {
-    if (!enabled || itemCount <= 1) {
-      return undefined;
-    }
+  const itemWidths = itemKeys.map((key) => widths[key] ?? 0);
+  const fixedWidths = fixedKeys.map((key) => widths[key] ?? 0);
+  const isMeasured =
+    containerWidth > 0 && [...itemWidths, ...fixedWidths].every((width) => width > 0);
+  const row = {
+    itemWidths,
+    room: containerWidth - fixedWidths.reduce((sum, width) => sum + width, fixedWidth),
+    gap,
+    overflowButtonWidth,
+  };
+  const visibleCount = isMeasured
+    ? countFittingItems({ ...row, minimumItemWidth })
+    : itemKeys.length;
+  const isTight =
+    isMeasured && countFittingItems({ ...row, minimumItemWidth: Number.POSITIVE_INFINITY }) === 0;
 
-    let cancelled = false;
-    const computeFit = (availableWidth: number): void => {
-      if (cancelled) {
-        return;
+  const measureContainer = useCallback((rect: BoundingRect): void => {
+    setContainerWidth(rect.width);
+  }, []);
+
+  // An item that has shrunk does not tell how much room it needs.
+  const shrunkenKey = isTight ? itemKeys[0] : undefined;
+  const measureItem = useCallback(
+    (key: string, rect: BoundingRect): void => {
+      if (key !== shrunkenKey) {
+        setWidths((prev) => (prev[key] === rect.width ? prev : { ...prev, [key]: rect.width }));
       }
-      if (availableWidth <= 0) {
-        setVisibleCount(itemCount);
-        return;
-      }
-      const totalNeeded = itemCount * estimatedItemWidthPx + Math.max(0, itemCount - 1) * gapPx;
-      if (totalNeeded <= availableWidth) {
-        setVisibleCount(itemCount);
-        return;
-      }
-      const usableWidth = Math.max(0, availableWidth - overflowButtonWidthPx - gapPx);
-      const fit = Math.max(
-        1,
-        Math.floor((usableWidth + gapPx) / Math.max(1, estimatedItemWidthPx + gapPx)),
-      );
-      setVisibleCount(Math.min(itemCount, fit));
-    };
+    },
+    [shrunkenKey],
+  );
 
-    const node = containerRef.current;
-    if (typeof node !== "object" || node === null) {
-      return undefined;
-    }
-
-    const clientWidth: unknown = Reflect.get(node, "clientWidth");
-    if (typeof clientWidth === "number" && clientWidth > 0) {
-      queueMicrotask(() => {
-        computeFit(clientWidth);
-      });
-    }
-
-    const resizeObserverCtor: unknown = Reflect.get(globalThis, "ResizeObserver");
-    if (typeof resizeObserverCtor !== "function") {
-      return (): void => {
-        cancelled = true;
-      };
-    }
-
-    const observer: unknown = Reflect.construct(resizeObserverCtor, [
-      (entries: ReadonlyArray<{ readonly contentRect?: { readonly width?: number } }>): void => {
-        const width = entries[0]?.contentRect?.width;
-        if (typeof width === "number") {
-          computeFit(width);
-        }
-      },
-    ]);
-    if (typeof observer === "object" && observer !== null) {
-      const observeFn: unknown = Reflect.get(observer, "observe");
-      const disconnectFn: unknown = Reflect.get(observer, "disconnect");
-      if (typeof observeFn === "function") {
-        Reflect.apply(observeFn, observer, [node]);
-      }
-      return (): void => {
-        cancelled = true;
-        if (typeof disconnectFn === "function") {
-          Reflect.apply(disconnectFn, observer, []);
-        }
-      };
-    }
-    return (): void => {
-      cancelled = true;
-    };
-  }, [containerRef, enabled, estimatedItemWidthPx, gapPx, itemCount, overflowButtonWidthPx]);
-
-  return enabled ? Math.min(itemCount, visibleCount) : itemCount;
+  return { visibleCount, isTight, measureContainer, measureItem };
 }

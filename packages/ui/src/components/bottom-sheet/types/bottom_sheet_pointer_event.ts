@@ -7,5 +7,6 @@ export interface BottomSheetPointerEvent {
         readonly releasePointerCapture?: (pointerId: number) => void;
       }
     | undefined;
+  readonly nativeEvent?: object | undefined;
   readonly stopPropagation: () => void;
 }

@@ -1,7 +1,12 @@
-import { Box, TextPrimitive } from "@voloux/ui/primitives";
-import { InteractiveSurface } from "@voloux/ui/surface";
+import { Box, MeasuredView, TextPrimitive } from "@voloux/ui/primitives";
+import { InteractiveSurface, useVolouxConfig } from "@voloux/ui/surface";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
+import {
+  ControlLabelStyleResolver,
+  IconSlot,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 
 import type { ReactElement } from "react";
 
@@ -20,17 +25,24 @@ export function ActionBarButton(props: ActionBarButtonProps): ReactElement {
     minHeight,
     paddingInline,
     gap,
-    radiusFull,
+    radius,
+    canShrink,
     testId,
+    onMeasure,
     onSelect,
   } = props;
 
+  const config = useVolouxConfig();
   const staggerDelay = useStaggerDelay(index, { stepMs: 40, durationScale, reducedMotion });
 
   return (
-    <Box
+    <MeasuredView
+      measureKey={props.measureKey}
+      onMeasure={onMeasure}
       style={{
         display: "inline-flex",
+        // Shows its natural width, unless it has to shrink.
+        ...(canShrink === true ? ControlLabelStyleResolver.WRAPPER : { flexShrink: 0 }),
         animation: reducedMotion
           ? undefined
           : "vx-slide-up var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) both",
@@ -40,15 +52,17 @@ export function ActionBarButton(props: ActionBarButtonProps): ReactElement {
       <InteractiveSurface
         accessibilityLabel={action.label}
         disabled={action.disabled}
+        distinct
         emphasis="soft"
         onPress={() => {
           onSelect(action);
         }}
-        radius={radiusFull}
+        radius={radius}
         style={{
           display: "inline-flex",
           flexDirection: "row",
           alignItems: "center",
+          ...ControlLabelStyleResolver.WRAPPER,
           gap,
           minHeight,
           paddingInline,
@@ -58,23 +72,24 @@ export function ActionBarButton(props: ActionBarButtonProps): ReactElement {
         tone={action.tone ?? "neutral"}
       >
         {action.icon !== undefined ? (
-          <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-            {action.icon}
-          </TextPrimitive>
+          <Box ariaHidden as="span" style={ControlLabelStyleResolver.ICON}>
+            <IconSlot icon={action.icon} size="sm" />
+          </Box>
         ) : null}
         <TextPrimitive
           as="span"
+          numberOfLines={1}
           style={{
             fontFamily,
             fontSize,
             lineHeight: `${String(lineHeight)}px`,
             fontWeight,
-            whiteSpace: "nowrap",
+            ...UiLabelStyleResolver.resolveButton(config),
           }}
         >
           {action.label}
         </TextPrimitive>
       </InteractiveSurface>
-    </Box>
+    </MeasuredView>
   );
 }

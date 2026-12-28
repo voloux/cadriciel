@@ -7,19 +7,18 @@ export class ScheduleOverlapSolver {
     options?: { readonly snapIntervalMinutes?: number | undefined },
   ): readonly ScheduleLayoutItem[] {
     const snapInterval = options?.snapIntervalMinutes ?? 15;
-    const normalized = events
-      .map((event) => {
-        const start = ScheduleOverlapSolver.#snapMinutes(event.startMinutes, snapInterval);
-        const rawEnd = ScheduleOverlapSolver.#snapMinutes(event.endMinutes, snapInterval);
-        const end = Math.max(start + snapInterval, rawEnd);
-        return { id: event.id, startMinutes: start, endMinutes: end };
-      })
-      .toSorted((a, b) => {
-        if (a.startMinutes !== b.startMinutes) {
-          return a.startMinutes - b.startMinutes;
-        }
-        return b.endMinutes - a.endMinutes;
-      });
+    const normalized = events.map((event) => {
+      const start = ScheduleOverlapSolver.#snapMinutes(event.startMinutes, snapInterval);
+      const rawEnd = ScheduleOverlapSolver.#snapMinutes(event.endMinutes, snapInterval);
+      const end = Math.max(start + snapInterval, rawEnd);
+      return { id: event.id, startMinutes: start, endMinutes: end };
+    });
+    normalized.sort((a, b) => {
+      if (a.startMinutes !== b.startMinutes) {
+        return a.startMinutes - b.startMinutes;
+      }
+      return b.endMinutes - a.endMinutes;
+    });
 
     const clusters: ScheduleEventInput[][] = [];
     let currentCluster: ScheduleEventInput[] = [];

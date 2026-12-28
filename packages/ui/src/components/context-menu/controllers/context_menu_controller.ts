@@ -2,7 +2,10 @@ import {
   BaseController,
   createOpenChangeDetails,
   ElectronBridgeController,
+  NestedEventGuard,
+  NodeBoundsReader,
   RovingFocusController,
+  isBrowserShortcut,
 } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -18,6 +21,12 @@ import type { ContextMenuState } from "../types/context_menu_state.js";
 import type { ContextMenuSyncOptions } from "../types/context_menu_sync_options.js";
 
 export class ContextMenuController extends BaseController<ContextMenuState, ContextMenuModel> {
+  /** The presses that a menu has taken, so that a menu around its area leaves them alone. */
+  static readonly #takenPresses = new WeakSet<object>();
+
+  /** A finger that opens the menu rests on its corner. It has to go this far to choose an item. */
+  static readonly #SLIDE_PX = 16;
+
   readonly #bridge: ElectronBridgeController;
   readonly #itemRefs = new Map<number, unknown>();
   #items: readonly ContextMenuItem[] = [];
@@ -28,7 +37,8 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
   #useNativeMenu = false;
   #onOpenChange: ((open: boolean, details?: OpenChangeDetails) => void) | undefined;
   #onSelect: ((itemId: string) => void) | undefined;
-  #openedByLongPress = false;
+  /** What the press on the area has done so far: it may open the menu and then choose an item. */
+  #press: "dragged" | "none" | "opened" | "started" = "none";
   #restoreFocusNode: unknown = null;
   #menuNode: unknown = null;
 
@@ -51,6 +61,14 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     return ContextMenuModel.buildActionMeta(items);
   }
 
+  /** The open menu has no other menu behind the right button, so that of the browser stays away. */
+  static keepBrowserMenuClosed(
+    event: Pick<ContextMenuPointerEvent, "preventDefault" | "stopPropagation">,
+  ): void {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
   syncOptions(options: ContextMenuSyncOptions): void {
     this.#isControlled = options.controlledOpen !== undefined;
     this.#disabled = options.disabled;
@@ -61,15 +79,30 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     this.model.syncControlledOpen(options.controlledOpen);
 
     if (this.#items !== options.items) {
+      const activeItemId = this.getActiveItem()?.id;
       this.#items = options.items;
       this.#actionMeta = ContextMenuModel.buildActionMeta(options.items);
+      const { focusableToItem, disabledIndices } = this.#actionMeta;
+      const movedIndex = focusableToItem.findIndex(
+        (itemIndex) => options.items[itemIndex]?.id === activeItemId,
+      );
       this.#roving = new RovingFocusController({
-        count: this.#actionMeta.focusableToItem.length,
+        count: focusableToItem.length,
         orientation: "vertical",
         wrap: true,
-        disabledIndices: this.#actionMeta.disabledIndices,
+        disabledIndices,
+        initialIndex:
+          movedIndex === -1
+            ? Math.min(this.getState().activeFocusableIndex, focusableToItem.length - 1)
+            : movedIndex,
       });
+      this.model.setActiveFocusableIndex(this.#roving.getActiveIndex());
     }
+  }
+
+  /** The item that the keyboard is on. */
+  getActiveItem(): ContextMenuItem | undefined {
+    return this.#findItem(this.getState().activeFocusableIndex);
   }
 
   getActionMeta(): ContextMenuActionMeta {
@@ -91,6 +124,11 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     }
   }
 
+  /** Call when the menu opens, before focus moves into it. */
+  rememberFocus(triggerNode: unknown): void {
+    this.#restoreFocusNode = DomInteractionController.resolveReturnFocus(triggerNode);
+  }
+
   focusActiveItem(): void {
     const idx = this.getState().activeFocusableIndex;
     DomInteractionController.focusDomElement(this.#itemRefs.get(idx) ?? this.#menuNode);
@@ -108,7 +146,6 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
   }
 
   closeMenu(reason: OpenChangeReason = "outside-press"): void {
-    this.#openedByLongPress = false;
     this.setOpenState(false, reason);
   }
 
@@ -149,16 +186,16 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     onOpenTactile?: () => void,
     onSelectTactile?: () => void,
   ): void {
-    if (this.#disabled) {
+    // Browsers may send `contextmenu` for the long press that has just opened the menu.
+    if (this.#disabled || this.#press === "opened" || this.#press === "dragged") {
       return;
     }
     if (!fromLongPress && this.canUseNativeMenu()) {
       void this.openNativeMenu(x, y, onSelectTactile);
       return;
     }
-    this.#openedByLongPress = fromLongPress;
-    if (!this.getState().open) {
-      this.#restoreFocusNode = DomInteractionController.getActiveElement();
+    if (this.#press === "started") {
+      this.#press = "opened";
     }
     this.model.setAnchorPoint(x, y);
     if (!fromLongPress) {
@@ -173,7 +210,7 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     onOpenTactile?: () => void,
     onSelectTactile?: () => void,
   ): void {
-    if (this.#disabled) {
+    if (this.#disabled || NestedEventGuard.isFromPanel(event)) {
       return;
     }
     event.preventDefault();
@@ -185,7 +222,7 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     if (item.disabled === true) {
       return;
     }
-    this.#openedByLongPress = false;
+    this.#press = "none";
     onSelectTactile?.();
     item.onSelect?.();
     this.#onSelect?.(item.id);
@@ -193,17 +230,86 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     DomInteractionController.restoreFocus(this.#restoreFocusNode);
   }
 
-  handleItemPointerEnter(
-    focusableIdx: number,
-    isItemDisabled: boolean,
-    onTactile?: () => void,
+  /** Returns whether the press belongs to this menu, and not to one inside of its area. */
+  handlePressStart(event?: object): boolean {
+    const nativeEvent: unknown =
+      event === undefined ? undefined : Reflect.get(event, "nativeEvent");
+    const press = typeof nativeEvent === "object" && nativeEvent !== null ? nativeEvent : event;
+    const isOwn =
+      !this.#disabled && (press === undefined || !ContextMenuController.#takenPresses.has(press));
+    if (isOwn && press !== undefined) {
+      ContextMenuController.#takenPresses.add(press);
+    }
+    this.#press = isOwn ? "started" : "none";
+    return isOwn;
+  }
+
+  handlePressDrag(): void {
+    if (this.#press === "opened") {
+      this.#press = "dragged";
+    }
+  }
+
+  handlePressEnd(): void {
+    this.#press = "none";
+  }
+
+  /** Highlights the item under the finger that has opened the menu and is still down. */
+  handleSlide(event: ContextMenuPointerEvent, panelNode: unknown): void {
+    const index = this.#findSlideTarget(event, panelNode);
+    if (index !== -1) {
+      this.model.setActiveFocusableIndex(this.#roving.setActiveIndex(index));
+    }
+  }
+
+  /** Chooses the item on which that finger is lifted. Beside the items, the menu stays open. */
+  handleSlideEnd(
+    event: ContextMenuPointerEvent,
+    panelNode: unknown,
+    onSelectTactile?: () => void,
   ): void {
-    if (focusableIdx >= 0 && !isItemDisabled) {
-      this.model.setActiveFocusableIndex(this.#roving.setActiveIndex(focusableIdx));
-      if (this.#openedByLongPress) {
-        onTactile?.();
+    const item = this.#findItem(this.#findSlideTarget(event, panelNode));
+    if (item !== undefined) {
+      this.selectItem(item, onSelectTactile);
+    }
+  }
+
+  #findItem(focusableIndex: number): ContextMenuItem | undefined {
+    const itemIndex = this.#actionMeta.focusableToItem[focusableIndex];
+    return itemIndex === undefined ? undefined : this.#items[itemIndex];
+  }
+
+  /** All events of a finger go to the element that it was put on, so the items hear nothing. */
+  #findSlideTarget(event: ContextMenuPointerEvent, panelNode: unknown): number {
+    const { anchorX, anchorY, open } = this.getState();
+    if (
+      !open ||
+      event.pointerType !== "touch" ||
+      (this.#press !== "opened" && this.#press !== "dragged") ||
+      Math.hypot(event.clientX - anchorX, event.clientY - anchorY) <
+        ContextMenuController.#SLIDE_PX ||
+      // Items that are scrolled out of the panel lie below or above it.
+      !ContextMenuController.#isInside(event, panelNode)
+    ) {
+      return -1;
+    }
+    for (const [index, node] of this.#itemRefs) {
+      if (ContextMenuController.#isInside(event, node)) {
+        return this.#findItem(index)?.disabled === true ? -1 : index;
       }
     }
+    return -1;
+  }
+
+  static #isInside({ clientX, clientY }: ContextMenuPointerEvent, node: unknown): boolean {
+    const bounds = NodeBoundsReader.read(node);
+    return (
+      bounds !== null &&
+      clientX >= bounds.left &&
+      clientX <= bounds.right &&
+      clientY >= bounds.top &&
+      clientY <= bounds.bottom
+    );
   }
 
   handleItemHoverIn(focusableIdx: number, isItemDisabled: boolean): void {
@@ -212,13 +318,21 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     }
   }
 
+  /**
+   * Chooses the item that the press which opened the menu ends on, as menus of the system do. The
+   * menu appears at the pointer, so only a drag to an item counts. Any other press clicks its
+   * item.
+   */
   handleItemPointerUp(item: ContextMenuItem, onSelectTactile?: () => void): void {
-    if (this.#openedByLongPress && item.disabled !== true) {
+    if (this.#press === "dragged") {
       this.selectItem(item, onSelectTactile);
     }
   }
 
   handleKeyDown(event: ContextMenuKeyEvent, onSelectTactile?: () => void): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -247,9 +361,7 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       event.stopPropagation();
-      const activeIdx = this.getState().activeFocusableIndex;
-      const itemIndex = this.#actionMeta.focusableToItem[activeIdx];
-      const target = itemIndex !== undefined ? this.#items[itemIndex] : undefined;
+      const target = this.getActiveItem();
       if (target !== undefined) {
         this.selectItem(target, onSelectTactile);
       }

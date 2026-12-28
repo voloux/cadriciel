@@ -1,4 +1,5 @@
 import { DomInteractionController } from "./dom_interaction_controller.js";
+import { PagePositionController } from "./page_position_controller.js";
 
 export class BodyScrollLockController {
   static #activeLocks = 0;
@@ -6,6 +7,7 @@ export class BodyScrollLockController {
   static #previousPaddingInlineEnd: string | null = null;
   static #previousOverscrollBehavior: string | null = null;
   static #touchMoveDisposer: (() => void) | null = null;
+  static #releasePosition: (() => void) | null = null;
 
   static acquire(): () => void {
     const hostDocument = DomInteractionController.getHostDocument();
@@ -46,6 +48,7 @@ export class BodyScrollLockController {
       BodyScrollLockController.#touchMoveDisposer = (): void => {
         hostDocument.removeEventListener("touchmove", handleTouchMove);
       };
+      BodyScrollLockController.#releasePosition = PagePositionController.hold(hostDocument);
     }
     BodyScrollLockController.#activeLocks += 1;
 
@@ -69,6 +72,8 @@ export class BodyScrollLockController {
         BodyScrollLockController.#previousOverscrollBehavior = null;
         BodyScrollLockController.#touchMoveDisposer?.();
         BodyScrollLockController.#touchMoveDisposer = null;
+        BodyScrollLockController.#releasePosition?.();
+        BodyScrollLockController.#releasePosition = null;
       }
     };
   }

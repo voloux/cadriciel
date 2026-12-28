@@ -124,4 +124,31 @@ await describe("NavigationRail", async () => {
     );
     assert.deepEqual(selected, ["tasks"]);
   });
+
+  await it("hangs the badge on the icon while compact and ends the row with it when expanded", () => {
+    for (const expanded of [false, true]) {
+      const tree = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated" } },
+          createElement(NavigationRail, {
+            activeId: "dashboard",
+            expanded,
+            items: RAIL_ITEMS,
+            onSelect: () => undefined,
+            testId: "rail",
+          }),
+        ),
+      );
+      try {
+        const badge = tree.getByTestId("rail-badge-tasks");
+        assert.equal(badge.textContent, "4");
+        assert.equal(badge.style.position === "absolute", !expanded, String(expanded));
+        // Next to the label, the badge follows it. Without a label, it shares the icon's box.
+        assert.equal(badge.parentElement?.textContent, expanded ? "TTasks4" : "T4");
+      } finally {
+        tree.unmount();
+      }
+    }
+  });
 });

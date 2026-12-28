@@ -7,9 +7,19 @@ Computes duration and easing strings for `CSS` transitions from the active motio
 ```tsx
 import { useMotionTransition } from "@voloux/ui/motion";
 
-export function Example() {
-  const result = useMotionTransition();
-  return <pre>{String(result !== undefined)}</pre>;
+export function Example({ isSelected }: { readonly isSelected: boolean }) {
+  const motion = useMotionTransition();
+  return (
+    <span
+      style={{
+        opacity: isSelected ? 1 : 0.6,
+        transform: isSelected ? "scale(1.1)" : "none",
+        transition: motion.springTransition("transform", "opacity"),
+      }}
+    >
+      ★
+    </span>
+  );
 }
 ```
 

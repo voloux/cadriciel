@@ -1,4 +1,4 @@
-import { emphasisArgOptions } from "./emphasis_arg_options.js";
+import { emphasisArgOptions } from "./emphasis_arg_options.ts";
 
 import type { ArgTypes } from "@storybook/react-vite";
 
@@ -194,8 +194,45 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     control: { type: "color" },
     table: { category: "2. Color" },
   },
+  focusRingColorLight: {
+    description: "Optional light-mode focus ring color override.",
+    control: { type: "color" },
+    table: { category: "2. Color" },
+  },
+  focusRingColorDark: {
+    description: "Optional dark-mode focus ring color override.",
+    control: { type: "color" },
+    table: { category: "2. Color" },
+  },
+  scrimLight: {
+    description:
+      "Optional light-mode color behind dialogs and sheets. Include an alpha value, for example #0F172A99.",
+    control: { type: "color" },
+    table: { category: "2. Color" },
+  },
+  scrimDark: {
+    description:
+      "Optional dark-mode color behind dialogs and sheets. Include an alpha value, for example #000000B3.",
+    control: { type: "color" },
+    table: { category: "2. Color" },
+  },
   preserveBrandSeed: {
     description: "Keep the exact brand seed color at step 9 instead of shifting lightness.",
+    control: { type: "boolean" },
+    table: { category: "2. Color" },
+  },
+  wideGamut: {
+    description: "Emit Display P3 colors on screens that support them.",
+    control: { type: "boolean" },
+    table: { category: "2. Color" },
+  },
+  hueTintedNeutrals: {
+    description: "Tint gray surfaces with a trace of the neutral hue.",
+    control: { type: "boolean" },
+    table: { category: "2. Color" },
+  },
+  respectSystemContrast: {
+    description: "Raise contrast when the operating system asks for more.",
     control: { type: "boolean" },
     table: { category: "2. Color" },
   },
@@ -356,6 +393,12 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     options: ["sans", "display", "serif", "mono"],
     table: { category: "4. Typography Scale" },
   },
+  quoteFontRole: {
+    description: "Font family slot used for block quotations.",
+    control: { type: "inline-radio" },
+    options: ["sans", "display", "serif", "mono"],
+    table: { category: "4. Typography Scale" },
+  },
   scaleRatio: {
     description: "Modular typographic scale ratio between size steps.",
     control: { type: "range", min: 1.05, max: 1.5, step: 0.025 },
@@ -408,6 +451,12 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     options: ["none", "uppercase"],
     table: { category: "4. Typography Scale" },
   },
+  overlineTransform: {
+    description: "Text transform applied to the small titles above groups of entries.",
+    control: { type: "inline-radio" },
+    options: ["none", "uppercase"],
+    table: { category: "4. Typography Scale" },
+  },
   tabularNumerals: {
     description: "Enable tabular-nums alignment for numeric displays.",
     control: { type: "boolean" },
@@ -423,6 +472,23 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     control: { type: "range", min: 1, max: 3, step: 0.1 },
     table: { category: "4. Typography Scale" },
   },
+  preventWeightShift: {
+    description: "Reserve the width of the bold label so selection never moves neighbors.",
+    control: { type: "boolean" },
+    table: { category: "4. Typography Scale" },
+  },
+  textWrapHeadings: {
+    description: "How headings and dialog titles wrap.",
+    control: { type: "inline-radio" },
+    options: ["balance", "wrap"],
+    table: { category: "4. Typography Scale" },
+  },
+  textWrapBody: {
+    description: "How body copy wraps.",
+    control: { type: "inline-radio" },
+    options: ["pretty", "wrap"],
+    table: { category: "4. Typography Scale" },
+  },
 
   // 5. Geometry Scale
   density: {
@@ -433,6 +499,16 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
   },
   concentricRadius: {
     description: "Automatically compute nested child radii from parent radius minus padding.",
+    control: { type: "boolean" },
+    table: { category: "5. Geometry Scale" },
+  },
+  concentricRadiusFloor: {
+    description: "Smallest radius in pixels that concentric nesting may produce.",
+    control: { type: "range", min: 0, max: 16, step: 1 },
+    table: { category: "5. Geometry Scale" },
+  },
+  opticalIconPadding: {
+    description: "Trim the padding on the icon side of buttons so labels look centered.",
     control: { type: "boolean" },
     table: { category: "5. Geometry Scale" },
   },
@@ -448,7 +524,7 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
   },
   borderRadiusCap: {
     description: "Maximum computed border radius in pixels before full pills.",
-    control: { type: "range", min: 0, max: 999, step: 1 },
+    control: { type: "number", min: 0, max: 9999, step: 1 },
     table: { category: "5. Geometry Scale" },
   },
   radiusMultiplier: {
@@ -540,6 +616,16 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     control: { type: "boolean" },
     table: { category: "6. Motion" },
   },
+  atomicThemeSwitch: {
+    description: "Switch light and dark in one frame, without transitions.",
+    control: { type: "boolean" },
+    table: { category: "6. Motion" },
+  },
+  pauseOffscreenAnimations: {
+    description: "Pause looping animations while they are off screen.",
+    control: { type: "boolean" },
+    table: { category: "6. Motion" },
+  },
 
   // 7. Interaction
   pressScale: {
@@ -580,7 +666,7 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
   },
   focusRingOffset: {
     description: "Gap between component border and focus ring in pixels.",
-    control: { type: "range", min: 0, max: 6, step: 0.5 },
+    control: { type: "range", min: -8, max: 12, step: 0.5 },
     table: { category: "7. Interaction" },
   },
   focusRingStyle: {
@@ -593,6 +679,11 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     description: "When focus rings are displayed.",
     control: { type: "inline-radio" },
     options: ["keyboard-only", "always"],
+    table: { category: "7. Interaction" },
+  },
+  disabledOpacity: {
+    description: "Opacity of disabled controls.",
+    control: { type: "range", min: 0.2, max: 1, step: 0.05 },
     table: { category: "7. Interaction" },
   },
   hapticsIntensity: {
@@ -728,6 +819,42 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     control: { type: "range", min: 25, max: 300, step: 5 },
     table: { category: "7. Interaction" },
   },
+  pressDragSlopPx: {
+    description: "Pointer travel in pixels before a press turns into a drag.",
+    control: { type: "range", min: 0, max: 24, step: 1 },
+    table: { category: "7. Interaction" },
+  },
+  pressTouchSyntheticMouseDelayMs: {
+    description: "Time in milliseconds after a touch in which all other controls ignore clicks.",
+    control: { type: "range", min: 0, max: 1000, step: 20 },
+    table: { category: "7. Interaction" },
+  },
+  menuOpenOnPointerDown: {
+    description: "Open menus on pointer down instead of on click.",
+    control: { type: "boolean" },
+    table: { category: "7. Interaction" },
+  },
+  overlayOutsidePressMode: {
+    description: "Whether the press that dismisses an overlay also reaches the page.",
+    control: { type: "inline-radio" },
+    options: ["pass-through", "consume"],
+    table: { category: "7. Interaction" },
+  },
+  shortcutsEnabled: {
+    description: "Enable keyboard shortcuts globally.",
+    control: { type: "boolean" },
+    table: { category: "7. Interaction" },
+  },
+  shortcutsChordTimeoutMs: {
+    description: "Time in milliseconds to finish a multi-key shortcut.",
+    control: { type: "range", min: 200, max: 3000, step: 50 },
+    table: { category: "7. Interaction" },
+  },
+  diagnostics: {
+    description: "Log accessibility and usage warnings in development.",
+    control: { type: "boolean" },
+    table: { category: "7. Interaction" },
+  },
 
   // 8. Layout
   breakpointSm: {
@@ -814,6 +941,27 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     options: ["auto", "web-style", "native-style"],
     table: { category: "8. Layout" },
   },
+  cssLayer: {
+    description: "Name of the CSS cascade layer that holds the generated styles.",
+    control: { type: "text" },
+    table: { category: "8. Layout" },
+  },
+  topLayer: {
+    description: "Show overlays in the browser top layer.",
+    control: { type: "boolean" },
+    table: { category: "8. Layout" },
+  },
+  anchorPositioning: {
+    description: "Use CSS anchor positioning where supported, or always JavaScript.",
+    control: { type: "inline-radio" },
+    options: ["hybrid", "js-only"],
+    table: { category: "8. Layout" },
+  },
+  containerQueries: {
+    description: "Adapt components to their container instead of the viewport.",
+    control: { type: "boolean" },
+    table: { category: "8. Layout" },
+  },
 
   // 9. Icons
   iconStrokeWidth: {
@@ -837,6 +985,11 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     control: { type: "range", min: 12, max: 32, step: 2 },
     table: { category: "9. Icons" },
   },
+  iconAutoMirrorDirectional: {
+    description: "Mirror arrows and chevrons in right-to-left layouts.",
+    control: { type: "boolean" },
+    table: { category: "9. Icons" },
+  },
 
   // 10. Component Defaults
   defaultButtonEmphasis: {
@@ -854,7 +1007,7 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
   defaultButtonFontWeight: {
     description: "Default font weight for Button labels.",
     control: { type: "inline-radio" },
-    options: ["medium", "semibold", "bold"],
+    options: ["regular", "medium", "semibold", "bold"],
     table: { category: "10. Component Defaults" },
   },
   defaultButtonTextTransform: {
@@ -951,6 +1104,24 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     options: ["pill", "rounded", "sharp"],
     table: { category: "10. Component Defaults" },
   },
+  defaultChipShape: {
+    description: "Default corner shape for Chip.",
+    control: { type: "inline-radio" },
+    options: ["pill", "rounded", "sharp"],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultLinkTone: {
+    description: "Default color tone for Link.",
+    control: { type: "select" },
+    options: ["neutral", "brand", "secondary", "accent", "success", "warning", "danger", "info"],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultLinkUnderline: {
+    description: "When links show their underline.",
+    control: { type: "inline-radio" },
+    options: ["always", "hover", "none"],
+    table: { category: "10. Component Defaults" },
+  },
   defaultFirstDayOfWeek: {
     description: "Starting weekday for Calendar and DatePicker grids.",
     control: {
@@ -995,6 +1166,68 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
   },
   tokenToastRadius: {
     description: "Tier-3 CSS radius override for Toast notifications (for example, 12px).",
+    control: { type: "text" },
+    table: { category: "10. Component Defaults" },
+  },
+  defaultToastStacked: {
+    description: "Collapse toasts into a stack that expands on hover.",
+    control: { type: "boolean" },
+    table: { category: "10. Component Defaults" },
+  },
+  defaultToastHotkey: {
+    description: "Key that moves focus to the toast region.",
+    control: { type: "text" },
+    table: { category: "10. Component Defaults" },
+  },
+  defaultDateSegmented: {
+    description: "Edit DatePicker values segment by segment.",
+    control: { type: "boolean" },
+    table: { category: "10. Component Defaults" },
+  },
+  defaultDateCalendar: {
+    description: "Calendar system for dates (for example, gregory or buddhist).",
+    control: { type: "text" },
+    table: { category: "10. Component Defaults" },
+  },
+  defaultDateTimeZone: {
+    description:
+      "IANA time zone for dates (for example, Europe/Paris). Empty uses the system zone.",
+    control: { type: "text" },
+    table: { category: "10. Component Defaults" },
+  },
+  defaultTooltipWarmupDelayMs: {
+    description: "Hover time in milliseconds before the first tooltip opens.",
+    control: { type: "range", min: 0, max: 2000, step: 50 },
+    table: { category: "10. Component Defaults" },
+  },
+  defaultTooltipCooldownMs: {
+    description: "Time in milliseconds in which the next tooltip opens at once.",
+    control: { type: "range", min: 0, max: 2000, step: 50 },
+    table: { category: "10. Component Defaults" },
+  },
+  defaultSelectNativeProgressive: {
+    description: "Use the browser's customizable select where supported.",
+    control: { type: "boolean" },
+    table: { category: "10. Component Defaults" },
+  },
+  defaultFormFieldValidationMode: {
+    description: "When FormField shows validation messages.",
+    control: { type: "select" },
+    options: ["onBlur", "onChange", "onSubmit", "eager"],
+    table: { category: "10. Component Defaults" },
+  },
+  tokenButtonBg: {
+    description: "Tier-3 background override for primary buttons (for example, #122645).",
+    control: { type: "text" },
+    table: { category: "10. Component Defaults" },
+  },
+  tokenInputBg: {
+    description: "Tier-3 background override for form fields (for example, #FFFFFF).",
+    control: { type: "text" },
+    table: { category: "10. Component Defaults" },
+  },
+  tokenCardBg: {
+    description: "Tier-3 background override for cards (for example, #FFFFFF).",
     control: { type: "text" },
     table: { category: "10. Component Defaults" },
   },

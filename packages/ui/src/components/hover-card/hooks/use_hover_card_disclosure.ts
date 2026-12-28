@@ -4,7 +4,7 @@ import { useMvcController } from "@voloux/ui/core";
 
 import { HoverCardController } from "../controllers/hover_card_controller.js";
 
-import type { DisclosureState } from "@voloux/ui/core";
+import type { DisclosureState, OpenChangeReason } from "@voloux/ui/core";
 
 import type { HoverCardDisclosureOptions } from "../types/hover_card_disclosure_options.js";
 import type { HoverCardDisclosureState } from "../types/hover_card_disclosure_state.js";
@@ -45,9 +45,12 @@ export function useHoverCardDisclosure(
     controller.scheduleClose();
   }, [controller]);
 
-  const closeImmediately = useCallback((): void => {
-    controller.closeImmediately();
-  }, [controller]);
+  const closeImmediately = useCallback(
+    (reason?: OpenChangeReason): void => {
+      controller.closeImmediately(reason);
+    },
+    [controller],
+  );
 
   return useMemo(
     () => ({

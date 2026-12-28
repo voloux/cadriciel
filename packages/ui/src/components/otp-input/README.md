@@ -33,7 +33,7 @@ export function Example() {
 | `testId`       | `string`                    | `undefined`           | Stable `data-testid` selector for automated tests                        |
 | `style`        | `PrimitiveStyle`            | `undefined`           | Inline style overrides merged onto the root element                      |
 | `onChange`     | `((value: string) => void)` | `undefined`           | Callback invoked whenever the active value changes                       |
-| `onComplete`   | `((value: string) => void)` | `undefined`           | Callback invoked on complete                                             |
+| `onComplete`   | `((value: string) => void)` | `undefined`           | Callback invoked with each full code, also after a digit was replaced    |
 
 _Source: `packages/ui/src/components/otp-input/types/otp_input_props.ts`._
 

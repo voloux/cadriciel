@@ -103,12 +103,12 @@ export class PhoneInputModel extends BaseModel<PhoneInputState> {
     );
   }
 
-  setPickerOpen(pickerOpen: boolean, resetSearch: boolean): void {
+  setPickerOpen(pickerOpen: boolean, resetSearch: boolean, activeOptionIndex = 0): void {
     this.updateState((prev) => ({
       ...prev,
       pickerOpen,
       searchQuery: resetSearch ? "" : prev.searchQuery,
-      activeOptionIndex: 0,
+      activeOptionIndex: Math.max(0, activeOptionIndex),
     }));
   }
 

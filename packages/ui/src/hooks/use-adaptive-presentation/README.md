@@ -8,8 +8,9 @@ Resolves whether overlays present as web floating panels or native-style sheets 
 import { useAdaptivePresentation } from "./index.js";
 
 export function Example() {
-  const result = useAdaptivePresentation();
-  return <pre>{String(result !== undefined)}</pre>;
+  // Touch screens and narrow windows get a sheet from the bottom.
+  const presentation = useAdaptivePresentation();
+  return <p>Opens as {presentation}</p>;
 }
 ```
 

@@ -1,13 +1,9 @@
 import { BaseModel, FuzzyMatcher } from "@voloux/ui/core";
 
-import type { BoundingRect } from "@voloux/ui/core";
-
 import type { ReactionItem } from "../types/reaction_item.js";
 import type { ReactionPickerState } from "../types/reaction_picker_state.js";
 
 export class ReactionPickerModel extends BaseModel<ReactionPickerState> {
-  static readonly DEFAULT_ANCHOR_RECT: BoundingRect = { x: 0, y: 0, width: 200, height: 32 };
-
   #reactions: readonly ReactionItem[];
   #controlled: boolean;
   readonly #initialSelectedSet: ReadonlySet<string>;
@@ -23,7 +19,6 @@ export class ReactionPickerModel extends BaseModel<ReactionPickerState> {
     super({
       selectedIds: initialIds,
       expanded: false,
-      anchorRect: ReactionPickerModel.DEFAULT_ANCHOR_RECT,
       searchQuery: "",
       activeGridIndex: 0,
       focusedId: null,
@@ -131,11 +126,10 @@ export class ReactionPickerModel extends BaseModel<ReactionPickerState> {
     return nextSelected;
   }
 
-  setExpanded(expanded: boolean, anchorRect?: BoundingRect): void {
+  setExpanded(expanded: boolean): void {
     this.updateState((prev) => ({
       ...prev,
       expanded,
-      anchorRect: anchorRect ?? prev.anchorRect,
       activeGridIndex: 0,
       searchQuery: expanded ? prev.searchQuery : "",
       filteredGridReactions: expanded
@@ -174,6 +168,22 @@ export class ReactionPickerModel extends BaseModel<ReactionPickerState> {
       } else {
         nextIndex = prev.activeGridIndex - 1;
       }
+      return prev.activeGridIndex === nextIndex ? prev : { ...prev, activeGridIndex: nextIndex };
+    });
+  }
+
+  /** Moves to the reaction above or below, and from the last row back to the first. */
+  moveActiveGridRow(delta: -1 | 1, columns: number): void {
+    this.updateState((prev) => {
+      const lastIndex = prev.filteredGridReactions.length - 1;
+      if (lastIndex < 0) {
+        return prev;
+      }
+      const column = prev.activeGridIndex % columns;
+      const lastRow = Math.floor(lastIndex / columns);
+      const rowCount = lastRow + 1;
+      const row = (Math.floor(prev.activeGridIndex / columns) + delta + rowCount) % rowCount;
+      const nextIndex = Math.min(row * columns + column, lastIndex);
       return prev.activeGridIndex === nextIndex ? prev : { ...prev, activeGridIndex: nextIndex };
     });
   }

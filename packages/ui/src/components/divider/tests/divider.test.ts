@@ -24,7 +24,7 @@ await describe("Divider", async () => {
       assert.equal(el.getAttribute("aria-hidden"), "true");
       assert.equal(el.getAttribute("role"), "none");
       assert.equal(el.style.borderTopWidth, "1px");
-      assert.equal(el.style.borderStyle, "solid");
+      assert.equal(el.style.borderTopStyle, "solid");
     } finally {
       view.unmount();
     }
@@ -56,7 +56,7 @@ await describe("Divider", async () => {
       assert.equal(vertical.getAttribute("role"), "separator");
       assert.equal(vertical.getAttribute("aria-label"), "Section break");
       assert.equal(vertical.style.borderInlineStartWidth, "1px");
-      assert.equal(vertical.style.borderStyle, "dashed");
+      assert.equal(vertical.style.borderInlineStartStyle, "dashed");
 
       assert.equal(vertical.getAttribute("aria-orientation"), "vertical");
 

@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, LocaleNumberParser } from "@voloux/ui/core";
 
 import { PinPadModel } from "../models/pin_pad_model.js";
 
@@ -115,7 +115,8 @@ export class PinPadController extends BaseController<PinPadState, PinPadModel> {
     if (state.disabled) {
       return "none";
     }
-    const digitsOnly = PinPadController.extractPastedText(event)
+    const pastedText = PinPadController.extractPastedText(event);
+    const digitsOnly = LocaleNumberParser.normalizeUnicodeDigits(pastedText)
       .replaceAll(/\D/g, "")
       .slice(0, state.length);
     if (digitsOnly.length === 0) {

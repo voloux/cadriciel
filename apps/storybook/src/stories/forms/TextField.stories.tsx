@@ -128,6 +128,28 @@ const meta = {
       description: "Native browser autocomplete hint.",
       table: { category: "Behavior" },
     },
+    autoCapitalize: {
+      control: "select",
+      options: ["none", "sentences", "words", "characters"],
+      description: "Letters that an on-screen keyboard writes as capitals by itself.",
+      table: { category: "Behavior" },
+    },
+    autoCorrect: {
+      control: "boolean",
+      description: "Lets a keyboard replace words that it takes for typing errors.",
+      table: { category: "Behavior" },
+    },
+    spellCheck: {
+      control: "boolean",
+      description: "Marks unknown words.",
+      table: { category: "Behavior" },
+    },
+    enterKeyHint: {
+      control: "select",
+      options: ["enter", "done", "go", "next", "previous", "search", "send"],
+      description: "What the Enter key of an on-screen keyboard says.",
+      table: { category: "Behavior" },
+    },
     name: {
       control: "text",
       description: "Form field name attribute.",

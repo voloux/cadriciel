@@ -5,6 +5,7 @@ import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 import { TemporalController, TemporalModel } from "@voloux/ui/core";
+import { VolouxI18nProvider } from "@voloux/ui/i18n";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import {
@@ -13,7 +14,21 @@ import {
   TimePickerModel,
 } from "../../../../dist/components/time-picker/index.js";
 
+import type { ReactElement } from "react";
+
 import type { TimeValue } from "../../../../dist/components/time-picker/index.js";
+
+/** The texts of `element` in an app of the given language. */
+function textsIn(locale: string, element: ReactElement): string {
+  const html = DomTestController.renderSsr(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated" } },
+      createElement(VolouxI18nProvider, { locale }, element),
+    ),
+  );
+  return html.replaceAll(/<style.*?<\/style>/gsu, "").replaceAll(/<[^>]*>/gu, " ");
+}
 
 await describe("TimePicker", async () => {
   await it("steps hours, minutes (with minuteStep), seconds, and toggles AM/PM", () => {
@@ -104,6 +119,20 @@ await describe("TimePicker", async () => {
     assert.ok(html.includes("02"));
     assert.ok(html.includes("45"));
     assert.ok(html.includes("PM"));
+  });
+
+  await it("writes its digits and the two halves of the day in the language of the app", () => {
+    const afternoon = { hours: 15, minutes: 7, hourFormat: "12" } as const;
+    const english = textsIn("en-US", createElement(TimePicker, afternoon));
+    assert.match(english, /03[^0-9]*07[^A]*AM\s*PM/u);
+    const arabic = textsIn("ar-EG", createElement(TimePicker, afternoon));
+    assert.match(arabic, /\u0660\u0663[^0-9]*\u0660\u0667/u);
+    assert.doesNotMatch(arabic, /AM|PM/u);
+    const japanese = textsIn("ar-EG", createElement(TimePicker, { ...afternoon, locale: "ja-JP" }));
+    assert.match(japanese, /03[^0-9]*07[^\u5348]*\u5348\u524D\s*\u5348\u5F8C/u);
+    // A tag that is no language falls back to English.
+    const unknown = textsIn("en-US", createElement(TimePicker, { ...afternoon, locale: "x" }));
+    assert.match(unknown, /03[^0-9]*07[^A]*AM\s*PM/u);
   });
 
   await it("steps on click when hold-to-repeat scrubbing is disabled", () => {

@@ -1,4 +1,11 @@
-import { BaseController, CollectionController, GesturePhysicsController } from "@voloux/ui/core";
+import {
+  BaseController,
+  CollectionController,
+  GesturePhysicsController,
+  NestedEventGuard,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { CAROUSEL_SNAP_TRANSITION } from "../constants/carousel_snap_transition.js";
@@ -28,6 +35,26 @@ export class CarouselController extends BaseController<CarouselState, CarouselMo
       modelOrOptions instanceof CarouselModel ? modelOrOptions : new CarouselModel(modelOrOptions);
     super(model);
     this.#collectionController = new CollectionController<string>(model.getCollectionModel());
+  }
+
+  /**
+   * Keeps the box around the track from scrolling. Browsers scroll to what gets the focus, and
+   * Safari does so while its slide is still on the way, which would leave the slide out of sight.
+   */
+  static keepUnscrolled(viewport: unknown): (() => void) | undefined {
+    if (!DomInteractionController.isHtmlElement(viewport)) {
+      return undefined;
+    }
+    const handleScroll = (): void => {
+      const { x, y } = DomInteractionController.readScrollOffset(viewport);
+      if (x !== 0 || y !== 0) {
+        DomInteractionController.scrollToPoint(viewport, { x: 0, y: 0 });
+      }
+    };
+    viewport.addEventListener("scroll", handleScroll);
+    return (): void => {
+      viewport.removeEventListener("scroll", handleScroll);
+    };
   }
 
   getCollectionController(): CollectionController<string> {
@@ -112,7 +139,11 @@ export class CarouselController extends BaseController<CarouselState, CarouselMo
       readonly onTactile?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (isEditableKeyTarget(event)) {
+    if (
+      isBrowserShortcut(event) ||
+      isEditableKeyTarget(event) ||
+      NestedEventGuard.isFromPanel(event)
+    ) {
       return;
     }
     if (event.key === "ArrowRight") {
@@ -154,7 +185,12 @@ export class CarouselController extends BaseController<CarouselState, CarouselMo
   }
 
   handleTrackPointerDown(event: CarouselPointerEvent, gesturesEnabled: boolean): void {
-    if (!gesturesEnabled || this.model.getSlideCount() <= 1 || event.button !== 0) {
+    if (
+      !gesturesEnabled ||
+      this.model.getSlideCount() <= 1 ||
+      event.button !== 0 ||
+      !DragOwnershipController.take(event, "horizontal")
+    ) {
       return;
     }
     const now = Date.now();
@@ -176,7 +212,10 @@ export class CarouselController extends BaseController<CarouselState, CarouselMo
     if (!context.gesturesEnabled || start === null) {
       return;
     }
-    if (!start.captured && event.pointerType !== "touch" && event.buttons === 0) {
+    if (
+      !start.captured &&
+      (DragOwnershipController.isReleased(event) || DragOwnershipController.isCapturedInside(event))
+    ) {
       this.#dragStart = null;
       return;
     }
@@ -195,6 +234,10 @@ export class CarouselController extends BaseController<CarouselState, CarouselMo
     }
 
     if (!start.captured) {
+      if (DragOwnershipController.scrollsInside(event, rawDx < 0 ? "left" : "right")) {
+        this.#dragStart = null;
+        return;
+      }
       start.captured = true;
       DomInteractionController.safeSetPointerCapture(event.currentTarget, start.pointerId);
     }

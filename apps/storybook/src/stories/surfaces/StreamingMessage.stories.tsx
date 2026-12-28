@@ -175,7 +175,7 @@ const InteractiveFeedbackAndActionsDemo = () => {
         reasoning="Synthesized composition pattern from the Surfaces domain components."
         toolCalls={sampleToolCalls}
       />
-      <Text size="xs" tone="secondary">
+      <Text muted size="xs">
         Last action: {lastAction}
       </Text>
     </Stack>

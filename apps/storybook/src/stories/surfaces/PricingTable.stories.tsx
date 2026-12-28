@@ -148,7 +148,7 @@ const ControlledBillingSelectionDemo = () => {
         }}
         tiers={sampleTiers}
       />
-      <Text size="sm" tone="secondary">
+      <Text muted size="sm">
         {selection}
       </Text>
     </Stack>

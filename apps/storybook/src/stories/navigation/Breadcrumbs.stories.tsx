@@ -65,7 +65,6 @@ const meta = {
     maxItems: 5,
     itemsBeforeCollapse: 1,
     itemsAfterCollapse: 2,
-    dir: "ltr",
     ariaLabel: "Breadcrumb trail",
     collapseLabel: "Show hidden path segments",
   },

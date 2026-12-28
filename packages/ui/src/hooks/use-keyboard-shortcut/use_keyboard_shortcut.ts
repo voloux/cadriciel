@@ -44,9 +44,15 @@ export function useKeyboardShortcut(options: ShortcutOptions): void {
     });
 
     const handleKeyDown = (event: KeyboardEvent): void => {
+      const key: unknown = Reflect.get(event, "key");
+      // Chrome reports a field that it fills in with a `keydown` without a key.
+      if (typeof key !== "string") {
+        return;
+      }
       const legacyKeyCode: unknown = Reflect.get(event, "keyCode");
       const normalized: ShortcutKeyEvent = {
-        key: event.key,
+        key,
+        code: event.code,
         ctrlKey: event.ctrlKey,
         metaKey: event.metaKey,
         altKey: event.altKey,
@@ -56,6 +62,7 @@ export function useKeyboardShortcut(options: ShortcutOptions): void {
         keyCode: typeof legacyKeyCode === "number" ? legacyKeyCode : undefined,
         defaultPrevented: event.defaultPrevented,
         target: DomInteractionController.getEventPath(event)[0] ?? event.target,
+        nativeEvent: event,
         preventDefault: (): void => {
           event.preventDefault();
         },

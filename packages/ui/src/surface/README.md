@@ -1,6 +1,6 @@
 # `@voloux/ui` Surface Subsystem
 
-Implements `VolouxProvider`, `SurfaceFrame`, `InteractiveSurface`, `ThemeController`, `SurfaceRecipeController`, `ScopedCssVarsView`, and twelve theme/environment hooks. Entrypoint: `@voloux/ui/surface`.
+Implements `VolouxProvider`, `SurfaceFrame`, `InteractiveSurface`, `ThemeController`, `SurfaceRecipeController`, `ScopedCssVarsView`, and fourteen theme/environment hooks. Entrypoint: `@voloux/ui/surface`.
 
 ## Usage
 
@@ -37,7 +37,7 @@ import {
 | `ThemeInitScriptView`          | View                                          |
 | `ThemeModel`                   | Model                                         |
 | `VolouxContext`                | React context                                 |
-| Additional exports             | 16 additional symbols in the subsystem barrel |
+| Additional exports             | 24 additional symbols in the subsystem barrel |
 
 _Source: `packages/ui/src/surface/index.web.ts`._
 

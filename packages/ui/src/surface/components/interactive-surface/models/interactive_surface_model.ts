@@ -13,6 +13,7 @@ export class InteractiveSurfaceModel extends BaseModel<InteractiveSurfaceState> 
       hovered: false,
       pressed: false,
       focusVisible: false,
+      hasKeyboardFocus: false,
       magnetOffset: InteractiveSurfaceModel.ZERO_OFFSET,
       ripples: [],
     },
@@ -32,6 +33,11 @@ export class InteractiveSurfaceModel extends BaseModel<InteractiveSurfaceState> 
     this.updateState((prev) =>
       prev.focusVisible === focusVisible ? prev : { ...prev, focusVisible },
     );
+  }
+
+  /** Draws nothing again: only a control that is disabled later depends on it. */
+  setKeyboardFocus(hasKeyboardFocus: boolean): void {
+    this.syncStateSilent((prev) => ({ ...prev, hasKeyboardFocus }));
   }
 
   setMagnetOffset(magnetOffset: MagnetOffset): void {
@@ -55,6 +61,7 @@ export class InteractiveSurfaceModel extends BaseModel<InteractiveSurfaceState> 
     this.updateState((prev) => ({
       ...prev,
       focusVisible: false,
+      hasKeyboardFocus: false,
       pressed: false,
       magnetOffset: InteractiveSurfaceModel.ZERO_OFFSET,
     }));

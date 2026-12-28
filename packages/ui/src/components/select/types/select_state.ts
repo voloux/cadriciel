@@ -1,5 +1,3 @@
-import type { BoundingRect } from "@voloux/ui/core";
-
 import type { FlattenedSelectOption } from "./flattened_select_option.js";
 import type { SelectOption } from "./select_option.js";
 
@@ -9,7 +7,6 @@ export interface SelectState {
   readonly allFlatOptions: readonly FlattenedSelectOption[];
   readonly visibleOptions: readonly FlattenedSelectOption[];
   readonly open: boolean;
-  readonly anchorRect: BoundingRect;
   readonly searchQuery: string;
   readonly activeIndex: number;
   readonly triggerHovered: boolean;

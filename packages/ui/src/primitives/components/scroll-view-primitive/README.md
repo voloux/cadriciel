@@ -22,6 +22,7 @@ export function Example() {
 | `scrollbar`           | `"native" \| "overlay-thin" \| "hidden"` | `undefined` | Configures scrollbar behavior                                            |
 | `style`               | `PrimitiveStyle`                         | `undefined` | Inline style overrides merged onto the root element                      |
 | `contentStyle`        | `PrimitiveStyle`                         | `undefined` | Configures content style behavior                                        |
+| `minContentWidth`     | `number`                                 | `undefined` | The width that the content needs at least, such as a wide table          |
 | `id`                  | `string`                                 | `undefined` | Explicit element identifier used for label association and DOM targeting |
 | `role`                | `string`                                 | `undefined` | Explicit `ARIA` role override for the root element                       |
 | `ariaLabel`           | `string`                                 | `undefined` | Accessible label exposed to assistive technologies                       |

@@ -4,7 +4,9 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { ConfigController } from "@voloux/ui/config";
 import { VolouxProvider } from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
   Toast,
@@ -12,6 +14,46 @@ import {
   ToastModel,
   ToastPositionStyleResolver,
 } from "../../../../dist/components/toast/index.js";
+
+import type { TestContext } from "node:test";
+
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+
+import type { ToastEntry } from "../../../../dist/components/toast/index.js";
+
+const noop = (): void => {};
+
+function passTime(context: TestContext, durationMs: number): void {
+  act(() => {
+    // In small steps, since the clock of the mock is ahead of the timers inside of a step.
+    for (let passedMs = 0; passedMs < durationMs; passedMs += 20) {
+      context.mock.timers.tick(20);
+    }
+  });
+}
+
+function drawToast(safeArea: "auto" | "none", style?: PrimitiveStyle): string {
+  return DomTestController.renderSsr(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated", layout: { safeArea } } },
+      createElement(Toast, {
+        items: [{ id: "t1", title: "Saved" }],
+        portalDisabled: true,
+        position: "bottom-center",
+        style,
+      }),
+    ),
+  );
+}
+
+function drawSingleToast(title?: string): ReturnType<typeof createElement> {
+  return createElement(
+    VolouxProvider,
+    null,
+    createElement(Toast, { defaultDurationMs: 1000, testId: "single", title }),
+  );
+}
 
 await describe("Toast", async () => {
   await it("renders stacked items, respects maxVisible, and supports dismiss and undo actions", () => {
@@ -90,7 +132,8 @@ await describe("Toast", async () => {
     assert.ok(html.includes("Connection lost"));
   });
 
-  await it("renders countdown progress bar and preserves remaining time across hover pause/resume", async () => {
+  await it("renders countdown progress bar and preserves remaining time across hover pause/resume", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
     const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
@@ -108,53 +151,60 @@ await describe("Toast", async () => {
       const progress = view.getByTestId("timer-toast-progress-t1");
       assert.equal(progress.style.width, "100%");
 
-      await act(async () => {
-        await new Promise((resolve) => {
-          setTimeout(resolve, 260);
-        });
-      });
+      passTime(context, 260);
 
       const widthBeforePause = Number.parseFloat(progress.style.width);
-      assert.ok(widthBeforePause < 100 && widthBeforePause > 0);
+      assert.equal(widthBeforePause, 80);
 
-      const invokeRegionProp = (propName: "onPointerEnter" | "onPointerLeave"): void => {
-        const propsKey = Object.keys(region).find((key) => key.startsWith("__reactProps$"));
-        assert.ok(propsKey !== undefined);
-        const reactProps: unknown = Reflect.get(region, propsKey);
-        assert.ok(typeof reactProps === "object" && reactProps !== null && propName in reactProps);
-        const handler: unknown = Reflect.get(reactProps, propName);
-        if (typeof handler !== "function") {
-          throw new TypeError(`Expected ${propName} handler`);
-        }
-        act(() => {
-          Reflect.apply(handler, undefined, []);
-        });
-      };
+      DomTestController.dispatchPointer(region, "pointerover");
 
-      invokeRegionProp("onPointerEnter");
-
-      await act(async () => {
-        await new Promise((resolve) => {
-          setTimeout(resolve, 260);
-        });
-      });
+      passTime(context, 260);
 
       const widthWhilePaused = Number.parseFloat(progress.style.width);
       assert.equal(widthWhilePaused, widthBeforePause);
 
-      invokeRegionProp("onPointerLeave");
+      DomTestController.dispatchPointer(region, "pointerout");
 
       // Resuming must NOT reset progress back to 100%
       assert.equal(Number.parseFloat(progress.style.width), widthBeforePause);
 
-      await act(async () => {
-        await new Promise((resolve) => {
-          setTimeout(resolve, 260);
-        });
-      });
+      passTime(context, 260);
 
-      const widthAfterResume = Number.parseFloat(progress.style.width);
-      assert.ok(widthAfterResume < widthBeforePause);
+      // The 60ms since the last step before the pause count as well.
+      assert.equal(Number.parseFloat(progress.style.width), 54);
+
+      passTime(context, 800);
+      assert.equal(view.query("[data-testid='timer-toast-progress-t1']"), null);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("reads out each toast and gives it its full time, also when one follows another", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
+    const view = DomTestController.renderWeb(drawSingleToast("Draft saved"));
+    const readSpoken = (): string =>
+      view.query('[data-vx-live-channel="polite"]')?.textContent ?? "";
+    const readShown = (): string => view.query('[data-testid="single"]')?.textContent ?? "";
+    try {
+      assert.equal(readSpoken().trim(), "Draft saved");
+      passTime(context, 1400);
+      assert.equal(readShown(), "");
+
+      view.rerender(drawSingleToast("Draft deleted"));
+      const spoken = readSpoken();
+      assert.equal(spoken.trim(), "Draft deleted");
+      passTime(context, 1400);
+      view.rerender(drawSingleToast());
+      view.rerender(drawSingleToast("Draft deleted"));
+      assert.notEqual(readSpoken(), spoken, "the same text is read out once more");
+
+      passTime(context, 800);
+      view.rerender(drawSingleToast("Draft restored"));
+      passTime(context, 800);
+      assert.ok(readShown().includes("Draft restored"));
+      passTime(context, 600);
+      assert.equal(readShown(), "");
     } finally {
       view.unmount();
     }
@@ -236,6 +286,122 @@ await describe("Toast", async () => {
       const surface = region.querySelector("[data-vx-surface]");
       assert.ok(surface instanceof HTMLElement);
       assert.equal(surface.getAttribute("data-vx-radius"), "12");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps its distance to the window, and stays in the page with a relative position", () => {
+    const tokens = TokenCompilerController.compile(
+      ConfigController.resolve({ preset: "elevated" }),
+    );
+    const centered = ToastPositionStyleResolver.resolve({ tokens, position: "top-center" });
+    assert.equal(centered.maxWidth, "min(420px, calc(100vw - 32px))");
+    assert.equal(centered.width, "max-content");
+
+    const floating = drawToast("auto");
+    assert.ok(floating.includes("translateX(-50%)"));
+    assert.ok(floating.includes("min-width:100%"));
+    assert.ok(floating.includes("env(safe-area-inset-bottom"));
+    assert.ok(!floating.includes("env(safe-area-inset-top"));
+    assert.ok(!drawToast("none").includes("env(safe-area-inset"));
+
+    const inline = drawToast("auto", { position: "relative" });
+    assert.ok(!inline.includes("translateX(-50%)"));
+    assert.ok(!inline.includes("min-width:100%"));
+    assert.ok(!inline.includes("env(safe-area-inset"));
+  });
+
+  await it("moves its actions below a text that would get too narrow beside them", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Toast, {
+          portalDisabled: true,
+          testId: "toast",
+          items: [
+            { id: "done", title: "Saved", tone: "success", actionLabel: "Open", onUndo: noop },
+            { id: "busy", title: "Saving", tone: "loading" },
+          ],
+        }),
+      ),
+    );
+    try {
+      const actions = tree.getByTestId("toast-action-done").parentElement;
+      assert.ok(actions === tree.getByTestId("toast-undo-done").parentElement);
+      const row = actions?.parentElement;
+      const text = row?.querySelector<HTMLElement>(":scope > div");
+      assert.equal(row?.style.flexWrap, "wrap");
+      assert.equal(text?.style.flexBasis, "160px");
+      assert.equal(text.textContent, "Saved");
+      assert.ok(!row.contains(tree.getByTestId("toast-dismiss-done")));
+
+      const [iconRoom, spinnerRoom] = ["done", "busy"].map(
+        (id) =>
+          tree.getByTestId(`toast-item-${id}`).querySelector<HTMLElement>('[aria-hidden="true"]')
+            ?.style.width,
+      );
+      assert.equal(iconRoom, "18px");
+      assert.equal(spinnerRoom, iconRoom, "titles stay in line when a loading toast ends");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("does not answer again while its last toast leaves", () => {
+    const told: string[] = [];
+    const page = (items: readonly ToastEntry[]): ReturnType<typeof createElement> =>
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Toast, {
+          items,
+          portalDisabled: true,
+          testId: "leaving",
+          onDismiss: () => {
+            told.push("dismiss");
+          },
+        }),
+      );
+    const tree = DomTestController.renderWeb(page([]));
+    // Test pages take no time for animations otherwise.
+    Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Chrome/134" });
+    const press = (control: string): void => {
+      const button = tree.getByTestId(`leaving-${control}-a`);
+      act(() => {
+        button.click();
+      });
+    };
+    try {
+      for (const [control, first] of [
+        ["dismiss", ["dismiss"]],
+        ["undo", ["undo", "dismiss"]],
+      ] as const) {
+        tree.rerender(
+          page([
+            {
+              id: "a",
+              title: "Archived",
+              actionLabel: "Open",
+              onAction: () => {
+                told.push("action");
+              },
+              onUndo: () => {
+                told.push("undo");
+              },
+            },
+          ]),
+        );
+        press(control);
+        assert.deepEqual(told.splice(0), first);
+        press("dismiss");
+        press("undo");
+        press("action");
+        DomTestController.dispatchKey(tree.getByTestId("leaving-dismiss-a"), "Escape");
+        assert.deepEqual(told, [], `again after ${control}`);
+        tree.rerender(page([]));
+      }
     } finally {
       tree.unmount();
     }

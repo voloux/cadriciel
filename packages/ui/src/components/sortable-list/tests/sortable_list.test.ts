@@ -22,7 +22,62 @@ const INITIAL_ITEMS: readonly SortableItem[] = [
   { id: "c", label: "Priority Gamma" },
 ];
 
+/** Drags the first item of a list with two rows, `a b` and `c d`, and returns the new order. */
+function dropFirstItemAt(clientX: number, clientY: number, direction: "ltr" | "rtl"): string {
+  let order = "abcd";
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "soft", layout: { direction } } },
+      createElement(SortableList, {
+        items: ["a", "b", "c", "d"].map((id) => ({ id, label: id })),
+        orientation: "horizontal",
+        onReorder: (nextItems: readonly SortableItem[]) => {
+          order = nextItems.map((item) => item.id).join("");
+        },
+        testId: "rows",
+      }),
+    ),
+  );
+  try {
+    for (const [index, id] of ["a", "b", "c", "d"].entries()) {
+      const column = direction === "rtl" ? 1 - (index % 2) : index % 2;
+      const top = index < 2 ? 0 : 50;
+      const left = column * 110;
+      Reflect.set(tree.getByTestId(`rows-item-${id}`), "getBoundingClientRect", () => ({
+        left,
+        right: left + 100,
+        top,
+        bottom: top + 40,
+      }));
+    }
+    const dragged = tree.getByTestId("rows-item-a");
+    for (const [kind, x, y] of [
+      ["pointerdown", 20, 20],
+      ["pointermove", clientX, clientY],
+      ["pointerup", clientX, clientY],
+    ] as const) {
+      act(() => {
+        dragged.dispatchEvent(new MouseEvent(kind, { clientX: x, clientY: y, bubbles: true }));
+      });
+    }
+    return order;
+  } finally {
+    tree.unmount();
+  }
+}
+
 await describe("SortableList", async () => {
+  await it("drops items into any row of a horizontal list", () => {
+    assert.equal(dropFirstItemAt(200, 20, "ltr"), "bacd");
+    assert.equal(dropFirstItemAt(10, 70, "ltr"), "bacd");
+    assert.equal(dropFirstItemAt(90, 70, "ltr"), "bcad");
+    // Below the last row, that one counts.
+    assert.equal(dropFirstItemAt(200, 300, "ltr"), "bcda");
+    assert.equal(dropFirstItemAt(120, 70, "rtl"), "bcad");
+    assert.equal(dropFirstItemAt(10, 70, "rtl"), "bcda");
+  });
+
   await it("reorders via move-up/move-down buttons and keyboard arrows with live region announcement", () => {
     const history: Array<readonly string[]> = [];
     const tree = DomTestController.renderWeb(

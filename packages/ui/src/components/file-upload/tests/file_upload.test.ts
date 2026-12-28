@@ -4,20 +4,34 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { ElectronAdapterContext } from "@voloux/ui/core";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import {
+  createFileCandidate,
   FileUpload,
   FileUploadController,
   FileUploadModel,
   validateFileCandidates,
 } from "../../../../dist/components/file-upload/index.js";
 
+import type { FileUploadCandidate } from "../../../../dist/components/file-upload/index.js";
+
 function firePointer(element: Element, type: string, clientX: number, clientY = 0): void {
   act(() => {
     element.dispatchEvent(
       new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY }),
     );
+  });
+}
+
+function fireFileEvent(element: Element, type: string, details: Record<string, unknown>): void {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  for (const [name, value] of Object.entries(details)) {
+    Object.defineProperty(event, name, { value });
+  }
+  act(() => {
+    element.dispatchEvent(event);
   });
 }
 
@@ -166,6 +180,115 @@ await describe("FileUpload", async () => {
       const alertBanner = view.getByTestId("val-upload-error");
       assert.equal(alertBanner.getAttribute("role"), "alert");
       assert.ok(alertBanner.textContent.includes("malware.exe"));
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("hands over picked, dropped, and pasted files themselves, so that an app can upload them", () => {
+    const added: FileUploadCandidate[] = [];
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(FileUpload, {
+          files: [],
+          testId: "own-upload",
+          onFilesAdded: (candidates) => {
+            added.push(...candidates);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const picked = new File(["picked"], "picked.txt", { type: "text/plain" });
+      const dropped = new File(["dropped"], "dropped.txt", { type: "text/plain" });
+      const pasted = new File(["pasted"], "pasted.txt", { type: "text/plain" });
+
+      const input = view.query('input[type="file"]');
+      assert.ok(input !== null);
+      Object.defineProperty(input, "files", { value: [picked], configurable: true });
+      fireFileEvent(input, "change", {});
+      fireFileEvent(view.getByTestId("own-upload-picker"), "drop", {
+        dataTransfer: { files: [dropped] },
+      });
+      fireFileEvent(view.getByTestId("own-upload"), "paste", {
+        clipboardData: { files: [pasted] },
+      });
+
+      assert.deepEqual(
+        added.map(({ name, size, type }) => ({ name, size, type })),
+        [picked, dropped, pasted].map(({ name, size, type }) => ({ name, size, type })),
+      );
+      assert.equal(added[0]?.file, picked);
+      assert.equal(added[1]?.file, dropped);
+      assert.equal(added[2]?.file, pasted);
+      assert.ok(added.every((candidate) => candidate.path === undefined));
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("tells where files lie on the disk in an Electron app", () => {
+    const added: FileUploadCandidate[] = [];
+    const adapter = {
+      getFilePath: (file: unknown): string =>
+        file instanceof File && file.name === "report.pdf" ? "/Users/ada/report.pdf" : "",
+    };
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          ElectronAdapterContext.Provider,
+          { value: adapter },
+          createElement(FileUpload, {
+            files: [],
+            testId: "path-upload",
+            onFilesAdded: (candidates) => {
+              added.push(...candidates);
+            },
+          }),
+        ),
+      ),
+    );
+
+    try {
+      fireFileEvent(view.getByTestId("path-upload"), "paste", {
+        clipboardData: {
+          files: [new File(["a"], "report.pdf"), new File(["b"], "screenshot.png")],
+        },
+      });
+      assert.deepEqual(
+        added.map((candidate) => candidate.path),
+        ["/Users/ada/report.pdf", undefined],
+      );
+    } finally {
+      view.unmount();
+    }
+
+    // The file dialog of Electron tells a path, but has no `File`.
+    const chosen = createFileCandidate({
+      name: "a.pdf",
+      size: 1,
+      type: "application/pdf",
+      path: "/a.pdf",
+    });
+    assert.equal(chosen.path, "/a.pdf");
+    assert.equal(chosen.file, undefined);
+  });
+
+  await it("gives its id to the region only", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(FileUpload, { files: [], id: "invoices", testId: "id-upload" }),
+      ),
+    );
+    try {
+      assert.deepEqual(view.queryAll('[id="invoices"]'), [view.getByTestId("id-upload")]);
     } finally {
       view.unmount();
     }

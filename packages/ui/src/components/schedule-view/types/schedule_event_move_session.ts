@@ -4,7 +4,8 @@ export interface ScheduleEventMoveSession {
   readonly startY: number;
   readonly initialStartMinutes: number;
   readonly initialDayIndex: number;
-  readonly colWidth: number;
+  /** How far apart the same place on two neighboring days is, in pixels. */
+  readonly dayStep: number;
   moved: boolean;
   lastStartMinutes: number;
   lastDayIndex: number;

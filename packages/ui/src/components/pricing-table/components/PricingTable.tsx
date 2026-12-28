@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
@@ -19,6 +20,7 @@ export function PricingTable(props: PricingTableProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { locale: i18nLocale } = useVolouxMessages();
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
 
@@ -46,7 +48,7 @@ export function PricingTable(props: PricingTableProps): ReactElement {
     reducedMotion,
   });
   const currency = props.currency ?? "USD";
-  const locale = props.locale ?? "en-US";
+  const locale = props.locale ?? i18nLocale;
 
   const styles = PricingTableStyleResolver.instance.resolve({
     config,
@@ -88,6 +90,7 @@ export function PricingTable(props: PricingTableProps): ReactElement {
               <PressablePrimitive
                 key={cycle}
                 ariaChecked={selected}
+                expandHitTarget
                 onKeyDown={(event) => {
                   controller.handleCycleKeyDown(event, cycle, cycleRefs.current, {
                     onBillingCycleChange: props.onBillingCycleChange,

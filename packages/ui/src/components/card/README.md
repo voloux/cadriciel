@@ -36,7 +36,7 @@ export function Example() {
 | `tier`           | `SurfaceTier`                                | `config.defaults.card.tier`     | Surface elevation tier controlling depth, translucency, and backdrop blur |
 | `tilt`           | `boolean`                                    | `undefined`                     | Enables subtle perspective tilt tracking pointer movement                 |
 | `sheen`          | `boolean`                                    | `undefined`                     | Enables pointer-reactive specular sheen highlight on hover                |
-| `padding`        | `number`                                     | Derived                         | Inner padding in pixels or spacing token key                              |
+| `padding`        | `number`                                     | Derived                         | Inner padding in pixels                                                   |
 | `radius`         | `number`                                     | `undefined`                     | Corner radius override in pixels or radius token key                      |
 | `containerQuery` | `boolean`                                    | `undefined`                     | Enables CSS inline-size container query containment when config permits   |
 | `ariaLabel`      | `string`                                     | `undefined`                     | Accessible label exposed to assistive technologies                        |
@@ -51,5 +51,6 @@ _Source: `packages/ui/src/components/card/types/card_props.ts`._
 
 - **Architecture and state:** Separates state in `CardModel`, behavior in `CardController`, and style resolution in `CardStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.card`, `config.defaults.tokens`, `config.geometry.concentricRadius`, `config.geometry.concentricRadiusFloor`, `config.interaction.focusRing`, `config.interaction.hover` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="button"`.
+- **Accessibility and keyboard support:** A pressable card has one button behind its content, named by `ariaLabel`, the header, or else the body. React Native on iOS reads the text that you pass in the header or body; when a component draws it, set `ariaLabel` there. Controls inside the card stay separate, so screen readers and the keyboard reach them.
+- **Presses on the content:** A click anywhere on the card presses it and moves the focus to its button. Controls and pressable cards inside keep their own presses and drags, and dragging the mouse over text selects it. Mark areas of your own controls with `NestedEventGuard.PRESS_AREA` from `@voloux/ui/core`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

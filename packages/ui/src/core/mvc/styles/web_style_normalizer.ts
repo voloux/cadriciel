@@ -1,269 +1,272 @@
+import { CssValueReader } from "../utils/css_value_reader.js";
+import { StyleCascade } from "../utils/style_cascade.js";
 import { BaseStyleResolver } from "./base_style_resolver.js";
 
 import type { CSSProperties } from "react";
 
+import type { StyleSideGroup } from "../types/style_side_group.js";
+
 export class WebStyleNormalizer extends BaseStyleResolver<CSSProperties, CSSProperties> {
-  static readonly #SHORTHAND_GROUPS: ReadonlyArray<readonly [string, readonly string[]]> = [
-    ["borderWidth", ["borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth"]],
-    [
-      "borderWidth",
-      [
-        "borderBlockStartWidth",
-        "borderBlockEndWidth",
-        "borderInlineStartWidth",
-        "borderInlineEndWidth",
+  static readonly #SIDE_GROUPS: readonly StyleSideGroup[] = [
+    WebStyleNormalizer.#nameSides("padding", "padding", ""),
+    WebStyleNormalizer.#nameSides("margin", "margin", ""),
+    WebStyleNormalizer.#nameSides("borderWidth", "border", "Width"),
+    WebStyleNormalizer.#nameSides("borderStyle", "border", "Style"),
+    WebStyleNormalizer.#nameSides("borderColor", "border", "Color"),
+    {
+      shorthand: "inset",
+      pairs: [
+        {
+          shorthand: "insetBlock",
+          physical: ["top", "bottom"],
+          logical: ["insetBlockStart", "insetBlockEnd"],
+          isMirrored: false,
+          positions: [0, 2],
+        },
+        {
+          shorthand: "insetInline",
+          physical: ["left", "right"],
+          logical: ["insetInlineStart", "insetInlineEnd"],
+          isMirrored: true,
+          positions: [3, 1],
+        },
       ],
-    ],
-    ["borderStyle", ["borderTopStyle", "borderRightStyle", "borderBottomStyle", "borderLeftStyle"]],
-    [
-      "borderStyle",
-      [
-        "borderBlockStartStyle",
-        "borderBlockEndStyle",
-        "borderInlineStartStyle",
-        "borderInlineEndStyle",
+    },
+    {
+      shorthand: "borderRadius",
+      pairs: [
+        {
+          physical: ["borderTopLeftRadius", "borderTopRightRadius"],
+          logical: ["borderStartStartRadius", "borderStartEndRadius"],
+          isMirrored: true,
+          positions: [0, 1],
+        },
+        {
+          physical: ["borderBottomLeftRadius", "borderBottomRightRadius"],
+          logical: ["borderEndStartRadius", "borderEndEndRadius"],
+          isMirrored: true,
+          positions: [3, 2],
+        },
       ],
-    ],
-    ["borderColor", ["borderTopColor", "borderRightColor", "borderBottomColor", "borderLeftColor"]],
-    [
-      "borderColor",
-      [
-        "borderBlockStartColor",
-        "borderBlockEndColor",
-        "borderInlineStartColor",
-        "borderInlineEndColor",
-      ],
-    ],
-    [
-      "borderRadius",
-      [
-        "borderTopLeftRadius",
-        "borderTopRightRadius",
-        "borderBottomRightRadius",
-        "borderBottomLeftRadius",
-      ],
-    ],
-    [
-      "borderRadius",
-      [
-        "borderStartStartRadius",
-        "borderStartEndRadius",
-        "borderEndStartRadius",
-        "borderEndEndRadius",
-      ],
-    ],
-    ["gap", ["rowGap", "columnGap"]],
-    ["overflow", ["overflowX", "overflowY"]],
-    ["inset", ["top", "right", "bottom", "left"]],
-    ["inset", ["insetBlockStart", "insetBlockEnd", "insetInlineStart", "insetInlineEnd"]],
-    ["insetInline", ["insetInlineStart", "insetInlineEnd"]],
-    ["insetBlock", ["insetBlockStart", "insetBlockEnd"]],
+    },
   ];
 
+  /** Matches properties that take up space inside the box: any padding, and border widths. */
+  static readonly #BOX_INSET_KEY =
+    /^(?:padding|border(?:Top|Right|Bottom|Left|Block|Inline|BlockStart|BlockEnd|InlineStart|InlineEnd)?(?:Width)?$)/u;
+
+  static readonly #BORDER_KEY =
+    /^border(?:Top|Right|Bottom|Left|(?:Block|Inline)(?:Start|End)?)?(?:Width|Style|Color)$/u;
+
+  /**
+   * Cleans a web style: drops `undefined` entries, parts that a later shorthand replaces, and what
+   * only React Native needs, expands shorthands that conflict with a longhand, and sizes padded or
+   * bordered boxes with `border-box`.
+   *
+   * React Native always lays out with `border-box`, so a web box using the browser's `content-box`
+   * default would grow past the size it was given (`width: "100%"` plus padding overflows its
+   * parent). An explicit `boxSizing` is kept.
+   */
   static normalize(style: CSSProperties): CSSProperties {
-    const out: CSSProperties = {};
-    let hasKey = false;
-
-    for (const [key, value] of Object.entries(style)) {
-      if (value !== undefined) {
-        Reflect.set(out, key, value);
-        hasKey = true;
-      }
-    }
-
-    if (!hasKey) {
+    const { minContentWidth: _nativeOnly, ...entries } = StyleCascade.read(style);
+    const out: CSSProperties = entries;
+    const keys = Object.keys(entries);
+    if (keys.length === 0) {
       return out;
     }
 
-    for (const [shorthand, longhands] of WebStyleNormalizer.#SHORTHAND_GROUPS) {
-      WebStyleNormalizer.#expandGroup(out, shorthand, longhands);
+    if (
+      out.boxSizing === undefined &&
+      keys.some((key) => WebStyleNormalizer.#BOX_INSET_KEY.test(key))
+    ) {
+      out.boxSizing = "border-box";
     }
 
-    WebStyleNormalizer.#expandBoxSpacing(out, "padding");
-    WebStyleNormalizer.#expandBoxSpacing(out, "margin");
-    WebStyleNormalizer.#expandBorderShorthand(out);
+    if (out.userSelect !== undefined && out.WebkitUserSelect === undefined) {
+      // Safari only knows the prefixed property.
+      Reflect.set(out, "WebkitUserSelect", out.userSelect);
+    }
 
+    WebStyleNormalizer.#expandBorderShorthand(out);
+    const fills: CSSProperties = {};
+    for (const group of WebStyleNormalizer.#SIDE_GROUPS) {
+      WebStyleNormalizer.#expandSides(out, fills, group);
+    }
+    WebStyleNormalizer.#expandPair(out, "gap", ["rowGap", "columnGap"]);
+    WebStyleNormalizer.#expandPair(out, "overflow", ["overflowX", "overflowY"]);
+
+    // Fills stand first: left or start may be the same side, and what is given has to win.
+    return Object.keys(fills).length === 0 ? out : { ...fills, ...out };
+  }
+
+  /**
+   * `style` on top of `base`. A key of both stands where `style` has it: at its old place, a
+   * shorthand such as `borderWidth` would lose to a side that `base` gives after it. Entries that
+   * are `undefined` change nothing.
+   */
+  static layer(base: object, style: object): Record<string, unknown> {
+    const out: Record<string, unknown> = { ...base };
+    for (const [key, value] of Object.entries(style)) {
+      if (value !== undefined) {
+        Reflect.deleteProperty(out, key);
+        out[key] = value;
+      }
+    }
     return out;
   }
 
-  static #expandGroup(
+  /**
+   * The padding on the top, right, bottom, and left of a box, whatever names a style gives them.
+   * Sides that it does not mention are `undefined`.
+   */
+  static readPadding(
+    style: CSSProperties,
+    direction: "ltr" | "rtl" = "ltr",
+  ): readonly [unknown, unknown, unknown, unknown] {
+    const [start, end] = direction === "rtl" ? ([1, 3] as const) : ([3, 1] as const);
+    const positions: Readonly<Record<string, readonly number[]>> = {
+      padding: [0, 1, 2, 3],
+      paddingBlock: [0, 2],
+      paddingBlockEnd: [2],
+      paddingBlockStart: [0],
+      paddingBottom: [2],
+      paddingInline: [start, end],
+      paddingInlineEnd: [end],
+      paddingInlineStart: [start],
+      paddingLeft: [3],
+      paddingRight: [1],
+      paddingTop: [0],
+    };
+    const sides: [unknown, unknown, unknown, unknown] = [
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ];
+    for (const [key, value] of Object.entries(style)) {
+      if (value !== undefined) {
+        const values = CssValueReader.readSides(value);
+        for (const [index, position] of (positions[key] ?? []).entries()) {
+          sides[position] = values[index];
+        }
+      }
+    }
+    return sides;
+  }
+
+  static #nameSides(shorthand: string, prefix: string, suffix: string): StyleSideGroup {
+    return {
+      shorthand,
+      pairs: [
+        {
+          shorthand: `${prefix}Block${suffix}`,
+          physical: [`${prefix}Top${suffix}`, `${prefix}Bottom${suffix}`],
+          logical: [`${prefix}BlockStart${suffix}`, `${prefix}BlockEnd${suffix}`],
+          isMirrored: false,
+          positions: [0, 2],
+        },
+        {
+          shorthand: `${prefix}Inline${suffix}`,
+          physical: [`${prefix}Left${suffix}`, `${prefix}Right${suffix}`],
+          logical: [`${prefix}InlineStart${suffix}`, `${prefix}InlineEnd${suffix}`],
+          isMirrored: true,
+          positions: [3, 1],
+        },
+      ],
+    };
+  }
+
+  static #hasAny(target: CSSProperties, keys: readonly string[]): boolean {
+    return keys.some((key) => Reflect.get(target, key) !== undefined);
+  }
+
+  static #expandPair(
     target: CSSProperties,
     shorthand: string,
-    longhands: readonly string[],
+    longhands: readonly [string, string],
   ): void {
-    const shorthandValue: unknown = Reflect.get(target, shorthand);
-    if (shorthandValue === undefined) {
+    const value: unknown = Reflect.get(target, shorthand);
+    if (value === undefined || !WebStyleNormalizer.#hasAny(target, longhands)) {
       return;
     }
-
-    let hasConflict = false;
-    for (const longhand of longhands) {
-      if (Reflect.get(target, longhand) !== undefined) {
-        hasConflict = true;
-        break;
-      }
-    }
-
-    if (!hasConflict) {
-      return;
-    }
-
     Reflect.deleteProperty(target, shorthand);
-    for (const longhand of longhands) {
-      if (Reflect.get(target, longhand) === undefined) {
-        Reflect.set(target, longhand, shorthandValue);
+    const [first, second] = CssValueReader.readSides(value);
+    WebStyleNormalizer.#setUnlessGiven(target, longhands[0], first);
+    WebStyleNormalizer.#setUnlessGiven(target, longhands[1], second);
+  }
+
+  /**
+   * Takes shorthands apart where some of their sides are given as well, and puts what is left of
+   * them into `fills`.
+   */
+  static #expandSides(
+    target: CSSProperties,
+    fills: CSSProperties,
+    { shorthand, pairs }: StyleSideGroup,
+  ): void {
+    const all: unknown = Reflect.get(target, shorthand);
+    const isExpanded =
+      all !== undefined &&
+      pairs.some(
+        (pair) =>
+          (pair.shorthand !== undefined && WebStyleNormalizer.#hasAny(target, [pair.shorthand])) ||
+          WebStyleNormalizer.#hasAny(target, pair.physical) ||
+          WebStyleNormalizer.#hasAny(target, pair.logical),
+      );
+    if (isExpanded) {
+      Reflect.deleteProperty(target, shorthand);
+    }
+
+    for (const { shorthand: pairShorthand, physical, logical, isMirrored, positions } of pairs) {
+      const both: unknown =
+        pairShorthand === undefined ? undefined : Reflect.get(target, pairShorthand);
+      const hasPhysical = WebStyleNormalizer.#hasAny(target, physical);
+      const hasLogical = WebStyleNormalizer.#hasAny(target, logical);
+      const isSplit = both === undefined ? isExpanded : hasPhysical || hasLogical;
+      if (!isSplit) {
+        continue;
+      }
+      const sides = CssValueReader.readSides(both ?? all);
+      const values =
+        both === undefined ? ([sides[positions[0]], sides[positions[1]]] as const) : sides;
+      if (pairShorthand !== undefined) {
+        Reflect.deleteProperty(target, pairShorthand);
+      }
+
+      // The names of what is given, unless only the shorthand's own say which side is meant.
+      const isEitherName = !isMirrored || values[0] === values[1];
+      const isLogical =
+        isEitherName && !(hasPhysical && hasLogical) ? hasLogical : both !== undefined;
+      for (const index of [0, 1] as const) {
+        const name = isLogical ? logical[index] : physical[index];
+        if (
+          !WebStyleNormalizer.#hasAny(
+            target,
+            isMirrored ? [name] : [physical[index], logical[index]],
+          )
+        ) {
+          Reflect.set(fills, name, values[index]);
+        }
       }
     }
   }
 
-  static #expandBoxSpacing(target: CSSProperties, prefix: "padding" | "margin"): void {
-    const topKey = `${prefix}Top`;
-    const rightKey = `${prefix}Right`;
-    const bottomKey = `${prefix}Bottom`;
-    const leftKey = `${prefix}Left`;
-    const inlineKey = `${prefix}Inline`;
-    const blockKey = `${prefix}Block`;
-    const inlineStartKey = `${prefix}InlineStart`;
-    const inlineEndKey = `${prefix}InlineEnd`;
-    const blockStartKey = `${prefix}BlockStart`;
-    const blockEndKey = `${prefix}BlockEnd`;
-
-    const allVal: unknown = Reflect.get(target, prefix);
-    const inlineVal: unknown = Reflect.get(target, inlineKey);
-    const blockVal: unknown = Reflect.get(target, blockKey);
-
-    const hasPhysical =
-      Reflect.get(target, topKey) !== undefined ||
-      Reflect.get(target, rightKey) !== undefined ||
-      Reflect.get(target, bottomKey) !== undefined ||
-      Reflect.get(target, leftKey) !== undefined;
-    const hasLogical = inlineVal !== undefined || blockVal !== undefined;
-    const hasLogicalEdges =
-      Reflect.get(target, inlineStartKey) !== undefined ||
-      Reflect.get(target, inlineEndKey) !== undefined ||
-      Reflect.get(target, blockStartKey) !== undefined ||
-      Reflect.get(target, blockEndKey) !== undefined;
-
-    if (allVal !== undefined && hasPhysical) {
-      Reflect.deleteProperty(target, prefix);
-      if (blockVal !== undefined) {
-        Reflect.deleteProperty(target, blockKey);
-        if (Reflect.get(target, topKey) === undefined) {
-          Reflect.set(target, topKey, blockVal);
-        }
-        if (Reflect.get(target, bottomKey) === undefined) {
-          Reflect.set(target, bottomKey, blockVal);
-        }
-      }
-      if (inlineVal !== undefined) {
-        Reflect.deleteProperty(target, inlineKey);
-        if (Reflect.get(target, leftKey) === undefined) {
-          Reflect.set(target, leftKey, inlineVal);
-        }
-        if (Reflect.get(target, rightKey) === undefined) {
-          Reflect.set(target, rightKey, inlineVal);
-        }
-      }
-      for (const side of [topKey, rightKey, bottomKey, leftKey]) {
-        if (Reflect.get(target, side) === undefined) {
-          Reflect.set(target, side, allVal);
-        }
-      }
-      return;
+  static #setUnlessGiven(target: CSSProperties, key: string, value: unknown): void {
+    if (Reflect.get(target, key) === undefined) {
+      Reflect.set(target, key, value);
     }
-
-    if (allVal !== undefined && (hasLogical || hasLogicalEdges)) {
-      Reflect.deleteProperty(target, prefix);
-      if (inlineVal === undefined && !hasLogicalEdges) {
-        Reflect.set(target, inlineKey, allVal);
-      } else if (inlineVal === undefined) {
-        if (Reflect.get(target, inlineStartKey) === undefined) {
-          Reflect.set(target, inlineStartKey, allVal);
-        }
-        if (Reflect.get(target, inlineEndKey) === undefined) {
-          Reflect.set(target, inlineEndKey, allVal);
-        }
-      }
-      if (blockVal === undefined && !hasLogicalEdges) {
-        Reflect.set(target, blockKey, allVal);
-      } else if (blockVal === undefined) {
-        if (Reflect.get(target, blockStartKey) === undefined) {
-          Reflect.set(target, blockStartKey, allVal);
-        }
-        if (Reflect.get(target, blockEndKey) === undefined) {
-          Reflect.set(target, blockEndKey, allVal);
-        }
-      }
-    }
-
-    WebStyleNormalizer.#expandGroup(target, inlineKey, [inlineStartKey, inlineEndKey]);
-    WebStyleNormalizer.#expandGroup(target, blockKey, [blockStartKey, blockEndKey]);
   }
 
+  /** Takes `border: "none"` apart where single borders are given as well. */
   static #expandBorderShorthand(target: CSSProperties): void {
-    const borderVal: unknown = Reflect.get(target, "border");
-    if (borderVal !== "none" && borderVal !== 0) {
-      return;
-    }
-
-    const borderKeys = [
-      "borderWidth",
-      "borderStyle",
-      "borderColor",
-      "borderTopWidth",
-      "borderRightWidth",
-      "borderBottomWidth",
-      "borderLeftWidth",
-      "borderTopStyle",
-      "borderRightStyle",
-      "borderBottomStyle",
-      "borderLeftStyle",
-      "borderTopColor",
-      "borderRightColor",
-      "borderBottomColor",
-      "borderLeftColor",
-      "borderInlineStartWidth",
-      "borderInlineEndWidth",
-      "borderBlockStartWidth",
-      "borderBlockEndWidth",
-      "borderInlineStartStyle",
-      "borderInlineEndStyle",
-      "borderBlockStartStyle",
-      "borderBlockEndStyle",
-      "borderInlineStartColor",
-      "borderInlineEndColor",
-      "borderBlockStartColor",
-      "borderBlockEndColor",
-    ];
-    const hasConflict = borderKeys.some((key) => Reflect.get(target, key) !== undefined);
-    if (!hasConflict) {
-      return;
-    }
-
-    Reflect.deleteProperty(target, "border");
-    if (Reflect.get(target, "borderWidth") === undefined) {
-      for (const key of [
-        "borderTopWidth",
-        "borderRightWidth",
-        "borderBottomWidth",
-        "borderLeftWidth",
-      ]) {
-        if (Reflect.get(target, key) === undefined) {
-          Reflect.set(target, key, 0);
-        }
-      }
-    }
-    if (Reflect.get(target, "borderStyle") === undefined) {
-      for (const key of [
-        "borderTopStyle",
-        "borderRightStyle",
-        "borderBottomStyle",
-        "borderLeftStyle",
-      ]) {
-        if (Reflect.get(target, key) === undefined) {
-          Reflect.set(target, key, "none");
-        }
-      }
+    const border: unknown = Reflect.get(target, "border");
+    if (
+      (border === "none" || border === 0) &&
+      Object.keys(target).some((key) => WebStyleNormalizer.#BORDER_KEY.test(key))
+    ) {
+      Reflect.deleteProperty(target, "border");
+      WebStyleNormalizer.#setUnlessGiven(target, "borderWidth", 0);
+      WebStyleNormalizer.#setUnlessGiven(target, "borderStyle", "none");
     }
   }
 

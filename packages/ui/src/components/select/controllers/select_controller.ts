@@ -1,9 +1,8 @@
-import { BaseController, DisclosureController, TypeaheadController } from "@voloux/ui/core";
+import { BaseController, DisclosureController, isBrowserShortcut } from "@voloux/ui/core";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, OptionTypeaheadController } from "../../../shared/index.js";
 import { SelectModel } from "../models/select_model.js";
 
-import type { BoundingRect } from "@voloux/ui/core";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { SelectKeyEvent } from "../types/select_key_event.js";
@@ -16,9 +15,7 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
   static readonly #POPOVER_ID = "listbox";
 
   #onChange: ((value: string) => void) | undefined;
-  #typeahead: { readonly labelsKey: string; readonly controller: TypeaheadController } | null =
-    null;
-  #scrollActiveIntoView = false;
+  readonly #typeahead = new OptionTypeaheadController();
   readonly #disclosure = new DisclosureController();
 
   constructor(
@@ -36,51 +33,9 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
     super(modelOrOptions instanceof SelectModel ? modelOrOptions : new SelectModel(modelOrOptions));
   }
 
-  static #hasBoundingRect(
-    node: unknown,
-  ): node is {
-    readonly getBoundingClientRect: () => {
-      readonly left: number;
-      readonly top: number;
-      readonly width: number;
-      readonly height: number;
-    };
-  } {
-    return (
-      typeof node === "object" &&
-      node !== null &&
-      "getBoundingClientRect" in node &&
-      typeof node.getBoundingClientRect === "function"
-    );
-  }
-
-  static readAnchorRect(node: unknown): BoundingRect {
-    if (SelectController.#hasBoundingRect(node)) {
-      const rect = node.getBoundingClientRect();
-      return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
-    }
-    return SelectModel.DEFAULT_ANCHOR_RECT;
-  }
-
-  static scrollNodeIntoView(node: unknown): void {
-    if (typeof node === "object" && node !== null && "scrollIntoView" in node) {
-      const candidate = node.scrollIntoView;
-      if (typeof candidate === "function") {
-        candidate.call(node, { block: "nearest" });
-      }
-    }
-  }
-
   syncOptions(options: SelectSyncOptions): void {
     this.#onChange = options.onChange;
     this.model.syncExternal(options);
-  }
-
-  consumeScrollActiveIntoView(activeNode: unknown): void {
-    if (this.model.getState().open && this.#scrollActiveIntoView) {
-      this.#scrollActiveIntoView = false;
-      SelectController.scrollNodeIntoView(activeNode);
-    }
   }
 
   closeDropdown(): void {
@@ -94,17 +49,20 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
     triggerNode: unknown,
     onSelectionFeedback?: () => void,
   ): boolean {
+    const isNew = this.getState().selectedValue !== optionValue;
     if (!this.model.commitSelection(optionValue, optionDisabled)) {
       return false;
     }
     this.#disclosure.close(SelectController.#POPOVER_ID);
     onSelectionFeedback?.();
     DomInteractionController.focusDomElement(triggerNode);
-    this.#onChange?.(optionValue);
+    if (isNew) {
+      this.#onChange?.(optionValue);
+    }
     return true;
   }
 
-  handleToggleOpen(containerNode: unknown, onSelectionFeedback?: () => void): void {
+  handleToggleOpen(onSelectionFeedback?: () => void): void {
     const state = this.model.getState();
     if (state.disabled) {
       return;
@@ -118,25 +76,27 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
       (item) => item.option.value === state.selectedValue,
     );
     this.#disclosure.open(SelectController.#POPOVER_ID);
-    this.model.openDropdown(
-      SelectController.readAnchorRect(containerNode),
-      Math.max(currentIdx, 0),
-    );
+    this.model.openDropdown(Math.max(currentIdx, 0));
   }
 
   handleKeyDown(
     event: SelectKeyEvent,
     context: {
-      readonly containerNode: unknown;
       readonly triggerNode: unknown;
       readonly onSelectionFeedback?: (() => void) | undefined;
     },
   ): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
-    this.#scrollActiveIntoView = true;
+    if (event.key === "Tab") {
+      // Focus moves on to the next field, unless the open list offers its search field first.
+      if (!state.searchable) {
+        this.closeDropdown();
+      }
+      return;
+    }
 
     if (event.key === "Escape" && state.open) {
       event.preventDefault();
@@ -148,12 +108,7 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
     if (event.key === "ArrowDown") {
       event.preventDefault();
       if (!state.open) {
-        const firstIdx = SelectModel.findBoundaryEnabledOptionIndex(state.visibleOptions, false);
-        this.#disclosure.open(SelectController.#POPOVER_ID);
-        this.model.openDropdown(
-          SelectController.readAnchorRect(context.containerNode),
-          firstIdx >= 0 ? firstIdx : state.activeIndex,
-        );
+        this.#openFromKeyboard(false);
         return;
       }
       const nextIdx = SelectModel.findNextEnabledOptionIndex(
@@ -170,12 +125,7 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
     if (event.key === "ArrowUp") {
       event.preventDefault();
       if (!state.open) {
-        const lastIdx = SelectModel.findBoundaryEnabledOptionIndex(state.visibleOptions, true);
-        this.#disclosure.open(SelectController.#POPOVER_ID);
-        this.model.openDropdown(
-          SelectController.readAnchorRect(context.containerNode),
-          lastIdx >= 0 ? lastIdx : state.activeIndex,
-        );
+        this.#openFromKeyboard(true);
         return;
       }
       const prevIdx = SelectModel.findNextEnabledOptionIndex(
@@ -207,7 +157,10 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
       return;
     }
 
-    if (event.key === "Enter" && state.open) {
+    if (
+      state.open &&
+      (event.key === "Enter" || (event.key === " " && !this.#typeahead.isTyping()))
+    ) {
       event.preventDefault();
       const target = state.visibleOptions[state.activeIndex];
       if (target !== undefined) {
@@ -222,13 +175,13 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
     }
 
     if (
-      event.key.length === 1 &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey &&
-      event.key !== " "
+      OptionTypeaheadController.isCharacter(event) &&
+      (event.key !== " " || this.#typeahead.isTyping())
     ) {
-      const matchedIndex = this.#getTypeaheadController().pushChar(event.key, Date.now());
+      // A button would be pressed by Space.
+      event.preventDefault();
+      const labels = state.visibleOptions.map((item) => item.option.label);
+      const matchedIndex = this.#typeahead.findMatch(labels, event.key);
       if (matchedIndex >= 0) {
         const matched = state.visibleOptions[matchedIndex];
         if (matched !== undefined && matched.option.disabled !== true) {
@@ -255,8 +208,14 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
     triggerNode: unknown,
     onSelectionFeedback?: () => void,
   ): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     const state = this.model.getState();
-    this.#scrollActiveIntoView = true;
+    if (event.key === "Tab") {
+      this.closeDropdown();
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       this.closeDropdown();
@@ -303,7 +262,6 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
 
   handleOptionHover(idx: number, itemDisabled: boolean): void {
     if (!itemDisabled) {
-      this.#scrollActiveIntoView = false;
       this.model.setActiveIndex(idx);
     }
   }
@@ -328,17 +286,21 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
     return this.model.deriveTriggerSurfaceState();
   }
 
-  #getTypeaheadController(): TypeaheadController {
-    const labels = this.model.getState().visibleOptions.map((item) => item.option.label);
-    const labelsKey = labels.join("\0");
-    if (this.#typeahead === null || this.#typeahead.labelsKey !== labelsKey) {
-      this.#typeahead = { labelsKey, controller: new TypeaheadController({ items: labels }) };
-    }
-    return this.#typeahead.controller;
+  /** Starts at the selected option, or at the first or last one when nothing is selected. */
+  #openFromKeyboard(fromEnd: boolean): void {
+    const state = this.model.getState();
+    const selectedIdx = state.visibleOptions.findIndex(
+      (item) => item.option.value === state.selectedValue && item.option.disabled !== true,
+    );
+    const startIdx =
+      selectedIdx !== -1
+        ? selectedIdx
+        : SelectModel.findBoundaryEnabledOptionIndex(state.visibleOptions, fromEnd);
+    this.#disclosure.open(SelectController.#POPOVER_ID);
+    this.model.openDropdown(startIdx >= 0 ? startIdx : state.activeIndex);
   }
 
   protected override onUnmount(): void {
-    this.#typeahead = null;
-    this.#scrollActiveIntoView = false;
+    this.#typeahead.reset();
   }
 }

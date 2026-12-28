@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
@@ -7,6 +8,16 @@ import { DomTestController } from "@voloux/test-utils";
 import { LiveAnnouncerController } from "@voloux/ui/core";
 
 import { LiveAnnouncerRegion } from "../../../../../dist/surface/components/live-announcer-region/index.web.js";
+
+/** Takes the place of React Native, which only runs in an app. */
+const REACT_NATIVE = `data:text/javascript,${encodeURIComponent(`
+  const { spokenOnNative } = globalThis;
+  export const AccessibilityInfo = {
+    announceForAccessibility: (message) => spokenOnNative.push(message),
+    announceForAccessibilityWithOptions: (message, { queue }) =>
+      spokenOnNative.push(queue ? message + " (waits)" : message),
+  };
+`)}`;
 
 await describe("LiveAnnouncerRegion", async () => {
   await it("renders polite and assertive live regions and reacts to controller announcements", () => {
@@ -47,6 +58,50 @@ await describe("LiveAnnouncerRegion", async () => {
       assert.equal(assertive.getAttribute("role"), null);
     } finally {
       tree.unmount();
+    }
+  });
+
+  await it("reads out every message once on React Native, also after an urgent one", async () => {
+    const spoken: string[] = [];
+    Reflect.set(globalThis, "spokenOnNative", spoken);
+    const hooks = registerHooks({
+      resolve: (specifier, context, nextResolve) =>
+        specifier === "react-native"
+          ? { shortCircuit: true, url: REACT_NATIVE }
+          : nextResolve(specifier, context),
+    });
+    const native =
+      await import("../../../../../dist/surface/components/live-announcer-region/index.native.js");
+    hooks.deregister();
+
+    const controller = new LiveAnnouncerController();
+    const region = createElement(native.LiveAnnouncerRegion, { controller });
+    const say = (messages: ReadonlyArray<readonly [string, "assertive" | "polite"]>): string[] => {
+      act(() => {
+        for (const [message, politeness] of messages) {
+          controller.announce(message, politeness);
+        }
+      });
+      return spoken.splice(0);
+    };
+    const first = DomTestController.renderWeb(region);
+    try {
+      assert.deepEqual(say([["Connection lost", "assertive"]]), ["Connection lost"]);
+      assert.deepEqual(say([["Reconnected", "polite"]]), ["Reconnected (waits)"]);
+      const atOnce = say([
+        ["Draft saved", "polite"],
+        ["Upload failed", "assertive"],
+      ]);
+      assert.deepEqual(atOnce, ["Draft saved (waits)", "Upload failed"]);
+    } finally {
+      first.unmount();
+    }
+    const second = DomTestController.renderWeb(region);
+    try {
+      assert.deepEqual(spoken, [], "old messages are not repeated");
+      assert.deepEqual(say([["Upload finished", "polite"]]), ["Upload finished (waits)"]);
+    } finally {
+      second.unmount();
     }
   });
 });

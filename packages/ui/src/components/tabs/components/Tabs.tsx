@@ -10,14 +10,21 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
+import { useContentFit } from "../../../hooks/use-content-fit/index.js";
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BorderStyleResolver,
   FontWeightStyleResolver,
   IconSlot,
   NoJitterLabel,
+  PillRadiusResolver,
   TextSlot,
+  UiLabelStyleResolver,
+  toIdPart,
 } from "../../../shared/index.js";
 import { TabsController } from "../controllers/tabs_controller.js";
 import { TabsStyleResolver } from "../styles/tabs_style_resolver.js";
@@ -41,6 +48,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
 
   const tabRefs = useRef<unknown[]>([]);
   const tabListRef = useRef<unknown>(null);
+  useFocusRecovery(tabListRef);
   const [activeTabEl, setActiveTabEl] = useState<unknown>(null);
 
   const dragConfig = config.interaction.dragAndDrop;
@@ -116,9 +124,13 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
     reducedMotion: isMotionReduced,
   });
 
+  // Tabs that do not fit scroll, which would cut off the shadow of the selected one.
+  const isFitting = useContentFit(tabListRef);
+
+  const canSwipePanels = props.swipeable === true && !isVertical && items.length > 1;
   const panelSwipe = useSwipeGesture({
     axis: "horizontal",
-    enabled: props.swipeable === true && !isVertical && items.length > 1,
+    enabled: canSwipePanels,
     allowPositive: true,
     allowNegative: true,
     onSwipeCommit: (dir) => {
@@ -138,15 +150,17 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
   );
 
   const segmentedGeometry = TabsStyleResolver.resolveSegmentedGeometry({ config, tokens });
+  const trackStyle = TabsStyleResolver.resolveTrackStyle(fullWidth);
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const lineWidth = Math.max(2, BorderStyleResolver.resolveWidth(tokens));
 
   const tabButtons = items.map((item, idx) => {
     const isSelected = idx === state.activeIndex;
     const isDisabled = item.disabled === true;
     const isHovered = state.hoveredValue === item.value && !isDisabled;
     const isTabTarget = state.activeIndex >= 0 ? isSelected : idx === state.firstEnabledIndex;
-    const tabId = `${baseId}-tab-${item.value}`;
-    const panelId = `${baseId}-panel-${item.value}`;
+    const tabId = `${baseId}-tab-${toIdPart(item.value)}`;
+    const panelId = `${baseId}-panel-${toIdPart(item.value)}`;
     const isDraggingThis = state.dragVisual?.draggingValue === item.value;
     const isDropTarget = state.dragVisual?.overIndex === idx && !isDraggingThis;
 
@@ -168,9 +182,10 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
 
     const buttonEl = (
       <PressablePrimitive
-        ariaControls={item.content !== undefined ? panelId : undefined}
+        ariaControls={isSelected && item.content !== undefined ? panelId : undefined}
         ariaSelected={isSelected}
         disabled={isDisabled}
+        focusRing="inside"
         id={tabId}
         key={canReorder ? undefined : item.value}
         onHoverIn={() => {
@@ -216,13 +231,13 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
             variant === "segmented" ? (tokens.spacing["1"] ?? 4) : (tokens.spacing["1.5"] ?? 6),
           borderWidth: 0,
           borderStyle: variant === "underline" ? "solid" : undefined,
-          borderBottomWidth: variant === "underline" && !isVertical ? 2 : 0,
+          borderBottomWidth: variant === "underline" && !isVertical ? lineWidth : 0,
           borderBottomColor:
             variant === "underline" && !isVertical ? visuals.borderBottomColor : undefined,
-          borderInlineEndWidth: variant === "underline" && isVertical ? 2 : 0,
+          borderInlineEndWidth: variant === "underline" && isVertical ? lineWidth : 0,
           borderInlineEndColor:
             variant === "underline" && isVertical ? visuals.borderInlineEndColor : undefined,
-          borderRadius: variant === "underline" ? tokens.radii.none : visuals.radius,
+          ...visuals.cornerStyle,
           backgroundColor: visuals.backgroundColor,
           color: visuals.textColor,
           opacity: visuals.opacity,
@@ -238,7 +253,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
       >
         {item.icon !== undefined ? (
           <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-            <IconSlot color={visuals.textColor} icon={item.icon} size={14} />
+            <IconSlot color={visuals.textColor} icon={item.icon} size="sm" />
           </TextPrimitive>
         ) : null}
 
@@ -253,6 +268,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
               lineHeight: `${tokens.typography.sm.lineHeight}px`,
               fontWeight: visuals.labelFontWeight,
               color: visuals.textColor,
+              ...UiLabelStyleResolver.resolve(config),
             }}
           />
         ) : (
@@ -264,6 +280,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
               lineHeight: `${tokens.typography.sm.lineHeight}px`,
               fontWeight: visuals.labelFontWeight,
               color: visuals.textColor,
+              ...UiLabelStyleResolver.resolve(config),
             }}
           />
         )}
@@ -275,10 +292,10 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              minWidth: 18,
-              height: 18,
+              minWidth: TextScaleResolver.resolveRoom(tokens, 18),
+              height: TextScaleResolver.resolveRoom(tokens, 18),
               paddingInline: 5,
-              borderRadius: tokens.radii.full,
+              borderRadius: PillRadiusResolver.resolveBadge(tokens),
               backgroundColor: visuals.badgeBg,
               fontFamily,
               fontSize: tokens.typography.xs.fontSize,
@@ -363,8 +380,8 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
             style={{
               position: "absolute",
               ...(isVertical
-                ? { top: 0, bottom: 0, insetInlineEnd: 0, width: 2 }
-                : { left: 0, right: 0, bottom: 0, height: 2 }),
+                ? { top: 0, bottom: 0, insetInlineEnd: 0, width: lineWidth }
+                : { left: 0, right: 0, bottom: 0, height: lineWidth }),
               backgroundColor: schemeTokens.ramps[tone].step9,
               borderRadius: tokens.radii.full,
             }}
@@ -374,6 +391,8 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
     } else {
       indicatorElement = (
         <SurfaceFrame
+          distinct
+          elevated={isVertical || isFitting}
           emphasis={indicatorEmphasis}
           radius={indicatorRadius}
           style={{
@@ -411,13 +430,16 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
         gap: variant === "segmented" ? 0 : (tokens.spacing["1"] ?? 4),
         borderWidth: 0,
         borderStyle: variant === "underline" ? "solid" : undefined,
-        borderBottomWidth: variant === "underline" && !isVertical ? 1 : 0,
+        borderBottomWidth:
+          variant === "underline" && !isVertical ? BorderStyleResolver.resolveWidth(tokens) : 0,
         borderBottomColor:
           variant === "underline" && !isVertical ? schemeTokens.borderSubtle : undefined,
-        borderInlineEndWidth: variant === "underline" && isVertical ? 1 : 0,
+        borderInlineEndWidth:
+          variant === "underline" && isVertical ? BorderStyleResolver.resolveWidth(tokens) : 0,
         borderInlineEndColor:
           variant === "underline" && isVertical ? schemeTokens.borderSubtle : undefined,
-        overflowX: isVertical ? undefined : "auto",
+        overflowX: isVertical || isFitting ? undefined : "auto",
+        minWidth: 0,
         width: fullWidth && !isVertical ? "100%" : undefined,
       }}
       testId={props.testId !== undefined ? `${props.testId}-tablist` : undefined}
@@ -432,8 +454,9 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
     tabListElement = (
       <SurfaceFrame
         emphasis="soft"
-        padding={tokens.spacing["1"] ?? 4}
-        radius={tokens.radii.lg}
+        padding={segmentedGeometry.padding}
+        radius={segmentedGeometry.trackRadius}
+        style={trackStyle}
         tier="recessed"
         tone="neutral"
       >
@@ -444,8 +467,9 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
     tabListElement = (
       <SurfaceFrame
         emphasis="glass"
-        padding={tokens.spacing["1"] ?? 4}
+        padding={segmentedGeometry.padding}
         radius={tokens.radii.full}
+        style={trackStyle}
         tier="floating"
         tone="neutral"
       >
@@ -466,72 +490,29 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
 
       {activeItem !== undefined && activeItem.content !== undefined ? (
         <Box
-          ariaLabelledBy={`${baseId}-tab-${activeItem.value}`}
-          id={`${baseId}-panel-${activeItem.value}`}
+          ariaLabelledBy={`${baseId}-tab-${toIdPart(activeItem.value)}`}
+          id={`${baseId}-panel-${toIdPart(activeItem.value)}`}
           key={activeItem.value}
           onLostPointerCapture={
-            props.swipeable === true
-              ? (event) => {
-                  panelSwipe.handlers.onLostPointerCapture({
-                    pointerId: event.pointerId ?? 0,
-                    clientX: event.clientX,
-                    clientY: event.clientY,
-                    currentTarget: event.currentTarget,
-                  });
-                }
-              : undefined
+            canSwipePanels ? panelSwipe.handlers.onLostPointerCapture : undefined
           }
-          onPointerCancel={
-            props.swipeable === true
-              ? (event) => {
-                  panelSwipe.handlers.onPointerCancel({
-                    pointerId: event.pointerId ?? 0,
-                    clientX: event.clientX,
-                    clientY: event.clientY,
-                    currentTarget: event.currentTarget,
-                  });
-                }
-              : undefined
-          }
-          onPointerDown={
-            props.swipeable === true
-              ? (event) => {
-                  panelSwipe.handlers.onPointerDown({
-                    pointerId: event.pointerId ?? 0,
-                    clientX: event.clientX,
-                    clientY: event.clientY,
-                    currentTarget: event.currentTarget,
-                  });
-                }
-              : undefined
-          }
-          onPointerMove={
-            props.swipeable === true
-              ? (event) => {
-                  panelSwipe.handlers.onPointerMove({
-                    pointerId: event.pointerId ?? 0,
-                    clientX: event.clientX,
-                    clientY: event.clientY,
-                    currentTarget: event.currentTarget,
-                  });
-                }
-              : undefined
-          }
-          onPointerUp={
-            props.swipeable === true
-              ? (event) => {
-                  panelSwipe.handlers.onPointerUp({
-                    pointerId: event.pointerId ?? 0,
-                    clientX: event.clientX,
-                    clientY: event.clientY,
-                    currentTarget: event.currentTarget,
-                  });
-                }
-              : undefined
-          }
+          onPointerCancel={canSwipePanels ? panelSwipe.handlers.onPointerCancel : undefined}
+          onPointerDown={canSwipePanels ? panelSwipe.handlers.onPointerDown : undefined}
+          onPointerMove={canSwipePanels ? panelSwipe.handlers.onPointerMove : undefined}
+          onPointerUp={canSwipePanels ? panelSwipe.handlers.onPointerUp : undefined}
           role="tabpanel"
+          swipeDirections={panelSwipe.swipeDirections}
           style={{
-            flex: 1,
+            ...(isVertical
+              ? {
+                  flexGrow: 1,
+                  flexShrink: 1,
+                  flexBasis: TextScaleResolver.resolveRoom(tokens, 160),
+                  minWidth: 0,
+                }
+              : { flex: 1 }),
+            borderRadius: tokens.radii.md,
+            touchAction: panelSwipe.touchAction,
             animation: panelAnimation,
             transform:
               panelSwipe.offsetPx !== 0

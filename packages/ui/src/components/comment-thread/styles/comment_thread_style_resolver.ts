@@ -10,7 +10,8 @@ export class CommentThreadStyleResolver extends BaseStyleResolver<
   static readonly instance = new CommentThreadStyleResolver();
 
   resolve(input: CommentThreadStyleInput): CommentThreadStyles {
-    const { tokens, style } = input;
+    const { tokens, scheme, style } = input;
+    const { fontFamily, roles } = tokens.config.typography;
     const gap = tokens.spacing["3"] ?? 12;
 
     return {
@@ -29,6 +30,16 @@ export class CommentThreadStyleResolver extends BaseStyleResolver<
         display: "flex",
         flexDirection: "column",
         gap,
+      },
+      emptyTextStyle: {
+        margin: 0,
+        paddingBlock: tokens.spacing["6"] ?? 24,
+        paddingInline: tokens.spacing["4"] ?? 16,
+        textAlign: "center",
+        fontFamily: fontFamily[roles.body].join(", "),
+        fontSize: tokens.typography.sm.fontSize,
+        lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+        color: tokens[scheme].foregroundMuted,
       },
     };
   }

@@ -1,4 +1,5 @@
-import { GesturePhysicsController } from "@voloux/ui/core";
+import { GesturePhysicsController, isBrowserShortcut } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "./dom_interaction_controller.js";
 
@@ -36,7 +37,7 @@ export class ResizeHandleController {
       readonly onHaptic: (event: HapticEvent) => void;
     },
   ): void {
-    if (!config.enabled) {
+    if (!config.enabled || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
 
@@ -126,6 +127,14 @@ export class ResizeHandleController {
     onResizeEnd?.(finalSize);
   }
 
+  /** Ends a drag whose handle is gone, without a size to report. */
+  cancel(onResizingChange: (resizing: boolean) => void): void {
+    if (this.#session !== null) {
+      this.#session = null;
+      onResizingChange(false);
+    }
+  }
+
   handleKeyDown(
     event: ResizeKeyboardEvent,
     config: {
@@ -141,7 +150,9 @@ export class ResizeHandleController {
       readonly onResizeEnd?: ((finalSize: number) => void) | undefined;
     },
   ): void {
-    if (!config.enabled) {
+    // Alt makes the steps of the arrow keys smaller.
+    const isSmallStep = event.altKey === true && event.key.startsWith("Arrow");
+    if (!config.enabled || (isBrowserShortcut(event) && !isSmallStep)) {
       return;
     }
 

@@ -60,6 +60,22 @@ const meta = {
       description: "Maximum permitted character length.",
       table: { category: "Behavior" },
     },
+    autoCapitalize: {
+      control: "select",
+      options: ["none", "sentences", "words", "characters"],
+      description: "Letters that an on-screen keyboard writes as capitals by itself.",
+      table: { category: "Behavior" },
+    },
+    autoCorrect: {
+      control: "boolean",
+      description: "Lets a keyboard replace words that it takes for typing errors.",
+      table: { category: "Behavior" },
+    },
+    spellCheck: {
+      control: "boolean",
+      description: "Marks unknown words.",
+      table: { category: "Behavior" },
+    },
     countMode: {
       control: "inline-radio",
       options: countModeOptions,

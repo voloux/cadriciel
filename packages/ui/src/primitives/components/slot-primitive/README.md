@@ -14,12 +14,12 @@ export function Example() {
 
 ## Props
 
-| Name        | Type                                | Default     | Description                                        |
-| ----------- | ----------------------------------- | ----------- | -------------------------------------------------- |
-| `render`    | `SlotRenderProp`                    | `undefined` | Configures render behavior                         |
-| `children`  | `ReactNode`                         | `undefined` | Nested content rendered inside the component       |
-| `ref`       | `Ref<unknown>`                      | `undefined` | Forwarded reference to the underlying host element |
-| `slotProps` | `Readonly<Record<string, unknown>>` | `undefined` | Configures slot props behavior                     |
+| Name        | Type                                | Default     | Description                                             |
+| ----------- | ----------------------------------- | ----------- | ------------------------------------------------------- |
+| `render`    | `SlotRenderProp`                    | `undefined` | Element or function that is drawn with the merged props |
+| `children`  | `ReactNode`                         | `undefined` | Element that takes the props, or content for `render`   |
+| `ref`       | `Ref<unknown>`                      | `undefined` | Forwarded reference to the underlying host element      |
+| `slotProps` | `Readonly<Record<string, unknown>>` | `undefined` | Props, styles, and handlers to merge into the element   |
 
 _Source: `packages/ui/src/primitives/components/slot-primitive/types/slot_primitive_props.ts`._
 

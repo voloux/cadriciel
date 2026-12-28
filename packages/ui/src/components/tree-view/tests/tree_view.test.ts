@@ -214,6 +214,62 @@ await describe("TreeView", async () => {
     }
   });
 
+  await it("asks the app to open a closed branch that a node is moved into", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    for (const isControlled of [true, false]) {
+      const asked: string[][] = [];
+      const tree = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          null,
+          createElement(TreeView, {
+            ...(isControlled ? { expandedIds: [] } : {}),
+            draggable: true,
+            nodes: TREE_NODES,
+            testId: "tree",
+            onExpandedChange: (ids: readonly string[]) => {
+              asked.push([...ids]);
+            },
+            onMoveNode: () => {},
+          }),
+        ),
+      );
+      const src = tree.getByTestId("tree-item-src");
+      const readme = tree.getByTestId("tree-item-readme");
+      const send = (type: string, clientY: number): void => {
+        act(() => {
+          readme.dispatchEvent(
+            new MouseEvent(type, { bubbles: true, buttons: 1, clientX: 20, clientY }),
+          );
+        });
+      };
+      try {
+        const sides = { left: 0, right: 200 };
+        Reflect.set(src, "getBoundingClientRect", () => ({ ...sides, bottom: 32, top: 0 }));
+        Reflect.set(readme, "getBoundingClientRect", () => ({ ...sides, bottom: 72, top: 40 }));
+        // Held over the closed branch for a while.
+        send("pointerdown", 56);
+        send("pointermove", 16);
+        act(() => {
+          context.mock.timers.tick(500);
+        });
+        assert.deepEqual(asked, [["src"]]);
+        assert.equal(src.getAttribute("aria-expanded"), isControlled ? "false" : "true");
+        send("pointercancel", 16);
+
+        act(() => {
+          readme.dispatchEvent(
+            new KeyboardEvent("keydown", { altKey: true, bubbles: true, key: "ArrowRight" }),
+          );
+        });
+        assert.equal(asked.length, isControlled ? 2 : 1, "only while it is still closed");
+        assert.equal(src.getAttribute("aria-expanded"), isControlled ? "false" : "true");
+      } finally {
+        tree.unmount();
+      }
+    }
+  });
+
   await it("renders expanded hierarchy in SSR", () => {
     const html = DomTestController.renderSsr(
       createElement(

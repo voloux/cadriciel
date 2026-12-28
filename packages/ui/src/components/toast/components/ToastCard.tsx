@@ -2,11 +2,24 @@ import { useState } from "react";
 
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
-import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
+  FirstLineStyleResolver,
+  FontWeightStyleResolver,
+  MinimumWidth,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { Spinner } from "../../spinner/index.js";
 import { ToastController } from "../controllers/toast_controller.js";
 
@@ -41,14 +54,17 @@ export function ToastCard(props: ToastCardProps): ReactElement {
 
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
   const { messages } = useVolouxMessages();
-  const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const [hoveredControl, setHoveredControl] = useState<"action" | "undo" | "dismiss" | null>(null);
   const [focusedControl, setFocusedControl] = useState<"action" | "undo" | "dismiss" | null>(null);
   const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const surfaceTone = ToastController.mapToneToSurfaceTone(item.tone);
+  const { activeTokens: schemeTokens } = useSurfaceContent({
+    tier: "overlay",
+    emphasis: "soft",
+    tone: surfaceTone,
+  });
   const isAlert = item.tone === "danger";
   const ramp = schemeTokens.ramps[surfaceTone];
   const hasFiniteDuration = Number.isFinite(item.durationMs) && item.durationMs > 0;
@@ -72,6 +88,14 @@ export function ToastCard(props: ToastCardProps): ReactElement {
       onDismiss(item.id);
     },
   });
+
+  const titleLineHeight = tokens.typography.sm.lineHeight;
+  const iconSize = TextScaleResolver.resolve(tokens, item.tone === "loading" ? 16 : 18);
+  // Titles stay in line when a loading toast turns into a finished one.
+  const iconRoom = TextScaleResolver.resolve(tokens, 18);
+  const buttonSize = TextScaleResolver.resolveRoom(tokens, 28);
+  const buttonOffset = FirstLineStyleResolver.resolveInFrame(titleLineHeight, buttonSize);
+  const buttonPadding = tokens.spacing["2"] ?? 8;
 
   const isSwiping = horizontalSwipe.isSwiping || verticalSwipe.isSwiping;
   const offsetX = horizontalSwipe.offsetPx;
@@ -168,15 +192,13 @@ export function ToastCard(props: ToastCardProps): ReactElement {
       }
       style={{
         width: "100%",
-        touchAction: isDismissible ? "none" : undefined,
+        touchAction: horizontalSwipe.swipeDirections === undefined ? undefined : "none",
         marginTop: isCollapsedStackCard ? -36 : undefined,
         transform: cardTransform,
-        opacity: cardOpacity,
         transition:
           !isSwiping && !reducedMotion
-            ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard), margin-top var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+            ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), margin-top var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
             : undefined,
-        animation: toastAnimation,
       }}
     >
       <SurfaceFrame
@@ -194,9 +216,11 @@ export function ToastCard(props: ToastCardProps): ReactElement {
           alignItems: "flex-start",
           gap: tokens.spacing["3"] ?? 12,
           padding: tokens.spacing["3"] ?? 12,
-          minWidth: 280,
           width: "100%",
           boxSizing: "border-box",
+          opacity: cardOpacity,
+          transition: isSwiping ? "none" : undefined,
+          animation: toastAnimation,
         }}
         testID={testId !== undefined ? `${testId}-item-${item.id}` : undefined}
         tier="overlay"
@@ -206,7 +230,10 @@ export function ToastCard(props: ToastCardProps): ReactElement {
           ariaHidden
           style={{
             display: "inline-flex",
-            marginTop: 2,
+            justifyContent: "center",
+            flexShrink: 0,
+            width: iconRoom,
+            ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, iconSize),
             color: ramp.step11,
             animation:
               !reducedMotion && item.tone === "success"
@@ -215,143 +242,197 @@ export function ToastCard(props: ToastCardProps): ReactElement {
           }}
         >
           {item.tone === "loading" ? (
-            <Spinner size={16} tone={surfaceTone} />
+            <Spinner size={iconSize} tone={surfaceTone} />
           ) : (
-            <Icon name={ToastController.resolveToastIcon(item.tone)} size={18} />
+            <Icon name={ToastController.resolveToastIcon(item.tone)} size={iconSize} />
           )}
         </Box>
-        <Box style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
-          <TextPrimitive
-            as="span"
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            // Without room beside the text, the actions move below it.
+            flexWrap: "wrap",
+            alignItems: "flex-start",
+            flex: 1,
+            minWidth: 0,
+            columnGap: tokens.spacing["3"] ?? 12,
+            rowGap:
+              hasAction || hasUndo ? (tokens.spacing["1"] ?? 4) - buttonOffset.marginBlock : 0,
+          }}
+        >
+          <Box
             style={{
-              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-              fontSize: tokens.typography.sm.fontSize,
-              lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-              fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-              color: schemeTokens.foreground,
+              display: "flex",
+              flexDirection: "column",
+              gap: tokens.spacing["0.5"] ?? 2,
+              flexGrow: 1,
+              flexShrink: 1,
+              flexBasis: TextScaleResolver.resolveRoom(tokens, 160),
+              minWidth: 0,
             }}
           >
-            {item.title}
-          </TextPrimitive>
-          {item.description !== undefined && item.description.length > 0 ? (
             <TextPrimitive
               as="span"
               style={{
                 fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                fontSize: tokens.typography.xs.fontSize,
-                lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                color: schemeTokens.foregroundMuted,
-                textWrap: config.typography.textWrapBody,
+                fontSize: tokens.typography.sm.fontSize,
+                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
+                color: schemeTokens.foreground,
               }}
             >
-              {item.description}
+              {item.title}
             </TextPrimitive>
+            {item.description !== undefined && item.description.length > 0 ? (
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                  fontSize: tokens.typography.xs.fontSize,
+                  lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                  color: schemeTokens.foregroundMuted,
+                  textWrap: config.typography.textWrapBody,
+                }}
+              >
+                {item.description}
+              </TextPrimitive>
+            ) : null}
+          </Box>
+          {hasAction || hasUndo ? (
+            <Box
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                flexWrap: "wrap",
+                alignItems: "center",
+                columnGap: tokens.spacing["3"] ?? 12,
+                ...buttonOffset,
+                // Below the text, the label of the first button lines up with it.
+                marginInlineStart: -buttonPadding,
+              }}
+            >
+              {hasAction ? (
+                <PressablePrimitive
+                  onBlur={() => {
+                    setFocusedControl((prev) => (prev === "action" ? null : prev));
+                  }}
+                  onFocus={() => {
+                    setFocusedControl(focusModality.shouldShowFocusRing() ? "action" : null);
+                  }}
+                  onHoverIn={() => {
+                    setHoveredControl("action");
+                  }}
+                  onHoverOut={() => {
+                    setHoveredControl((prev) => (prev === "action" ? null : prev));
+                  }}
+                  onPress={() => {
+                    onActionPress(item.id, entry);
+                  }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    height: buttonSize,
+                    paddingInline: buttonPadding,
+                    paddingBlock: tokens.spacing["1"] ?? 4,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+                    borderWidth: 0,
+                    outlineStyle: "none",
+                    backgroundColor:
+                      hoveredControl === "action"
+                        ? TonalFillResolver.resolve(schemeTokens, "medium", surfaceTone)
+                        : "transparent",
+                    boxShadow: focusedControl === "action" ? focusRingShadow : undefined,
+                    color: ramp.step11,
+                    fontSize: tokens.typography.xs.fontSize,
+                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
+                    transition: !reducedMotion
+                      ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                      : undefined,
+                  }}
+                  testId={testId !== undefined ? `${testId}-action-${item.id}` : undefined}
+                  type="button"
+                >
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                      fontSize: tokens.typography.xs.fontSize,
+                      fontWeight: FontWeightStyleResolver.resolve(
+                        config.typography.weights.semibold,
+                      ),
+                      color: ramp.step11,
+                      ...UiLabelStyleResolver.resolveButton(config),
+                    }}
+                  >
+                    {actionLabel}
+                  </TextPrimitive>
+                </PressablePrimitive>
+              ) : null}
+              {hasUndo ? (
+                <PressablePrimitive
+                  onBlur={() => {
+                    setFocusedControl((prev) => (prev === "undo" ? null : prev));
+                  }}
+                  onFocus={() => {
+                    setFocusedControl(focusModality.shouldShowFocusRing() ? "undo" : null);
+                  }}
+                  onHoverIn={() => {
+                    setHoveredControl("undo");
+                  }}
+                  onHoverOut={() => {
+                    setHoveredControl((prev) => (prev === "undo" ? null : prev));
+                  }}
+                  onPress={() => {
+                    onUndoPress?.(item.id, entry);
+                  }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    height: buttonSize,
+                    paddingInline: buttonPadding,
+                    paddingBlock: tokens.spacing["1"] ?? 4,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+                    borderWidth: 0,
+                    outlineStyle: "none",
+                    backgroundColor:
+                      hoveredControl === "undo"
+                        ? TonalFillResolver.resolve(schemeTokens, "medium", surfaceTone)
+                        : "transparent",
+                    boxShadow: focusedControl === "undo" ? focusRingShadow : undefined,
+                    color: ramp.step11,
+                    fontSize: tokens.typography.xs.fontSize,
+                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
+                    transition: !reducedMotion
+                      ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                      : undefined,
+                  }}
+                  testId={testId !== undefined ? `${testId}-undo-${item.id}` : undefined}
+                  type="button"
+                >
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                      fontSize: tokens.typography.xs.fontSize,
+                      fontWeight: FontWeightStyleResolver.resolve(
+                        config.typography.weights.semibold,
+                      ),
+                      color: ramp.step11,
+                      ...UiLabelStyleResolver.resolveButton(config),
+                    }}
+                  >
+                    {undoLabel}
+                  </TextPrimitive>
+                </PressablePrimitive>
+              ) : null}
+            </Box>
           ) : null}
         </Box>
-        {hasAction ? (
-          <PressablePrimitive
-            onBlur={() => {
-              setFocusedControl((prev) => (prev === "action" ? null : prev));
-            }}
-            onFocus={() => {
-              setFocusedControl(focusModality.shouldShowFocusRing() ? "action" : null);
-            }}
-            onHoverIn={() => {
-              setHoveredControl("action");
-            }}
-            onHoverOut={() => {
-              setHoveredControl((prev) => (prev === "action" ? null : prev));
-            }}
-            onPress={() => {
-              onActionPress(item.id, entry);
-            }}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              height: 28,
-              paddingInline: 8,
-              paddingBlock: 4,
-              borderRadius: tokens.radii.sm,
-              borderWidth: 0,
-              outlineStyle: "none",
-              backgroundColor: hoveredControl === "action" ? ramp.step4 : "transparent",
-              boxShadow: focusedControl === "action" ? focusRingShadow : undefined,
-              color: ramp.step11,
-              fontSize: tokens.typography.xs.fontSize,
-              fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-              transition: !reducedMotion
-                ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
-                : undefined,
-            }}
-            testId={testId !== undefined ? `${testId}-action-${item.id}` : undefined}
-            type="button"
-          >
-            <TextPrimitive
-              as="span"
-              style={{
-                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                fontSize: tokens.typography.xs.fontSize,
-                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                color: ramp.step11,
-              }}
-            >
-              {actionLabel}
-            </TextPrimitive>
-          </PressablePrimitive>
-        ) : null}
-        {hasUndo ? (
-          <PressablePrimitive
-            onBlur={() => {
-              setFocusedControl((prev) => (prev === "undo" ? null : prev));
-            }}
-            onFocus={() => {
-              setFocusedControl(focusModality.shouldShowFocusRing() ? "undo" : null);
-            }}
-            onHoverIn={() => {
-              setHoveredControl("undo");
-            }}
-            onHoverOut={() => {
-              setHoveredControl((prev) => (prev === "undo" ? null : prev));
-            }}
-            onPress={() => {
-              onUndoPress?.(item.id, entry);
-            }}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              height: 28,
-              paddingInline: 8,
-              paddingBlock: 4,
-              borderRadius: tokens.radii.sm,
-              borderWidth: 0,
-              outlineStyle: "none",
-              backgroundColor: hoveredControl === "undo" ? ramp.step4 : "transparent",
-              boxShadow: focusedControl === "undo" ? focusRingShadow : undefined,
-              color: ramp.step11,
-              fontSize: tokens.typography.xs.fontSize,
-              fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-              transition: !reducedMotion
-                ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
-                : undefined,
-            }}
-            testId={testId !== undefined ? `${testId}-undo-${item.id}` : undefined}
-            type="button"
-          >
-            <TextPrimitive
-              as="span"
-              style={{
-                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                fontSize: tokens.typography.xs.fontSize,
-                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                color: ramp.step11,
-              }}
-            >
-              {undoLabel}
-            </TextPrimitive>
-          </PressablePrimitive>
-        ) : null}
         {isDismissible ? (
           <PressablePrimitive
             ariaLabel={`${messages.dismiss} ${item.title}`}
@@ -374,16 +455,18 @@ export function ToastCard(props: ToastCardProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              width: 28,
-              height: 28,
-              marginTop: -2,
+              width: buttonSize,
+              flexShrink: 0,
+              height: buttonSize,
+              ...buttonOffset,
+              marginInlineStart: "auto",
               padding: 0,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               outlineStyle: "none",
               backgroundColor:
                 hoveredControl === "dismiss" || focusedControl === "dismiss"
-                  ? schemeTokens.ramps.neutral.step4
+                  ? TonalFillResolver.resolve(schemeTokens)
                   : "transparent",
               boxShadow: focusedControl === "dismiss" ? focusRingShadow : undefined,
               color: schemeTokens.foregroundMuted,
@@ -394,12 +477,14 @@ export function ToastCard(props: ToastCardProps): ReactElement {
             testId={testId !== undefined ? `${testId}-dismiss-${item.id}` : undefined}
             type="button"
           >
-            <Icon name="x-lg" size={14} />
+            <Icon name="x-lg" size="sm" />
           </PressablePrimitive>
         ) : null}
         {hasFiniteDuration ? (
           <Box
             ariaHidden
+            // The bar begins again with the time of a new text.
+            key={ToastController.describeContent(item)}
             style={{
               position: "absolute",
               insetInline: 0,
@@ -432,6 +517,7 @@ export function ToastCard(props: ToastCardProps): ReactElement {
           </Box>
         ) : null}
       </SurfaceFrame>
+      <MinimumWidth width={280} />
     </Box>
   );
 }

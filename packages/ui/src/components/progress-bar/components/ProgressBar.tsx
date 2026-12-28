@@ -1,11 +1,12 @@
 import { useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useAnimationPaused, useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, MinimumWidth, trimEllipsis } from "../../../shared/index.js";
 import { ProgressBarController } from "../controllers/progress_bar_controller.js";
 
 import type { ReactElement } from "react";
@@ -19,6 +20,7 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { messages } = useVolouxMessages();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const rootRef = useRef<unknown>(null);
@@ -63,7 +65,7 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
     const base: PrimitiveStyle = {
       display: "flex",
       flexDirection: "column",
-      gap: 6,
+      gap: tokens.spacing["1.5"] ?? 6,
       width: "100%",
       boxSizing: "border-box",
     };
@@ -71,7 +73,7 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
       return { ...base, ...props.style };
     }
     return base;
-  }, [props.style]);
+  }, [props.style, tokens.spacing]);
 
   const percentText = `${String(Math.round(clampedValue))}%`;
   const hasExplicitLabel = props.label !== undefined && props.label.length > 0;
@@ -80,7 +82,7 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
   if (hasExplicitLabel) {
     primaryLabelText = props.label ?? percentText;
   } else if (indeterminate) {
-    primaryLabelText = "Loading";
+    primaryLabelText = trimEllipsis(messages.loading);
   }
 
   // The vx-indeterminate keyframes translate by the fill's own width and narrow it with scaleX,
@@ -142,7 +144,14 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
       ) : null}
 
       {segmentCount > 1 ? (
-        <Box style={{ display: "flex", flexDirection: "row", gap: 4, width: "100%" }}>
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            gap: tokens.spacing["1"] ?? 4,
+            width: "100%",
+          }}
+        >
           {segmentDescriptors.map((segment) => (
             <SurfaceFrame
               emphasis="soft"
@@ -256,6 +265,7 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
           </Box>
         </SurfaceFrame>
       )}
+      <MinimumWidth gap={tokens.spacing["1.5"] ?? 6} width={160} />
     </Box>
   );
 }

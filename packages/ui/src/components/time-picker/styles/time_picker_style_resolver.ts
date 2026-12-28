@@ -1,4 +1,11 @@
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
+
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -19,17 +26,27 @@ export class TimePickerStyleResolver {
       display: "inline-flex",
       flexDirection: "row",
       alignItems: "center",
+      width: "fit-content",
       gap: options.tokens.spacing["2"] ?? 8,
       fontFamily: options.config.typography.fontFamily.mono.join(", "),
       fontVariantNumeric: "tabular-nums",
       color: options.schemeTokens.foreground,
-      opacity: options.isDisabled ? 0.5 : 1,
+      opacity: options.isDisabled ? options.config.interaction.disabledOpacity : 1,
       boxSizing: "border-box",
     };
     if (options.style !== undefined) {
       return { ...base, ...options.style };
     }
     return base;
+  }
+
+  static resolveClockStyle(tokens: CompiledTokenSet): PrimitiveStyle {
+    return {
+      display: "flex",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: tokens.spacing["2"] ?? 8,
+    };
   }
 
   static resolveFrameState(options: {
@@ -57,9 +74,9 @@ export class TimePickerStyleResolver {
       display: "inline-flex",
       alignItems: "center",
       justifyContent: "center",
-      width: 32,
-      height: 24,
-      borderRadius: tokens.radii.sm,
+      width: TextScaleResolver.resolveRoom(tokens, 32),
+      height: TextScaleResolver.resolveRoom(tokens, 24),
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
       backgroundColor: "transparent",
       color: schemeTokens.foregroundMuted,
@@ -81,12 +98,12 @@ export class TimePickerStyleResolver {
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
-      minWidth: 44,
-      height: 36,
-      borderRadius: options.tokens.radii.sm,
+      minWidth: TextScaleResolver.resolveRoom(options.tokens, 44),
+      height: TextScaleResolver.resolveRoom(options.tokens, 36),
+      borderRadius: InputSurfaceStyleResolver.resolvePartRadius(options.tokens, "sm"),
       backgroundColor: options.isFocused
-        ? options.schemeTokens.ramps[options.tone].step3
-        : options.schemeTokens.ramps.neutral.step3,
+        ? TonalFillResolver.resolve(options.schemeTokens, "subtle", options.tone)
+        : TonalFillResolver.resolve(options.schemeTokens),
       boxShadow:
         options.isFocused && options.focusVisible
           ? SurfaceEffectsResolver.resolveFocusRingShadow(

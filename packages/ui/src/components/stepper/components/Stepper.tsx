@@ -1,8 +1,15 @@
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useHaptics, useReducedMotion } from "@voloux/ui/motion";
-import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import {
+  Box,
+  MeasuredView,
+  PlatformDetectorController,
+  PressablePrimitive,
+  TextPrimitive,
+  VisuallyHidden,
+} from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
   useColorScheme,
@@ -10,7 +17,9 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
 import { StepperController } from "../controllers/stepper_controller.js";
 import { StepperStyleResolver } from "../styles/stepper_style_resolver.js";
 import { resolveStepStatus } from "../utils/resolve_step_status.js";
@@ -49,9 +58,30 @@ export function Stepper(props: StepperProps): ReactElement {
 
   const { onStepClick } = props;
 
+  const badgeSize = StepperStyleResolver.resolveBadgeSize(tokens);
+  const connectorMargin = tokens.spacing["1"] ?? 4;
+  const itemKeys = props.steps.map((step) =>
+    [step.id, step.label, step.description, tokens.typography.sm.fontSize].join(":"),
+  );
+  const { visibleCount, measureContainer, measureItem } = useOverflowMeasure({
+    itemKeys,
+    gap: StepperStyleResolver.CONNECTOR_WIDTH + connectorMargin * 2,
+    overflowButtonWidth: 0,
+  });
+  // Without room for all labels, only the current step keeps its own.
+  const isCompact = !isVertical && visibleCount < props.steps.length;
+  // Labels wrap before that. React Native would break their words to make them fit.
+  const canWrapLabels = isCompact || PlatformDetectorController.getPlatformKind() !== "native";
+
   const listStyle = useMemo(
-    () => StepperStyleResolver.resolveListStyle({ isVertical, fontFamily, style: props.style }),
-    [isVertical, fontFamily, props.style],
+    () =>
+      StepperStyleResolver.resolveListStyle({
+        isVertical,
+        isCompact,
+        fontFamily,
+        style: props.style,
+      }),
+    [isVertical, isCompact, fontFamily, props.style],
   );
 
   return (
@@ -64,12 +94,31 @@ export function Stepper(props: StepperProps): ReactElement {
       style={listStyle}
       testId={props.testId}
     >
+      {isVertical ? null : (
+        <Box
+          ariaHidden
+          as="li"
+          style={{
+            display: "block",
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 0,
+            // The list may have a padding, inside of which there is less room.
+            paddingInline: "inherit",
+          }}
+        >
+          <MeasuredView onMeasure={measureContainer} style={{ width: "100%", height: 0 }} />
+        </Box>
+      )}
       {props.steps.map((step, index) => {
         const status = state.statuses[index] ?? resolveStepStatus(step, index, props.activeStep);
         const isLast = index === props.steps.length - 1;
         const isBlockedByLinear = isLinear && index > props.activeStep;
         const isStepDisabled = step.disabled === true || isBlockedByLinear;
         const isInteractive = onStepClick !== undefined;
+        const showsLabel = !isCompact || index === props.activeStep;
         const badgeTone = StepperStyleResolver.resolveBadgeTone(status);
         const badgeEmphasis = StepperStyleResolver.resolveBadgeEmphasis(status);
 
@@ -94,6 +143,7 @@ export function Stepper(props: StepperProps): ReactElement {
               display: "flex",
               flexDirection: "row",
               alignItems: "center",
+              flexShrink: 1,
               gap: tokens.spacing["2.5"] ?? 10,
             }}
           >
@@ -104,13 +154,14 @@ export function Stepper(props: StepperProps): ReactElement {
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: StepperStyleResolver.stepBadgeSize,
-                height: StepperStyleResolver.stepBadgeSize,
+                width: badgeSize,
+                height: badgeSize,
                 flexShrink: 0,
               }}
             >
               <SurfaceFrame
                 as="span"
+                distinct
                 emphasis={badgeEmphasis}
                 radius={tokens.radii.full}
                 state={isStepDisabled ? "disabled" : "rest"}
@@ -118,12 +169,14 @@ export function Stepper(props: StepperProps): ReactElement {
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  width: StepperStyleResolver.stepBadgeSize,
-                  height: StepperStyleResolver.stepBadgeSize,
+                  width: badgeSize,
+                  height: badgeSize,
                   flexShrink: 0,
                   boxSizing: "border-box",
                   boxShadow:
-                    status === "active" ? `0 0 0 3px ${schemeTokens.ramps.brand.step3}` : undefined,
+                    status === "active"
+                      ? `0 0 0 3px ${TonalFillResolver.resolve(schemeTokens, "subtle", "brand")}`
+                      : undefined,
                   animation:
                     (status === "completed" || status === "active") && !isMotionReduced
                       ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
@@ -147,109 +200,134 @@ export function Stepper(props: StepperProps): ReactElement {
               </SurfaceFrame>
             </TextPrimitive>
 
-            <TextPrimitive as="span" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            {showsLabel ? (
               <TextPrimitive
                 as="span"
                 style={{
-                  fontFamily,
-                  fontSize: tokens.typography.sm.fontSize,
-                  lineHeight: `${tokens.typography.sm.lineHeight}px`,
-                  fontWeight: status === "active" ? weights.semibold : weights.medium,
-                  color: StepperStyleResolver.resolveLabelColor(
-                    status,
-                    schemeTokens.ramps.danger.step11,
-                    schemeTokens.foregroundMuted,
-                    schemeTokens.foreground,
-                  ),
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: tokens.spacing["0.5"] ?? 2,
+                  flexShrink: 1,
                 }}
               >
-                {step.label}
-              </TextPrimitive>
-              {step.description !== undefined ? (
                 <TextPrimitive
                   as="span"
                   style={{
                     fontFamily,
-                    fontSize: tokens.typography.xs.fontSize,
-                    lineHeight: `${tokens.typography.xs.lineHeight}px`,
-                    color: schemeTokens.foregroundMuted,
+                    fontSize: tokens.typography.sm.fontSize,
+                    lineHeight: `${tokens.typography.sm.lineHeight}px`,
+                    fontWeight: status === "active" ? weights.semibold : weights.medium,
+                    color: StepperStyleResolver.resolveLabelColor(
+                      status,
+                      schemeTokens.ramps.danger.step11,
+                      schemeTokens.foregroundMuted,
+                      schemeTokens.foreground,
+                    ),
                   }}
                 >
-                  {step.description}
+                  {step.label}
                 </TextPrimitive>
-              ) : null}
-            </TextPrimitive>
+                {step.description !== undefined ? (
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontFamily,
+                      fontSize: tokens.typography.xs.fontSize,
+                      lineHeight: `${tokens.typography.xs.lineHeight}px`,
+                      color: schemeTokens.foregroundMuted,
+                    }}
+                  >
+                    {step.description}
+                  </TextPrimitive>
+                ) : null}
+              </TextPrimitive>
+            ) : null}
           </TextPrimitive>
+        );
+        const stepItem = isInteractive ? (
+          <PressablePrimitive
+            ariaCurrent={status === "active" ? "step" : undefined}
+            ariaLabel={step.label}
+            disabled={isStepDisabled}
+            onPress={() => {
+              controller.handleStepPress(index, step, { onStepClick, onHaptic: haptics.trigger });
+            }}
+            style={{
+              display: "inline-flex",
+              flexShrink: 1,
+              padding: tokens.spacing["1"] ?? 4,
+              margin: 0,
+              borderWidth: 0,
+              backgroundColor: "transparent",
+              textAlign: "start",
+              opacity: isStepDisabled ? config.interaction.disabledOpacity : 1,
+            }}
+            testId={props.testId !== undefined ? `${props.testId}-step-${step.id}` : undefined}
+            type="button"
+          >
+            {stepContent}
+          </PressablePrimitive>
+        ) : (
+          <Box
+            ariaCurrent={status === "active" ? "step" : undefined}
+            style={{ display: "inline-flex", flexShrink: 1, padding: tokens.spacing["1"] ?? 4 }}
+            testId={props.testId !== undefined ? `${props.testId}-step-${step.id}` : undefined}
+          >
+            {stepContent}
+            {showsLabel ? null : <VisuallyHidden>{step.label}</VisuallyHidden>}
+          </Box>
         );
 
         return (
-          <Box
-            as="li"
-            key={step.id}
-            style={{
-              display: "flex",
-              flexDirection: isVertical ? "column" : "row",
-              alignItems: isVertical ? "flex-start" : "center",
-              flex: isVertical || isLast ? "0 0 auto" : "1 1 0%",
-            }}
-            testId={props.testId !== undefined ? `${props.testId}-item-${step.id}` : undefined}
-          >
-            {isInteractive ? (
-              <PressablePrimitive
-                ariaCurrent={status === "active" ? "step" : undefined}
-                ariaLabel={step.label}
-                disabled={isStepDisabled}
-                onPress={() => {
-                  controller.handleStepPress(index, step, {
-                    onStepClick,
-                    onHaptic: haptics.trigger,
-                  });
-                }}
-                style={{
-                  display: "inline-flex",
-                  padding: tokens.spacing["1"] ?? 4,
-                  margin: 0,
-                  borderWidth: 0,
-                  backgroundColor: "transparent",
-                  textAlign: "start",
-                  opacity: isStepDisabled ? 0.55 : 1,
-                }}
-                testId={props.testId !== undefined ? `${props.testId}-step-${step.id}` : undefined}
-                type="button"
-              >
-                {stepContent}
-              </PressablePrimitive>
-            ) : (
-              <Box
-                ariaCurrent={status === "active" ? "step" : undefined}
-                style={{ display: "inline-flex", padding: tokens.spacing["1"] ?? 4 }}
-                testId={props.testId !== undefined ? `${props.testId}-step-${step.id}` : undefined}
-              >
-                {stepContent}
-              </Box>
-            )}
-
+          <Fragment key={step.id}>
+            <Box
+              as="li"
+              style={{ display: "flex", flexDirection: "row", flexShrink: canWrapLabels ? 1 : 0 }}
+              testId={props.testId !== undefined ? `${props.testId}-item-${step.id}` : undefined}
+            >
+              {isVertical ? (
+                stepItem
+              ) : (
+                <MeasuredView
+                  measureKey={itemKeys[index]}
+                  onMeasure={(rect) => {
+                    // The width that a hidden label needs is known from before.
+                    if (!isCompact) {
+                      measureItem(itemKeys[index] ?? step.id, rect);
+                    }
+                  }}
+                  style={{ display: "flex", flexDirection: "row", flexShrink: 1 }}
+                >
+                  {stepItem}
+                </MeasuredView>
+              )}
+            </Box>
             {!isLast ? (
               <Box
                 ariaHidden
+                as="li"
                 style={
                   isVertical
                     ? {
+                        display: "block",
                         position: "relative",
                         width: 2,
                         height: 24,
-                        marginInlineStart: StepperStyleResolver.stepBadgeSize / 2 + 3,
-                        backgroundColor: schemeTokens.borderSubtle,
+                        marginInlineStart: badgeSize / 2 + 3,
+                        backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
                         borderRadius: tokens.radii.full,
                         overflow: "hidden",
                       }
                     : {
+                        display: "block",
                         position: "relative",
                         flex: 1,
                         height: 2,
-                        minWidth: 24,
-                        marginInline: tokens.spacing["2"] ?? 8,
-                        backgroundColor: schemeTokens.borderSubtle,
+                        minWidth: isCompact
+                          ? StepperStyleResolver.COMPACT_CONNECTOR_WIDTH
+                          : StepperStyleResolver.CONNECTOR_WIDTH,
+                        marginInline: connectorMargin,
+                        backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
                         borderRadius: tokens.radii.full,
                         overflow: "hidden",
                       }
@@ -277,7 +355,7 @@ export function Stepper(props: StepperProps): ReactElement {
                 />
               </Box>
             ) : null}
-          </Box>
+          </Fragment>
         );
       })}
     </Box>

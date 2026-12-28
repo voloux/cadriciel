@@ -2,6 +2,7 @@ import {
   RichTextClipboardParser,
   RichTextClipboardSerializer,
   RichTextPositionEngine,
+  matchesShortcutKey,
 } from "@voloux/ui/core";
 
 import { RichTextDomSelectionController } from "./rich_text_dom_selection_controller.web.js";
@@ -73,6 +74,7 @@ export class RichTextDomInputController {
   #plainPasteRequested = false;
   #suppressNextEnterBeforeInput = false;
   #dragRange: RichTextRange | null = null;
+  #selectsLines = false;
 
   constructor(engine: RichTextEngineController) {
     this.#engine = engine;
@@ -134,6 +136,12 @@ export class RichTextDomInputController {
     const onClick = (event: MouseEvent): void => {
       this.handleClick(event);
     };
+    const onMouseDown = (event: MouseEvent): void => {
+      this.#selectsLines = event.detail > 2;
+    };
+    const onMouseUp = (): void => {
+      this.#finishLineSelection();
+    };
     root.addEventListener("beforeinput", onBeforeInput);
     root.addEventListener("input", onInput);
     root.addEventListener("compositionstart", onCompositionStart);
@@ -149,6 +157,8 @@ export class RichTextDomInputController {
     root.addEventListener("drop", onDrop);
     root.addEventListener("dragend", onDragEnd);
     root.addEventListener("click", onClick);
+    root.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("mouseup", onMouseUp);
     document.addEventListener("selectionchange", onSelectionChange);
     return (): void => {
       root.removeEventListener("beforeinput", onBeforeInput);
@@ -166,6 +176,8 @@ export class RichTextDomInputController {
       root.removeEventListener("drop", onDrop);
       root.removeEventListener("dragend", onDragEnd);
       root.removeEventListener("click", onClick);
+      root.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("mouseup", onMouseUp);
       document.removeEventListener("selectionchange", onSelectionChange);
       if (this.#root === root) {
         this.#root = null;
@@ -201,6 +213,24 @@ export class RichTextDomInputController {
       return;
     }
     this.#adoptDomSelection(root);
+  }
+
+  /**
+   * A triple click selects a line or a block. Chrome and Safari add the start of the next one, so
+   * that an edit would join the two.
+   */
+  #finishLineSelection(): void {
+    const root = this.#root;
+    if (root === null || !this.#selectsLines) {
+      return;
+    }
+    this.#selectsLines = false;
+    const selection = RichTextDomSelectionController.readSelection(root);
+    if (selection !== null) {
+      const trimmed = RichTextDomSelectionController.trimLineEnd(root, selection);
+      RichTextDomSelectionController.applySelection(root, trimmed);
+      this.#engine.setSelection(trimmed);
+    }
   }
 
   /** Mirrors the model selection into the DOM after renders (no-op while composing). */
@@ -413,8 +443,7 @@ export class RichTextDomInputController {
       return;
     }
     const mod = RichTextDomInputController.#isMod(event);
-    const key = event.key.toLowerCase();
-    if (mod && !event.altKey && key === "z") {
+    if (mod && !event.altKey && matchesShortcutKey(event, "z")) {
       event.preventDefault();
       if (event.shiftKey) {
         this.#engine.redo();
@@ -423,17 +452,17 @@ export class RichTextDomInputController {
       }
       return;
     }
-    if (event.ctrlKey && !event.metaKey && !event.shiftKey && key === "y") {
+    if (event.ctrlKey && !event.metaKey && !event.shiftKey && matchesShortcutKey(event, "y")) {
       event.preventDefault();
       this.#engine.redo();
       return;
     }
-    if (mod && !event.altKey && !event.shiftKey && key === "a") {
+    if (mod && !event.altKey && !event.shiftKey && matchesShortcutKey(event, "a")) {
       event.preventDefault();
       this.#engine.selectAll();
       return;
     }
-    this.#plainPasteRequested = mod && event.shiftKey && key === "v";
+    this.#plainPasteRequested = mod && event.shiftKey && matchesShortcutKey(event, "v");
   }
 
   // ---------------------------------------------------------------------------------------

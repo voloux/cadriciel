@@ -19,24 +19,24 @@ export function Example() {
 
 ## Props
 
-| Name             | Type                                                            | Default     | Description                                                              |
-| ---------------- | --------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------ |
-| `columns`        | `number \| string`                                              | `undefined` | Column definitions configuring headers, widths, and cell rendering       |
-| `minColumnWidth` | `number \| string`                                              | `undefined` | Configures min column width behavior                                     |
-| `gap`            | `number \| string`                                              | `undefined` | Spacing between child items in pixels or spacing token key               |
-| `rowGap`         | `number \| string`                                              | `undefined` | Configures row gap behavior                                              |
-| `columnGap`      | `number \| string`                                              | `undefined` | Configures column gap behavior                                           |
-| `align`          | `"start" \| "center" \| "end" \| "stretch" \| "baseline"`       | `undefined` | Cross-axis alignment of child items                                      |
-| `justify`        | `"start" \| "center" \| "end" \| "stretch"`                     | `undefined` | Main-axis distribution of child items                                    |
-| `autoFlow`       | `"row" \| "column" \| "dense" \| "row dense" \| "column dense"` | `undefined` | Configures auto flow behavior                                            |
-| `as`             | `BoxProps["as"]`                                                | `undefined` | Semantic host element tag rendered on web platforms                      |
-| `role`           | `string`                                                        | `undefined` | Explicit `ARIA` role override for the root element                       |
-| `ariaLabel`      | `string`                                                        | `undefined` | Accessible label exposed to assistive technologies                       |
-| `id`             | `string`                                                        | `undefined` | Explicit element identifier used for label association and DOM targeting |
-| `testId`         | `string`                                                        | `undefined` | Stable `data-testid` selector for automated tests                        |
-| `style`          | `PrimitiveStyle`                                                | `undefined` | Inline style overrides merged onto the root element                      |
-| `ref`            | `Ref<unknown>`                                                  | `undefined` | Forwarded reference to the underlying host element                       |
-| `children`       | `ReactNode`                                                     | `undefined` | Nested content rendered inside the component                             |
+| Name             | Type                                                            | Default     | Description                                                                |
+| ---------------- | --------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------- |
+| `columns`        | `number \| string`                                              | `undefined` | Number of equal columns, or a `grid-template-columns` value                |
+| `minColumnWidth` | `number \| string`                                              | `undefined` | Configures min column width behavior                                       |
+| `gap`            | `number \| string`                                              | `undefined` | Space between children: pixels, a spacing step (`"3"`), or a size (`"md"`) |
+| `rowGap`         | `number \| string`                                              | `undefined` | Space between rows, in the same units as `gap`                             |
+| `columnGap`      | `number \| string`                                              | `undefined` | Space between columns, in the same units as `gap`                          |
+| `align`          | `"start" \| "center" \| "end" \| "stretch" \| "baseline"`       | `undefined` | Cross-axis alignment of child items                                        |
+| `justify`        | `"start" \| "center" \| "end" \| "stretch"`                     | `undefined` | Main-axis distribution of child items                                      |
+| `autoFlow`       | `"row" \| "column" \| "dense" \| "row dense" \| "column dense"` | `undefined` | Configures auto flow behavior                                              |
+| `as`             | `BoxProps["as"]`                                                | `undefined` | Semantic host element tag rendered on web platforms                        |
+| `role`           | `string`                                                        | `undefined` | Explicit `ARIA` role override for the root element                         |
+| `ariaLabel`      | `string`                                                        | `undefined` | Accessible label exposed to assistive technologies                         |
+| `id`             | `string`                                                        | `undefined` | Explicit element identifier used for label association and DOM targeting   |
+| `testId`         | `string`                                                        | `undefined` | Stable `data-testid` selector for automated tests                          |
+| `style`          | `PrimitiveStyle`                                                | `undefined` | Inline style overrides merged onto the root element                        |
+| `ref`            | `Ref<unknown>`                                                  | `undefined` | Forwarded reference to the underlying host element                         |
+| `children`       | `ReactNode`                                                     | `undefined` | Nested content rendered inside the component                               |
 
 _Source: `packages/ui/src/components/grid/types/grid_props.ts`._
 

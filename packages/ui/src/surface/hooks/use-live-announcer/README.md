@@ -5,11 +5,21 @@ Returns the `announce` helper connected to the root `LiveAnnouncerRegion` for sc
 ## Usage
 
 ```tsx
+import { Button } from "@voloux/ui";
 import { useLiveAnnouncer } from "@voloux/ui/surface";
 
-export function Example() {
-  const result = useLiveAnnouncer();
-  return <pre>{String(result !== undefined)}</pre>;
+export function Example({ onSave }: { readonly onSave: () => void }) {
+  const { announce } = useLiveAnnouncer();
+  return (
+    <Button
+      onPress={() => {
+        onSave();
+        announce("Draft saved");
+      }}
+    >
+      Save draft
+    </Button>
+  );
 }
 ```
 

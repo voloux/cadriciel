@@ -7,6 +7,16 @@ import {
   ViewportWindowController,
 } from "../../../../dist/core/geometry/index.js";
 
+/** Where a list of 200px with rows of 40px scrolls to for the row at `index`. */
+function reveal(index: number, scrollTop: number): number {
+  return ViewportWindowController.resolveRevealOffset({
+    index,
+    itemHeight: 40,
+    viewportHeight: 200,
+    scrollTop,
+  });
+}
+
 await describe("@voloux/ui/core/geometry", async () => {
   await it("computes floating position with flip, shift, arrow offset, and space-preserving guards", () => {
     const pos = FloatingPositionController.computeFloatingPosition({
@@ -53,6 +63,25 @@ await describe("@voloux/ui/core/geometry", async () => {
     });
     assert.equal(horizontalFlip.flipped, true);
     assert.equal(horizontalFlip.placement, "left");
+  });
+
+  await it("goes above or below when neither side of the anchor has room", () => {
+    const beside = {
+      anchor: { x: 24, y: 80, width: 120, height: 40 },
+      floating: { width: 330, height: 150 },
+      viewport: { width: 360, height: 640 },
+      placement: "right",
+      crossAxisFlip: true,
+    } as const;
+    const phone = FloatingPositionController.computeFloatingPosition(beside);
+    assert.equal(phone.side, "bottom");
+    assert.equal(phone.y, 128);
+
+    const wide = { ...beside, viewport: { width: 900, height: 640 } };
+    assert.equal(FloatingPositionController.computeFloatingPosition(wide).side, "right");
+
+    const kept = { ...beside, crossAxisFlip: false };
+    assert.equal(FloatingPositionController.computeFloatingPosition(kept).side, "right");
   });
 
   await it("resolves logical directions, safe triangles, rubber-band damping, detents, and swipe commits", () => {
@@ -241,5 +270,36 @@ await describe("@voloux/ui/core/geometry", async () => {
     assert.ok(pages.includes("ellipsis"));
     assert.equal(pages[0], 1);
     assert.equal(pages.at(-1), 20);
+  });
+
+  await it("always renders the row in use, also when it is out of view", () => {
+    const view = ViewportWindowController.createVirtualWindow({
+      totalCount: 100,
+      itemHeight: 40,
+      viewportHeight: 80,
+      scrollTop: 400,
+      overscan: 0,
+    });
+    const shown = view.items.map((item) => item.index);
+    const [first = 0] = shown;
+    assert.deepEqual(ViewportWindowController.resolveRenderedIndices(view, first), shown);
+    assert.deepEqual(ViewportWindowController.resolveRenderedIndices(view, -1), shown);
+    assert.deepEqual(ViewportWindowController.resolveRenderedIndices(view, 2), [2, ...shown]);
+    assert.deepEqual(ViewportWindowController.resolveRenderedIndices(view, 90), [...shown, 90]);
+  });
+
+  await it("scrolls as little as needed to show a whole row", () => {
+    assert.equal(reveal(3, 0), 0, "in view already");
+    assert.equal(reveal(5, 0), 40, "one row below the last visible one");
+    assert.equal(reveal(10, 1000), 400, "above the visible rows");
+    assert.equal(reveal(0, 25), 0, "cut off by the upper edge");
+
+    const taller = ViewportWindowController.resolveRevealOffset({
+      index: 4,
+      itemHeight: 300,
+      viewportHeight: 200,
+      scrollTop: 0,
+    });
+    assert.equal(taller, 1200, "a row taller than the list shows its start");
   });
 });

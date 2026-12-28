@@ -6,6 +6,7 @@ export interface ChatComposerStyles {
   readonly submitIconColor: string;
   readonly submitIconKey: string;
   readonly rootStyle: PrimitiveStyle;
+  readonly suggestionsPanelStyle: PrimitiveStyle;
   readonly suggestionsFrameStyle: PrimitiveStyle;
   readonly composerFrameStyle: PrimitiveStyle;
   readonly attachmentsRowStyle: PrimitiveStyle;

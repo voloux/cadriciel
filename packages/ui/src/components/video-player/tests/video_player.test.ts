@@ -1,18 +1,28 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { act, createElement } from "react";
+import { act, createElement, useLayoutEffect } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { ConfigController } from "@voloux/ui/config";
 import { MediaPlaybackController, MediaPlaybackModel } from "@voloux/ui/core";
 import { VolouxProvider } from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
+  formatMediaProgress,
+  VideoLayoutResolver,
   VideoPlayer,
   VideoPlayerController,
   VideoPlayerModel,
   VideoPlayerStyleResolver,
 } from "../../../../dist/components/video-player/index.js";
+
+import type { ReactElement } from "react";
+
+import type { PartialVolouxConfig } from "@voloux/ui/config";
+import type { VideoPlayerProps } from "@voloux/ui/media";
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
 function press(target: Element, init: KeyboardEventInit): void {
   act(() => {
@@ -20,6 +30,131 @@ function press(target: Element, init: KeyboardEventInit): void {
       new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }),
     );
   });
+}
+
+/** Renders a player on which every element is as wide as given, since the test DOM has no sizes. */
+function renderAtWidth(
+  width: number,
+  props: Partial<VideoPlayerProps>,
+): ReturnType<typeof DomTestController.renderWeb> {
+  const view = DomTestController.renderWeb(createElement("div"));
+  Object.defineProperty(HTMLElement.prototype, "getBoundingClientRect", {
+    configurable: true,
+    value: () => ({ x: 0, y: 0, left: 0, top: 0, width, height: 40 }),
+  });
+  view.rerender(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated" } },
+      createElement(VideoPlayer, {
+        src: "https://example.com/demo.mp4",
+        title: "Keynote",
+        durationSec: 245,
+        testId: "sized",
+        ...props,
+      }),
+    ),
+  );
+  return view;
+}
+
+/** A player with the captions of a file, and with those of the app if they are given. */
+function renderFilm(captionText?: string): ReturnType<typeof createElement> {
+  return createElement(
+    VolouxProvider,
+    { config: { preset: "elevated" } },
+    createElement(VideoPlayer, {
+      src: "https://example.com/demo.mp4",
+      captionsEnabled: true,
+      captionsSrc: "https://example.com/en.vtt",
+      captionText,
+      testId: "film",
+    }),
+  );
+}
+
+interface PlaylistProps {
+  /** Safari does not report that another file is at its beginning. */
+  readonly isSafari: boolean;
+  readonly film: string;
+  readonly player?: Partial<VideoPlayerProps>;
+}
+
+/** A page with one player for all films, whose browser reports the time before effects run. */
+function usePlaylist({ isSafari, film, player }: PlaylistProps): ReactElement {
+  useLayoutEffect(() => {
+    if (!isSafari) {
+      document.querySelector("video")?.dispatchEvent(new Event("timeupdate"));
+    }
+  }, [isSafari, film]);
+  return createElement(
+    VolouxProvider,
+    { config: { preset: "elevated" } },
+    createElement(VideoPlayer, {
+      src: `https://example.com/${film}.mp4`,
+      testId: "list",
+      ...player,
+    }),
+  );
+}
+
+/** Goes to the beginning with another file, as the media elements of browsers do. */
+function rewindWithFiles(element: HTMLElement): void {
+  const setAttribute = element.setAttribute.bind(element);
+  Object.defineProperty(element, "setAttribute", {
+    value: (name: string, value: string) => {
+      setAttribute(name, value);
+      if (name === "src") {
+        Reflect.set(element, "currentTime", 0);
+      }
+    },
+  });
+}
+
+function hasControl(view: ReturnType<typeof renderAtWidth>, name: string): boolean {
+  return view.query(`[data-testid="sized-${name}"]`) !== null;
+}
+
+/** Which of its controls a player of this width shows. */
+function readControls(width: number): readonly unknown[] {
+  const view = renderAtWidth(width, {});
+  try {
+    return [
+      hasControl(view, "skip-back") && hasControl(view, "skip-forward"),
+      hasControl(view, "volume"),
+      view.getByTestId("sized-time").textContent,
+      hasControl(view, "rate-toggle"),
+      ["play-toggle", "mute-toggle", "captions-toggle", "fullscreen-toggle"].every((name) =>
+        hasControl(view, name),
+      ),
+    ];
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, "getBoundingClientRect");
+    view.unmount();
+  }
+}
+
+/** Whether a player of this width shows its title, and the size of its caption. */
+function readTexts(width: number, props: Partial<VideoPlayerProps>): readonly unknown[] {
+  const view = renderAtWidth(width, props);
+  try {
+    const caption = view.query('[data-testid="sized-captions"] > *');
+    assert.ok(caption === null || caption instanceof HTMLElement);
+    return [hasControl(view, "title"), caption?.style.fontSize];
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, "getBoundingClientRect");
+    view.unmount();
+  }
+}
+
+function compile(config: PartialVolouxConfig): CompiledTokenSet {
+  return TokenCompilerController.compile(
+    ConfigController.resolve({ preset: "elevated", ...config }),
+  );
+}
+
+function hasRoomForAll(tokens: CompiledTokenSet, width: number, durationSec: number): boolean {
+  return VideoLayoutResolver.resolve({ tokens, width, durationSec }).hasSkipAndVolume;
 }
 
 await describe("VideoPlayer", async () => {
@@ -262,6 +397,130 @@ await describe("VideoPlayer", async () => {
     }
   });
 
+  await it("starts another file at its beginning, or at the time that comes with it", () => {
+    for (const isSafari of [true, false]) {
+      const reports: unknown[] = [];
+      const report = (value: unknown): void => {
+        reports.push(value);
+      };
+      const draw = (film: string, player: Partial<VideoPlayerProps>): ReactElement =>
+        createElement(usePlaylist, {
+          isSafari,
+          film,
+          player: { onPlayChange: report, onTimeChange: report, ...player },
+        });
+      const view = DomTestController.renderWeb(draw("first", { initialTimeSec: 90 }));
+      try {
+        const video = view.getByTestId("list-video");
+        rewindWithFiles(video);
+        const readTimes = (): readonly unknown[] => [
+          Reflect.get(video, "currentTime"),
+          view.getByTestId("list-time").textContent,
+        ];
+        press(view.getByTestId("list"), { key: " " });
+        assert.deepEqual(readTimes(), [90, "1:30 / 2:00"]);
+
+        view.rerender(draw("short", { durationSec: 70, initialTimeSec: 90 }));
+        assert.deepEqual(readTimes(), [0, "0:00 / 1:10"]);
+        view.rerender(draw("resumed", { initialTimeSec: 40 }));
+        assert.deepEqual(readTimes(), [40, "0:40 / 2:00"]);
+        view.rerender(draw("last", { initialTimeSec: 40 }));
+        assert.deepEqual(readTimes(), [0, "0:00 / 2:00"]);
+        view.rerender(draw("really last", { initialTimeSec: 40 }));
+
+        assert.equal(Reflect.get(video, "paused"), false, "it goes on playing");
+        assert.deepEqual(reports, [true, 0, 40, 0]);
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
+  await it("starts a long file late, also while its length is not known", () => {
+    const view = DomTestController.renderWeb(
+      createElement(usePlaylist, {
+        isSafari: false,
+        film: "first",
+        player: { initialTimeSec: 300 },
+      }),
+    );
+    try {
+      const video = view.getByTestId("list-video");
+      const time = view.getByTestId("list-time");
+      rewindWithFiles(video);
+      assert.equal(Reflect.get(video, "currentTime"), 300);
+      assert.equal(time.textContent, "5:00 / 5:00");
+
+      Object.defineProperty(video, "duration", { configurable: true, value: 400 });
+      act(() => {
+        video.dispatchEvent(new Event("durationchange"));
+      });
+      assert.equal(time.textContent, "5:00 / 6:40");
+      view.rerender(
+        createElement(usePlaylist, {
+          isSafari: false,
+          film: "longer",
+          player: { initialTimeSec: 500 },
+        }),
+      );
+      assert.equal(Reflect.get(video, "currentTime"), 500);
+      assert.equal(time.textContent, "8:20 / 8:20");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("follows a playback that stops or starts without its button, and reports it once", async () => {
+    const playChanges: boolean[] = [];
+    const view = DomTestController.renderWeb(
+      createElement(usePlaylist, {
+        isSafari: false,
+        film: "first",
+        player: {
+          onPlayChange: (next: boolean) => {
+            playChanges.push(next);
+          },
+        },
+      }),
+    );
+    try {
+      const video = document.querySelector("video");
+      const button = view.getByTestId("list-play-toggle");
+      assert.ok(video !== null);
+      act(() => {
+        video.dispatchEvent(new Event("ended"));
+      });
+      assert.deepEqual(playChanges, [], "someone moved the paused file to its end");
+
+      act(() => {
+        button.click();
+      });
+      // A phone call.
+      act(() => {
+        video.pause();
+      });
+      assert.equal(button.getAttribute("aria-label"), "Play video");
+      act(() => {
+        button.click();
+      });
+      assert.equal(video.paused, false, "one press is enough to go on");
+
+      // At its end, a file stops first.
+      act(() => {
+        video.pause();
+        video.dispatchEvent(new Event("ended"));
+      });
+      assert.equal(button.getAttribute("aria-label"), "Play video");
+      await act(async () => {
+        await video.play();
+      });
+      assert.equal(button.getAttribute("aria-label"), "Pause video");
+      assert.deepEqual(playChanges, [true, false, true, false, true]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("mirrors scrubbing in RTL, reports one seek per click, and draws the configured focus ring", () => {
     const times: number[] = [];
 
@@ -325,6 +584,223 @@ await describe("VideoPlayer", async () => {
     } finally {
       view.unmount();
     }
+  });
+
+  await it("fills the screen in fullscreen, whatever size it has on the page", async () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(VideoPlayer, {
+          src: "https://example.com/demo.mp4",
+          style: { maxWidth: 480, borderRadius: 24 },
+          testId: "screen",
+        }),
+      ),
+    );
+
+    try {
+      const root = view.getByTestId("screen");
+      const viewport = view.getByTestId("screen-viewport");
+      const frame = viewport.parentElement;
+      assert.ok(frame !== null);
+      assert.equal(viewport.style.aspectRatio, "16 / 9");
+      assert.equal(root.style.maxWidth, "480px");
+
+      let fullscreenElement: Element | null = null;
+      Object.defineProperty(document, "fullscreenElement", {
+        configurable: true,
+        get: () => fullscreenElement,
+      });
+      Object.defineProperty(root, "requestFullscreen", {
+        value: () => {
+          fullscreenElement = root;
+        },
+      });
+      const toggle = view.getByTestId("screen-fullscreen-toggle");
+      await act(async () => {
+        toggle.click();
+        await Promise.resolve();
+      });
+      assert.equal(toggle.getAttribute("aria-label"), "Exit fullscreen");
+      assert.equal(viewport.style.aspectRatio, "");
+      assert.equal(root.style.maxWidth, "");
+      assert.equal(frame.style.height, "100%");
+      assert.equal(frame.style.borderRadius, "0px");
+      assert.equal(view.getByTestId("screen-video").style.objectFit, "contain");
+
+      // Escape leaves fullscreen without going through the button.
+      fullscreenElement = null;
+      act(() => {
+        document.dispatchEvent(new Event("fullscreenchange"));
+      });
+      assert.equal(toggle.getAttribute("aria-label"), "Enter fullscreen");
+      assert.equal(root.style.maxWidth, "480px");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("opens the video itself in fullscreen where only videos support it", () => {
+    let entered = 0;
+    const controller = new VideoPlayerController();
+    const env = DomTestController.createDomEnv();
+    try {
+      const root = document.createElement("div");
+      const video = document.createElement("video");
+      root.append(video);
+      Object.defineProperty(root, "requestFullscreen", { value: undefined });
+      Object.defineProperty(video, "webkitEnterFullscreen", {
+        value: () => {
+          entered += 1;
+        },
+      });
+      controller.setRootNode(root);
+      controller.toggleFullscreen();
+      assert.equal(entered, 1);
+      assert.equal(controller.getState().isFullscreen, false);
+    } finally {
+      env.dispose();
+    }
+  });
+
+  await it("waits with the fullscreen until an iPhone knows the size of the video", () => {
+    let entered = 0;
+    let attempts = 0;
+    const env = DomTestController.createDomEnv();
+    try {
+      const root = document.createElement("div");
+      const video = document.createElement("video");
+      root.append(video);
+      let readyState = 0;
+      Object.defineProperty(root, "requestFullscreen", { value: undefined });
+      Object.defineProperty(video, "readyState", { get: () => readyState });
+      Object.defineProperty(video, "webkitEnterFullscreen", {
+        value: () => {
+          attempts += 1;
+          if (readyState === 0) {
+            throw new DOMException("The object is in an invalid state.", "InvalidStateError");
+          }
+          entered += 1;
+        },
+      });
+      const controller = new VideoPlayerController();
+      controller.setRootNode(root);
+      controller.toggleFullscreen();
+      assert.deepEqual([attempts, entered], [1, 0]);
+
+      readyState = 1;
+      video.dispatchEvent(new Event("loadedmetadata"));
+      assert.deepEqual([attempts, entered], [2, 1]);
+      video.dispatchEvent(new Event("loadedmetadata"));
+      assert.equal(entered, 1, "another file does not open it again");
+    } finally {
+      env.dispose();
+    }
+  });
+
+  await it("draws the captions of a file itself, above its controls", () => {
+    let showCaption: (() => void) | undefined;
+    let cue = "";
+    const track = {
+      mode: "disabled",
+      get activeCues(): readonly object[] {
+        return cue === "" ? [] : [{ getCueAsHTML: () => ({ textContent: cue }) }];
+      },
+      addEventListener: (_type: string, listener: () => void): void => {
+        showCaption = listener;
+      },
+      removeEventListener: (): void => undefined,
+    };
+    const tracks = Object.assign([track], {
+      addEventListener: (): void => undefined,
+      removeEventListener: (): void => undefined,
+    });
+
+    const view = DomTestController.renderWeb(createElement("div"));
+    const prototype = Reflect.getPrototypeOf(document.createElement("video"));
+    assert.ok(prototype !== null);
+    Object.defineProperty(prototype, "textTracks", { configurable: true, value: tracks });
+    try {
+      view.rerender(renderFilm());
+      const captions = '[data-testid="film-captions"]';
+      assert.equal(view.query(captions), null);
+      assert.equal(track.mode, "hidden");
+
+      cue = "Welcome to the tour.";
+      act(() => {
+        showCaption?.();
+      });
+      const box = view.getByTestId("film-captions");
+      assert.equal(box.textContent, "Welcome to the tour.");
+      // It says what is heard, so nothing announces it.
+      assert.equal(box.hasAttribute("role"), false);
+      assert.equal(box.hasAttribute("aria-live"), false);
+      // However high the controls are, the captions stand on top of them.
+      const bar = view.getByTestId("film-scrub").parentElement;
+      assert.equal(box.parentElement?.style.bottom, "100%");
+      assert.ok(box.parentElement.parentElement === bar?.parentElement);
+
+      act(() => {
+        view.getByTestId("film-captions-toggle").click();
+      });
+      assert.equal(view.query(captions), null);
+      act(() => {
+        view.getByTestId("film-captions-toggle").click();
+      });
+      assert.ok(view.query(captions) !== null);
+
+      view.rerender(renderFilm("From the app"));
+      assert.equal(view.getByTestId("film-captions").textContent, "From the app");
+      assert.equal(view.getByTestId("film-captions").getAttribute("role"), "status");
+      view.rerender(renderFilm(""));
+      assert.equal(view.query(captions), null);
+    } finally {
+      Reflect.deleteProperty(prototype, "textTracks");
+      view.unmount();
+    }
+  });
+
+  await it("shows the controls that fit into one row", () => {
+    assert.deepEqual(readControls(560), [true, true, "0:00 / 4:05", true, true]);
+    assert.deepEqual(readControls(343), [false, false, "0:00 / 4:05", true, true]);
+    assert.deepEqual(readControls(290), [false, false, "0:00", true, true]);
+    assert.deepEqual(readControls(240), [false, false, "0:00", false, true]);
+    // Without a size, as on a server, nothing is left out.
+    assert.deepEqual(readControls(0), [true, true, "0:00 / 4:05", true, true]);
+  });
+
+  await it("makes room for captions on a small picture, and enlarges them on a wide one", () => {
+    const captioned = { captionsEnabled: true, captionText: "Hello" };
+    assert.deepEqual(readTexts(343, {}), [true, undefined]);
+    assert.deepEqual(readTexts(343, captioned), [false, "12px"]);
+    assert.deepEqual(readTexts(560, captioned), [true, "16px"]);
+    assert.deepEqual(readTexts(1000, captioned), [true, "22px"]);
+  });
+
+  await it("needs more room for a longer duration, larger text, and wider spacing", () => {
+    const tokens = compile({});
+    const large = compile({ typography: { baseSize: 22 } });
+    const roomy = compile({ geometry: { spacingUnit: 8 } });
+    assert.equal(hasRoomForAll(tokens, 480, 245), true);
+    assert.equal(hasRoomForAll(tokens, 480, 7845), false);
+    assert.equal(hasRoomForAll(large, 480, 245), false);
+    assert.equal(hasRoomForAll(roomy, 480, 245), false);
+    assert.equal(hasRoomForAll(large, 640, 245), true);
+  });
+
+  await it("keeps the minus sign of the remaining time in front of it, also from right to left", () => {
+    const progress = { currentTime: 60, duration: 245, isRemaining: true };
+    assert.equal(formatMediaProgress({ ...progress, isRtl: false }), "-3:05 / 4:05");
+    assert.equal(formatMediaProgress({ ...progress, isRtl: true }), "\u2066-3:05\u2069 / 4:05");
+    assert.equal(
+      formatMediaProgress({ ...progress, isRemaining: false, isRtl: true, hasDuration: false }),
+      "1:00",
+    );
+    assert.equal(
+      formatMediaProgress({ ...progress, currentTime: 300, isRtl: false }),
+      "-0:00 / 4:05",
+    );
   });
 
   await it("extends MediaPlaybackModel and MediaPlaybackController", () => {

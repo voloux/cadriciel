@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, LocaleNumberParser } from "@voloux/ui/core";
 
 import { PaginationModel } from "../models/pagination_model.js";
 
@@ -18,6 +18,11 @@ export class PaginationController extends BaseController<PaginationState, Pagina
 
   syncOptions(options: PaginationModelOptions): void {
     this.model.syncOptions(options);
+  }
+
+  /** Shows as many of the pages asked for as fit in this many pixels. */
+  measureRoom(width: number): void {
+    this.model.setRoom(width);
   }
 
   goToPage(
@@ -65,7 +70,7 @@ export class PaginationController extends BaseController<PaginationState, Pagina
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    const parsed = Number.parseInt(rawValue.trim(), 10);
+    const parsed = Number.parseInt(LocaleNumberParser.normalizeUnicodeDigits(rawValue).trim(), 10);
     if (Number.isNaN(parsed)) {
       return;
     }
@@ -77,11 +82,12 @@ export class PaginationController extends BaseController<PaginationState, Pagina
     size: number,
     context: {
       readonly disabled: boolean;
+      readonly pageSize: number | undefined;
       readonly onPageSizeChange?: ((pageSize: number) => void) | undefined;
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (context.disabled) {
+    if (context.disabled || size === context.pageSize) {
       return;
     }
     context.onHaptic?.("selection");

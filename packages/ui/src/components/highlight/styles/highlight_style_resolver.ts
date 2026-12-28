@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 
@@ -41,7 +42,7 @@ export class HighlightStyleResolver extends BaseStyleResolver<
       display: "inline",
       boxDecorationBreak: "clone",
       WebkitBoxDecorationBreak: "clone",
-      backgroundColor: ramp.step4,
+      backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium", options.tone),
       color: ramp.step12,
       borderRadius: tokens.radii.xs,
       paddingInline: 2,

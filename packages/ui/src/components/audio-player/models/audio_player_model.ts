@@ -32,6 +32,7 @@ export class AudioPlayerModel extends MediaPlaybackModel {
       playbackRate: resolved.playbackRate,
       seeking: false,
       variant: resolved.variant,
+      syncedSrcProp: resolved.src,
       syncedTimeProp: resolved.currentTimeSec,
       syncedRateProp: resolved.playbackRate,
       playHovered: false,
@@ -90,7 +91,9 @@ export class AudioPlayerModel extends MediaPlaybackModel {
       ? Math.max(1, options.durationSec)
       : 1;
 
-    let nextTime = Math.min(safeDuration, prev.currentTime);
+    // Another file starts at its beginning, or at the time that comes with it.
+    let nextTime =
+      prev.syncedSrcProp === options.src ? Math.min(safeDuration, prev.currentTime) : 0;
     if (
       !Object.is(prev.syncedTimeProp, options.currentTimeSec) &&
       options.currentTimeSec !== undefined
@@ -106,6 +109,7 @@ export class AudioPlayerModel extends MediaPlaybackModel {
       prev.duration === safeDuration &&
       prev.currentTime === nextTime &&
       Object.is(prev.playbackRate, nextRate) &&
+      prev.syncedSrcProp === options.src &&
       Object.is(prev.syncedTimeProp, options.currentTimeSec) &&
       Object.is(prev.syncedRateProp, options.playbackRate) &&
       prev.variant === options.variant &&
@@ -120,6 +124,7 @@ export class AudioPlayerModel extends MediaPlaybackModel {
       duration: safeDuration,
       currentTime: nextTime,
       playbackRate: nextRate,
+      syncedSrcProp: options.src,
       syncedTimeProp: options.currentTimeSec,
       syncedRateProp: options.playbackRate,
       variant: options.variant,

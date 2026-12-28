@@ -1,6 +1,12 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  BoxStyleResolver,
+  FittedWidthStyleResolver,
+  RatioFrameStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -27,14 +33,19 @@ export class ImageStyleResolver extends BaseStyleResolver<ImageStyleInput, Image
       schemeTokens,
     );
     const resolvedRadius = radius ?? tokens.radii.md;
-    const resolvedPlaceholder = placeholderColor ?? schemeTokens.ramps.neutral.step3;
-    const shimmerHighlight = schemeTokens.ramps.neutral.step4;
+    const resolvedPlaceholder = placeholderColor ?? TonalFillResolver.resolve(schemeTokens);
+    const shimmerHighlight = TonalFillResolver.resolve(schemeTokens, "medium");
 
+    const hasContentBox =
+      (style?.aspectRatio ?? aspectRatio) !== undefined &&
+      // An app may lay out the frame in another way.
+      style?.display === undefined &&
+      style?.flexDirection === undefined;
     const baseFrameStyle: PrimitiveStyle = {
       position: "relative",
-      display: "block",
+      ...(hasContentBox ? RatioFrameStyleResolver.FRAME : { display: "block" }),
       overflow: "hidden",
-      width,
+      ...FittedWidthStyleResolver.resolveGiven(width),
       height,
       aspectRatio: aspectRatio !== undefined ? String(aspectRatio) : undefined,
       borderRadius: resolvedRadius,
@@ -51,21 +62,27 @@ export class ImageStyleResolver extends BaseStyleResolver<ImageStyleInput, Image
 
     const frameStyle: PrimitiveStyle =
       style !== undefined ? { ...baseFrameStyle, ...style } : baseFrameStyle;
+    const box = BoxStyleResolver.split(frameStyle);
+    const contentStyle = hasContentBox ? RatioFrameStyleResolver.CONTENT : undefined;
 
     return {
       frameStyle,
       pressableFrameStyle: {
-        ...frameStyle,
+        ...box.surface,
+        // A button would hug its content otherwise.
+        width: "100%",
+        height: box.fill.height ?? frameStyle.height,
+        position: "relative",
         borderWidth: 0,
         padding: 0,
         cursor: "pointer",
         outline: "none",
         ...(state.focused ? { boxShadow: focusRingShadow } : {}),
       },
-      motionContainerStyle: { display: "block", width, height },
+      motionContainerStyle: { display: "block", ...box.outer },
+      contentStyle,
       fallbackWrapperStyle: {
-        width: "100%",
-        height: "100%",
+        ...(contentStyle ?? { width: "100%", height: "100%" }),
         minHeight: 48,
         display: "flex",
         alignItems: "center",

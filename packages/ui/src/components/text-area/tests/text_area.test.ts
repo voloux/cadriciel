@@ -59,6 +59,71 @@ await describe("TextArea", async () => {
     }
   });
 
+  await it("shows its handle at the end of the lines, inside of a round corner", () => {
+    for (const { shape, inset } of [
+      { shape: "sharp", inset: "4px" },
+      { shape: "pill", inset: "8px" },
+    ] as const) {
+      const tree = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          null,
+          createElement(TextArea, { resizable: "both", shape, testId: "notes" }),
+        ),
+      );
+      try {
+        const { style } = tree.getByTestId("notes-resize-handle");
+        assert.equal(style.getPropertyValue("inset-inline-end"), inset, shape);
+        assert.equal(style.bottom, inset, shape);
+        assert.equal(style.right, "", shape);
+      } finally {
+        tree.unmount();
+      }
+    }
+  });
+
+  await it("keeps its width on the first pull at the handle, and never gets wider than its place", () => {
+    const tree = DomTestController.renderWeb(createElement("div"));
+    try {
+      Object.defineProperty(HTMLElement.prototype, "getBoundingClientRect", {
+        configurable: true,
+        value: () => ({ x: 0, y: 0, left: 0, top: 0, width: 640, height: 120 }),
+      });
+      tree.rerender(
+        createElement(
+          VolouxProvider,
+          null,
+          createElement(TextArea, { resizable: "both", testId: "notes" }),
+        ),
+      );
+      const handle = tree.getByTestId("notes-resize-handle");
+      const drag = (type: string, clientX: number): void => {
+        act(() => {
+          handle.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              button: 0,
+              clientX,
+              clientY: 100,
+              pointerId: 1,
+            }),
+          );
+        });
+      };
+      const widthInHud = (): string =>
+        tree.getByTestId("notes-resize-hud").textContent.replace(/ ×.*$/u, "");
+      drag("pointerdown", 630);
+      drag("pointermove", 620);
+      assert.equal(widthInHud(), "630");
+      drag("pointermove", 900);
+      assert.equal(widthInHud(), "640");
+      drag("pointerup", 900);
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, "getBoundingClientRect");
+      tree.unmount();
+    }
+  });
+
   await it("renders invalid and disabled states on SSR", () => {
     const html = DomTestController.renderSsr(
       createElement(

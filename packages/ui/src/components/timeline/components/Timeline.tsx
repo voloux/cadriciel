@@ -6,6 +6,7 @@ import { Box } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { toIdPart } from "../../../shared/index.js";
 import { TimelineController } from "../controllers/timeline_controller.js";
 import { TimelineStyleResolver } from "../styles/timeline_style_resolver.js";
 import { TimelineItemRow } from "./TimelineItemRow.js";
@@ -50,11 +51,12 @@ export function Timeline(props: TimelineProps): ReactElement {
     () =>
       TimelineStyleResolver.resolveListStyle({
         isHorizontal,
+        rowGap: tokens.spacing["4"] ?? 16,
         fontFamily,
         foreground: schemeTokens.foreground,
         style,
       }),
-    [isHorizontal, fontFamily, schemeTokens.foreground, style],
+    [isHorizontal, tokens.spacing, fontFamily, schemeTokens.foreground, style],
   );
 
   return (
@@ -69,7 +71,7 @@ export function Timeline(props: TimelineProps): ReactElement {
     >
       {items.map((item, index) => (
         <TimelineItemRow
-          detailsId={`${id ?? generatedId}-details-${item.id}`}
+          detailsId={`${id ?? generatedId}-details-${toIdPart(item.id)}`}
           isExpanded={state.expandedIds.includes(item.id)}
           isHorizontal={isHorizontal}
           isLast={index === items.length - 1}

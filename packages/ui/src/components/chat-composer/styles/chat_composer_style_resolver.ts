@@ -1,10 +1,16 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+} from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
-import type { CompiledTokenSet } from "@voloux/ui/tokens";
+import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
 
 import type { ChatComposerStyleInput } from "../types/chat_composer_style_input.js";
 import type { ChatComposerStyles } from "../types/chat_composer_styles.js";
@@ -32,11 +38,20 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
+        gap: tokens.spacing["2"] ?? 8,
+        flexShrink: 0,
         paddingInline: tokens.spacing["2"] ?? 8,
         paddingBlock: tokens.spacing["2"] ?? 8,
-        borderRadius: tokens.radii.sm,
+        borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+          tokens,
+          "popoverRadius",
+          tokens.radii.md,
+          tokens.spacing["1"] ?? 4,
+        ),
         borderWidth: 0,
-        backgroundColor: isHighlighted ? schemeTokens.ramps.brand.step3 : "transparent",
+        backgroundColor: isHighlighted
+          ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+          : "transparent",
         cursor: "pointer",
         textAlign: "start",
       },
@@ -56,13 +71,12 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
 
   static resolveAttachmentChipStyle(options: {
     readonly tokens: CompiledTokenSet;
-    readonly scheme: "light" | "dark";
+    readonly schemeTokens: SchemeTokenSet;
     readonly isDragged: boolean;
     readonly isDropTarget: boolean;
     readonly canReorder: boolean;
   }): PrimitiveStyle {
-    const { tokens, scheme, isDragged, isDropTarget, canReorder } = options;
-    const schemeTokens = tokens[scheme];
+    const { tokens, schemeTokens, isDragged, isDropTarget, canReorder } = options;
     return {
       display: "inline-flex",
       flexDirection: "row",
@@ -74,7 +88,7 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
       borderWidth: 1,
       borderStyle: "solid",
       borderColor: isDropTarget ? schemeTokens.ramps.brand.step9 : "transparent",
-      backgroundColor: schemeTokens.ramps.neutral.step3,
+      backgroundColor: TonalFillResolver.resolve(schemeTokens),
       opacity: isDragged ? 0.6 : 1,
       cursor: canReorder ? "grab" : undefined,
       userSelect: canReorder ? "none" : undefined,
@@ -82,11 +96,15 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
   }
 
   static resolve(input: ChatComposerStyleInput): ChatComposerStyles {
-    const { tokens, config, scheme, state, suggestionsEntered, style } = input;
-    const schemeTokens = tokens[scheme];
+    const { tokens, config, schemeTokens, state, suggestionsEntered, maxRows, style } = input;
     const sansFont = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
-    let submitBackground = schemeTokens.ramps.neutral.step4;
+    // One line of text is as tall as the buttons next to it, so that it sits level with them.
+    const buttonSize = tokens.controlHeights.sm;
+    const { lineHeight } = tokens.typography.sm;
+    const inputPadding = Math.max(0, (buttonSize - lineHeight) / 2);
+
+    let submitBackground = TonalFillResolver.resolve(schemeTokens, "medium");
     let submitIconColor = schemeTokens.foregroundMuted;
     let submitIconKey = "idle";
     if (state.streaming) {
@@ -115,18 +133,7 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         boxSizing: "border-box",
         ...style,
       },
-      suggestionsFrameStyle: {
-        position: "absolute",
-        bottom: "100%",
-        insetInlineStart: 0,
-        insetInlineEnd: 0,
-        marginBottom: tokens.spacing["1"] ?? 4,
-        zIndex: config.layout.zIndex.dropdown,
-        display: "flex",
-        flexDirection: "column",
-        padding: tokens.spacing["1"] ?? 4,
-        gap: tokens.spacing["1"] ?? 4,
-        transformOrigin: config.layout.direction === "rtl" ? "bottom right" : "bottom left",
+      suggestionsPanelStyle: {
         opacity: suggestionsEntered ? 1 : 0,
         transform: suggestionsEntered
           ? "translate3d(0, 0, 0) scale(1)"
@@ -135,11 +142,20 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
           ? undefined
           : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
       },
+      suggestionsFrameStyle: {
+        display: "flex",
+        flexDirection: "column",
+        padding: tokens.spacing["1"] ?? 4,
+        gap: tokens.spacing["1"] ?? 4,
+        boxSizing: "border-box",
+        overflowY: "auto",
+      },
       composerFrameStyle: {
         display: "flex",
         flexDirection: "column",
         gap: tokens.spacing["2"] ?? 8,
         padding: tokens.spacing["3"] ?? 12,
+        cursor: state.disabled ? undefined : "text",
         borderColor: state.dragOverFiles ? schemeTokens.ramps.brand.step9 : undefined,
       },
       attachmentsRowStyle: {
@@ -147,6 +163,7 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         flexDirection: "row",
         flexWrap: "wrap",
         gap: tokens.spacing["2"] ?? 8,
+        cursor: "default",
       },
       attachmentTextStyle: {
         fontFamily: sansFont,
@@ -157,7 +174,7 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        padding: 2,
+        padding: tokens.spacing["0.5"] ?? 2,
         borderWidth: 0,
         backgroundColor: "transparent",
         cursor: "pointer",
@@ -170,10 +187,17 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
       },
       inputStyle: {
         flex: 1,
+        width: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
+        minHeight: lineHeight + 2 * inputPadding,
+        maxHeight: maxRows * lineHeight + 2 * inputPadding,
+        paddingBlock: inputPadding,
+        paddingInline: 0,
+        resize: "none",
         fontFamily: sansFont,
         fontSize: tokens.typography.sm.fontSize,
-        lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-        height: state.computedRows * tokens.typography.sm.lineHeight,
+        lineHeight: `${String(lineHeight)}px`,
         color: schemeTokens.foreground,
         backgroundColor: "transparent",
         borderWidth: 0,
@@ -203,14 +227,15 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        width: 34,
-        height: 34,
-        borderRadius: tokens.radii.full,
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: state.isRecording
-          ? schemeTokens.ramps.danger.step7
-          : schemeTokens.borderSubtle,
+        flexShrink: 0,
+        width: buttonSize,
+        height: buttonSize,
+        borderRadius: ButtonRadiusResolver.resolveRound(tokens, "sm"),
+        ...BorderStyleResolver.resolve(
+          tokens,
+          schemeTokens,
+          state.isRecording ? schemeTokens.ramps.danger.step7 : schemeTokens.borderSubtle,
+        ),
         backgroundColor: state.isRecording ? schemeTokens.ramps.danger.step3 : "transparent",
         cursor: state.disabled ? "not-allowed" : "pointer",
       },
@@ -218,10 +243,11 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        width: 34,
-        height: 34,
-        borderRadius: tokens.radii.full,
-        borderWidth: 0,
+        flexShrink: 0,
+        width: buttonSize,
+        height: buttonSize,
+        borderRadius: ButtonRadiusResolver.resolveRound(tokens, "sm"),
+        ...BorderStyleResolver.resolveSolid(tokens, schemeTokens),
         backgroundColor: submitBackground,
         cursor: state.streaming || state.canSend ? "pointer" : "not-allowed",
         transition: state.reducedMotion

@@ -1,4 +1,10 @@
-import { BaseController, GesturePhysicsController } from "@voloux/ui/core";
+import {
+  BaseController,
+  GesturePhysicsController,
+  NestedEventGuard,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { isNestedInteractiveEvent } from "../../card/index.js";
@@ -38,7 +44,11 @@ export class SwipeableRowController extends BaseController<SwipeableRowState, Sw
   }
 
   handlePointerDown(event: SwipePointerEvent, gesturesEnabled: boolean): void {
-    if (!gesturesEnabled || event.button !== 0 || isNestedInteractiveEvent(event)) {
+    if (
+      !gesturesEnabled ||
+      event.button !== 0 ||
+      !DragOwnershipController.take(event, "horizontal")
+    ) {
       return;
     }
     this.#dragStart = {
@@ -58,15 +68,23 @@ export class SwipeableRowController extends BaseController<SwipeableRowState, Sw
     if (!context.gesturesEnabled || start === null) {
       return;
     }
+    if (start.axis !== "horizontal" && DragOwnershipController.isCapturedInside(event)) {
+      this.handlePointerCancel(event, context);
+      return;
+    }
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     const prevAxis = start.axis;
     const nextAxis = GesturePhysicsController.resolveAxisLock({ dx, dy, currentLock: prevAxis });
     start.axis = nextAxis;
     if (prevAxis === "none" && nextAxis === "horizontal") {
+      if (DragOwnershipController.scrollsInside(event, dx < 0 ? "left" : "right")) {
+        this.handlePointerCancel(event, context);
+        return;
+      }
       DomInteractionController.safeSetPointerCapture(event.currentTarget, start.pointerId);
     }
-    if (nextAxis === "vertical") {
+    if (nextAxis !== "horizontal") {
       return;
     }
 
@@ -164,7 +182,6 @@ export class SwipeableRowController extends BaseController<SwipeableRowState, Sw
       }
       return;
     }
-
     const elapsedSec = Math.max(0.016, (Date.now() - start.time) / 1000);
     const delta = this.#latestOffset;
     const velocity = (delta - start.startOffset) / elapsedSec;
@@ -217,7 +234,12 @@ export class SwipeableRowController extends BaseController<SwipeableRowState, Sw
   }
 
   handleKeyDown(event: SwipeKeyEvent, context: SwipeableRowGestureContext): void {
-    if (context.isDisabled || isEditableKeyTarget(event)) {
+    if (
+      context.isDisabled ||
+      isBrowserShortcut(event) ||
+      isEditableKeyTarget(event) ||
+      NestedEventGuard.isFromPanel(event)
+    ) {
       return;
     }
     if (event.key === "Escape") {

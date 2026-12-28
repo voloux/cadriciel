@@ -42,5 +42,6 @@ _Source: `packages/ui/src/components/radio-group/types/radio_group_props.ts`._
 
 - **Architecture and state:** Separates state in `RadioGroupModel` and behavior in `RadioGroupController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.input`, `config.interaction.focusRing`, `config.interaction.haptics`, `config.interaction.press`, `config.typography.fontFamily`, `config.typography.roles` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="radio"`, `role="radiogroup"`.
+- **Links in labels:** The `label` and `description` of an option may hold links and other controls. Pressing one of them does not choose the option.
+- **Accessibility and keyboard support:** Automatically exposes `role="radio"`, `role="radiogroup"`. Links and other controls in the label or description stay separate, so screen readers and the keyboard reach them.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

@@ -1,4 +1,4 @@
-import { BaseModel, GesturePhysicsController } from "@voloux/ui/core";
+import { BaseModel } from "@voloux/ui/core";
 
 import { mapSurfaceDefaults } from "../constants/map_surface_defaults.js";
 
@@ -12,10 +12,9 @@ export class MapSurfaceModel extends BaseModel<MapSurfaceState> {
   #uncontrolledZoom: number;
   #syncedZoomProp: number | undefined;
   #homeZoom: number;
-  #controlledSelectedId: string | undefined;
+  #controlledSelectedId: string | null | undefined;
   #uncontrolledSelectedId: string | null;
   #syncedCenterProp: MapCoordinate;
-  #explicitWidth: number | undefined;
   #measuredWidth: number | null = null;
 
   constructor(options?: MapSurfaceOptions) {
@@ -28,7 +27,9 @@ export class MapSurfaceModel extends BaseModel<MapSurfaceState> {
       reducedMotion: false,
       wheelZoomEnabled: true,
     };
-    const initialZoom = resolved.zoom ?? mapSurfaceDefaults.zoom;
+    const initialZoom =
+      resolved.zoom ??
+      Math.max(resolved.minZoom, Math.min(resolved.maxZoom, mapSurfaceDefaults.zoom));
     const isControlledZoom = resolved.zoom !== undefined && resolved.hasOnZoomChange;
     const width = resolved.explicitWidth ?? mapSurfaceDefaults.fallbackWidth;
 
@@ -58,11 +59,15 @@ export class MapSurfaceModel extends BaseModel<MapSurfaceState> {
     this.#controlledSelectedId = resolved.selectedMarkerId;
     this.#uncontrolledSelectedId = resolved.selectedMarkerId ?? null;
     this.#syncedCenterProp = resolved.center;
-    this.#explicitWidth = resolved.explicitWidth;
   }
 
   static #isSameCoordinate(a: MapCoordinate, b: MapCoordinate): boolean {
     return Object.is(a.lat, b.lat) && Object.is(a.lng, b.lng);
+  }
+
+  /** The part of the world that is in view at a zoom, in degrees. */
+  static resolveSpan(zoom: number): { readonly lngSpan: number; readonly latSpan: number } {
+    return { lngSpan: 360 / 2 ** zoom, latSpan: 180 / 2 ** zoom };
   }
 
   static #composeState(
@@ -77,8 +82,7 @@ export class MapSurfaceModel extends BaseModel<MapSurfaceState> {
       | "backdropTransform"
     >,
   ): MapSurfaceState {
-    const lngSpan = 360 / 2 ** base.activeZoom;
-    const latSpan = 180 / 2 ** base.activeZoom;
+    const { lngSpan, latSpan } = MapSurfaceModel.resolveSpan(base.activeZoom);
     const currentPanX = ((base.panOrigin.lng - base.viewCenter.lng) / lngSpan) * base.width;
     const currentPanY = ((base.viewCenter.lat - base.panOrigin.lat) / latSpan) * base.height;
     const zoomScaleValue = 2 ** (base.activeZoom - base.minZoom);
@@ -105,7 +109,13 @@ export class MapSurfaceModel extends BaseModel<MapSurfaceState> {
     this.#isControlledZoom = options.zoom !== undefined && options.hasOnZoomChange;
     this.#controlledZoom = options.zoom;
     this.#controlledSelectedId = options.selectedMarkerId;
-    this.#explicitWidth = options.explicitWidth;
+
+    if (prev.minZoom !== options.minZoom || prev.maxZoom !== options.maxZoom) {
+      const limit = (zoom: number): number =>
+        Math.max(options.minZoom, Math.min(options.maxZoom, zoom));
+      this.#uncontrolledZoom = limit(this.#uncontrolledZoom);
+      this.#homeZoom = limit(this.#homeZoom);
+    }
 
     if (!Object.is(this.#syncedZoomProp, options.zoom)) {
       this.#syncedZoomProp = options.zoom;
@@ -130,8 +140,12 @@ export class MapSurfaceModel extends BaseModel<MapSurfaceState> {
     const activeZoom = this.#isControlledZoom
       ? (this.#controlledZoom ?? this.#uncontrolledZoom)
       : this.#uncontrolledZoom;
-    const activeSelectedId = this.#controlledSelectedId ?? this.#uncontrolledSelectedId;
-    const width = this.#explicitWidth ?? this.#measuredWidth ?? mapSurfaceDefaults.fallbackWidth;
+    const activeSelectedId =
+      this.#controlledSelectedId === undefined
+        ? this.#uncontrolledSelectedId
+        : this.#controlledSelectedId;
+    // The map may have got less room than the app has asked for.
+    const width = this.#measuredWidth ?? options.explicitWidth ?? mapSurfaceDefaults.fallbackWidth;
 
     if (
       prev.activeZoom === activeZoom &&
@@ -184,13 +198,21 @@ export class MapSurfaceModel extends BaseModel<MapSurfaceState> {
     return { clamped, hitBoundary: rounded <= state.minZoom || rounded >= state.maxZoom };
   }
 
+  /** The whole level nearest to a scale. The present level stays until another one is nearer. */
+  #resolvePinchZoom(scale: number): number {
+    const { activeZoom, minZoom, maxZoom } = this.getState();
+    const zoom = minZoom + Math.log2(Math.max(1, scale));
+    const level = Math.abs(zoom - activeZoom) < 0.5 ? activeZoom : Math.round(zoom);
+    return Math.max(minZoom, Math.min(maxZoom, level));
+  }
+
+  /** The scale of the level that a pinch to `scale` shows. */
+  snapPinchScale(scale: number): number {
+    return 2 ** (this.#resolvePinchZoom(scale) - this.getState().minZoom);
+  }
+
   applyPinchScale(nextScale: number): number {
-    const state = this.getState();
-    const snapped = GesturePhysicsController.snapToGrid({
-      value: state.minZoom + Math.log2(Math.max(1, nextScale)),
-      snapToGridPx: 1,
-    });
-    const clamped = Math.max(state.minZoom, Math.min(state.maxZoom, snapped.value));
+    const clamped = this.#resolvePinchZoom(nextScale);
     if (!this.#isControlledZoom) {
       this.#uncontrolledZoom = clamped;
       this.#commit({ activeZoom: clamped });
@@ -235,9 +257,8 @@ export class MapSurfaceModel extends BaseModel<MapSurfaceState> {
       return;
     }
     this.#measuredWidth = rounded;
-    const effective = this.#explicitWidth ?? rounded;
-    if (this.getState().width !== effective) {
-      this.#commit({ width: effective });
+    if (this.getState().width !== rounded) {
+      this.#commit({ width: rounded });
     }
   }
 

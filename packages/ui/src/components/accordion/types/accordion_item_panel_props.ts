@@ -7,6 +7,8 @@ export interface AccordionItemPanelProps {
   readonly panelId: string;
   readonly testId: string | undefined;
   readonly paddingInline: number;
+  /** Space between the header, which has a fill while it is hovered, and the content. */
+  readonly paddingTop?: number | undefined;
   readonly paddingBottom: number;
   readonly fontFamily: string;
   readonly fontSize: number;

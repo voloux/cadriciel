@@ -1,6 +1,10 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  FontWeightStyleResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -27,10 +31,7 @@ export class BlockquoteStyleResolver extends BaseStyleResolver<
       paddingInlineStart: padInlineStart,
       paddingInlineEnd: tokens.spacing["2"] ?? 8,
       paddingBlock: padBlock,
-      borderWidth: 0,
-      borderInlineStartWidth: accentBorderWidth,
-      borderInlineStartStyle: "solid",
-      borderInlineStartColor: accentColor,
+      ...BorderStyleResolver.resolveEdge("InlineStart", accentBorderWidth, accentColor),
       backgroundColor: "transparent",
       display: "flex",
       flexDirection: "column",
@@ -42,7 +43,7 @@ export class BlockquoteStyleResolver extends BaseStyleResolver<
 
     const bodyStyle: PrimitiveStyle = {
       margin: 0,
-      fontFamily: config.typography.fontFamily.serif.join(", "),
+      fontFamily: config.typography.fontFamily[config.typography.roles.quote].join(", "),
       fontSize: tokens.typography.md.fontSize,
       lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
       letterSpacing: `${String(tokens.typography.md.letterSpacing)}em`,
@@ -76,8 +77,10 @@ export class BlockquoteStyleResolver extends BaseStyleResolver<
     };
 
     const toggleButtonStyle: PrimitiveStyle = {
+      display: "flex",
       alignSelf: "flex-start",
-      padding: 0,
+      paddingBlock: tokens.spacing["0.5"] ?? 2,
+      paddingInline: 0,
       borderWidth: 0,
       backgroundColor: "transparent",
       color: schemeTokens.ramps[state.tone].step11,
@@ -92,6 +95,7 @@ export class BlockquoteStyleResolver extends BaseStyleResolver<
       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
       fontWeight: mediumWeight,
       color: schemeTokens.ramps[state.tone].step11,
+      ...UiLabelStyleResolver.resolveButton(config),
     };
 
     const authorTextStyle: PrimitiveStyle = {
@@ -99,7 +103,11 @@ export class BlockquoteStyleResolver extends BaseStyleResolver<
       color: schemeTokens.foreground,
     };
 
-    const separatorTextStyle: PrimitiveStyle = { color: schemeTokens.foregroundMuted };
+    // The comma sits right after the author, so it takes back the gap that precedes it.
+    const separatorTextStyle: PrimitiveStyle = {
+      marginInlineStart: -(tokens.spacing["1"] ?? 4),
+      color: schemeTokens.foregroundMuted,
+    };
 
     const citeTextStyle: PrimitiveStyle = {
       fontStyle: "italic",

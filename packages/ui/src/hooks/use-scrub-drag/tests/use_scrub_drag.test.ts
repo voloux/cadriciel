@@ -188,7 +188,7 @@ await describe("useScrubDrag", async () => {
     }
   });
 
-  await it("scrubs with Shift/Alt multipliers, supports hold-repeat, and disables via config", async () => {
+  await it("scrubs with Shift/Alt multipliers, supports hold-repeat, and disables via config", (context) => {
     let snapshot: ScrubSnapshot | undefined;
     const values: number[] = [];
 
@@ -252,17 +252,20 @@ await describe("useScrubDrag", async () => {
       // Hold-repeat
       const repeatCalls: number[] = [];
       const getRepeatCount = (): number => repeatCalls.length;
+      context.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
       act(() => {
         snapshot?.startHoldRepeat(() => {
           repeatCalls.push(1);
         });
       });
       assert.equal(getRepeatCount(), 1);
-      await waitMs(75);
       act(() => {
+        context.mock.timers.tick(25);
+        context.mock.timers.tick(3 * 15);
         snapshot?.stopHoldRepeat();
+        context.mock.timers.tick(100);
       });
-      assert.ok(getRepeatCount() >= 2);
+      assert.equal(getRepeatCount(), 4);
 
       // Disabled via config
       const countBefore = values.length;

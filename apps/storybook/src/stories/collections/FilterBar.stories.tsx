@@ -162,7 +162,7 @@ export const Playground: Story = {
           }}
           searchQuery={query}
         />
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           Active filters: {filters.length} | Search: {query.length > 0 ? query : "(empty)"}
         </Text>
       </Stack>
@@ -177,7 +177,7 @@ export const Playground: Story = {
     await userEvent.click(resetButton);
     await expect(canvas.getByText(/Active filters: 0/i)).toBeInTheDocument();
 
-    const valuePicker = canvas.getByRole("button", { name: "Filter value" });
+    const valuePicker = canvas.getByRole("combobox", { name: "Filter value" });
     await userEvent.click(valuePicker);
     const blockedOption = canvas.getByRole("option", { name: "Blocked" });
     await userEvent.click(blockedOption);
@@ -268,7 +268,7 @@ export const SavedViewsWorkflow: Story = {
         />
 
         <Stack gap="2">
-          <Text size="xs" tone="secondary">
+          <Text muted size="xs">
             Showing {matchingIssues.length} of {sampleIssues.length} issues
           </Text>
           {matchingIssues.map((issue) => (

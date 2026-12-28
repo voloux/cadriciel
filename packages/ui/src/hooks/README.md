@@ -1,6 +1,6 @@
 # `@voloux/ui` Hooks Subsystem
 
-Provides nineteen interaction, gesture, positioning, overflow, focus-modality, and disclosure hooks, exporting nine public interaction hooks at the package root. Entrypoint: `@voloux/ui`.
+Provides twenty-seven interaction, gesture, positioning, overflow, focus, and disclosure hooks, exporting ten public interaction hooks at the package root. Entrypoint: `@voloux/ui`.
 
 ## Usage
 
@@ -12,16 +12,24 @@ import { useDoubleTap, useKeyboardShortcut, useLongPress } from "@voloux/ui";
 
 | Item                      | Role                              |
 | ------------------------- | --------------------------------- |
+| `useActiveOptionScroll`   | Internal hook                     |
 | `useAdaptivePresentation` | Internal hook                     |
+| `useAnchoredPanel`        | Internal hook                     |
 | `useBodyScrollLock`       | Internal hook                     |
+| `useContentFit`           | Internal hook                     |
 | `useControlledOpen`       | Internal hook                     |
 | `useDoubleTap`            | Public root export (`@voloux/ui`) |
 | `useFloatingPosition`     | Internal hook                     |
+| `useFocusRecovery`        | Public root export (`@voloux/ui`) |
 | `useFocusVisibleModality` | Internal hook                     |
 | `useKeyboardShortcut`     | Public root export (`@voloux/ui`) |
 | `useLongPress`            | Public root export (`@voloux/ui`) |
 | `useMagneticHover`        | Internal hook                     |
+| `useNarrowContainer`      | Internal hook                     |
+| `useOpeningPress`         | Internal hook                     |
+| `useOptionWindow`         | Internal hook                     |
 | `useOverflowMeasure`      | Internal hook                     |
+| `usePanelEscape`          | Internal hook                     |
 | `usePinchPanZoom`         | Public root export (`@voloux/ui`) |
 | `usePressRipple`          | Internal hook                     |
 | `usePullToRefresh`        | Public root export (`@voloux/ui`) |

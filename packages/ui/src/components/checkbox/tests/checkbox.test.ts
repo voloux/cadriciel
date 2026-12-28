@@ -4,7 +4,9 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { ConfigController } from "@voloux/ui/config";
 import { VolouxProvider } from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
   Checkbox,
@@ -12,6 +14,14 @@ import {
   CheckboxModel,
   CheckboxStyleResolver,
 } from "../../../../dist/components/checkbox/index.js";
+
+const resolveMetrics = (baseSize: number) =>
+  CheckboxStyleResolver.resolveMetrics(
+    TokenCompilerController.compile(
+      ConfigController.resolve({ preset: "elevated", typography: { baseSize } }),
+    ),
+    "md",
+  );
 
 await describe("Checkbox", async () => {
   await it("toggles uncontrolled checked state and fires onCheckedChange", () => {
@@ -115,9 +125,32 @@ await describe("Checkbox", async () => {
     assert.equal(controller.getState().checked, true);
     assert.equal(controller.deriveSurfaceState(), "selected");
     assert.deepEqual(observed, [true]);
-    assert.deepEqual(CheckboxStyleResolver.resolveMetrics("md"), {
-      indicatorSize: 20,
-      iconSize: 14,
-    });
+  });
+
+  await it("stands on the first line of its label, with and without a description", () => {
+    for (const description of [undefined, "You can change this later"]) {
+      const view = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated" } },
+          createElement(Checkbox, {
+            label: "I agree to the terms of use and to the privacy policy",
+            description,
+            testId: "consent",
+          }),
+        ),
+      );
+      try {
+        assert.equal(view.getByTestId("consent").style.alignItems, "flex-start");
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
+  await it("sizes its box and check mark with the text of the brand", () => {
+    assert.deepEqual(resolveMetrics(16), { indicatorSize: 20, iconSize: 14 });
+    assert.deepEqual(resolveMetrics(22), { indicatorSize: 28, iconSize: 20 });
+    assert.deepEqual(resolveMetrics(12), { indicatorSize: 16, iconSize: 10 });
   });
 });

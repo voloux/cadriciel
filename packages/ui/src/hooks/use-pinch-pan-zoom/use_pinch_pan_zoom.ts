@@ -29,6 +29,8 @@ export function usePinchPanZoom(options: PinchPanZoomOptions): PinchPanZoomResul
   const onZoomChangeRef = useRef(options.onZoomChange);
   const onPanChangeRef = useRef(options.onPanChange);
   const onDoubleTapRef = useRef(options.onDoubleTap);
+  const limitPanRef = useRef(options.limitPan);
+  const snapZoomRef = useRef(options.snapZoom);
 
   const getController = useCallback((): PinchPanZoomController => {
     controllerRef.current ??= new PinchPanZoomController();
@@ -40,13 +42,17 @@ export function usePinchPanZoom(options: PinchPanZoomOptions): PinchPanZoomResul
     onZoomChangeRef.current = options.onZoomChange;
     onPanChangeRef.current = options.onPanChange;
     onDoubleTapRef.current = options.onDoubleTap;
+    limitPanRef.current = options.limitPan;
+    snapZoomRef.current = options.snapZoom;
   }, [
     getController,
+    options.limitPan,
     options.onDoubleTap,
     options.onPanChange,
     options.onZoomChange,
     options.panX,
     options.panY,
+    options.snapZoom,
     options.zoom,
   ]);
 
@@ -56,7 +62,7 @@ export function usePinchPanZoom(options: PinchPanZoomOptions): PinchPanZoomResul
       const controller = getController();
       controller.setPanX(nextX);
       if (controller.isReleasingInertia()) {
-        onPanChangeRef.current(nextX, controller.getPanY());
+        onPanChangeRef.current(nextX, controller.getPanY(), controller.getZoom());
       }
     },
     onSettle: () => {
@@ -70,7 +76,7 @@ export function usePinchPanZoom(options: PinchPanZoomOptions): PinchPanZoomResul
       const controller = getController();
       controller.setPanY(nextY);
       if (controller.isReleasingInertia()) {
-        onPanChangeRef.current(controller.getPanX(), nextY);
+        onPanChangeRef.current(controller.getPanX(), nextY, controller.getZoom());
       }
     },
     onSettle: () => {
@@ -78,45 +84,28 @@ export function usePinchPanZoom(options: PinchPanZoomOptions): PinchPanZoomResul
     },
   });
 
+  const startSprings = useCallback(
+    (panX: number, panY: number): void => {
+      panXSpring.start(panX);
+      panYSpring.start(panY);
+    },
+    [panXSpring, panYSpring],
+  );
+
   const onPointerDown = useCallback(
     (event: PinchPanPointerEvent): void => {
       getController().handlePointerDown(event, {
         enabled: isEnabled,
-        minZoom,
-        maxZoom,
-        doubleTapWindowMs,
         cancelSprings: () => {
           panXSpring.cancel();
           panYSpring.cancel();
         },
-        startSprings: (panX, panY) => {
-          panXSpring.start(panX);
-          panYSpring.start(panY);
-        },
-        onHaptic: (hapticEvent) => {
-          tactile.trigger(hapticEvent);
-        },
+        startSprings,
         onPanningChange: setIsPanning,
         onPinchingChange: setIsPinching,
-        onZoomChange: (nextZoom) => {
-          onZoomChangeRef.current(nextZoom);
-        },
-        onPanChange: (nextX, nextY) => {
-          onPanChangeRef.current(nextX, nextY);
-        },
-        onDoubleTap: onDoubleTapRef.current,
       });
     },
-    [
-      doubleTapWindowMs,
-      getController,
-      isEnabled,
-      maxZoom,
-      minZoom,
-      panXSpring,
-      panYSpring,
-      tactile,
-    ],
+    [getController, isEnabled, panXSpring, panYSpring, startSprings],
   );
 
   const onPointerMove = useCallback(
@@ -125,6 +114,8 @@ export function usePinchPanZoom(options: PinchPanZoomOptions): PinchPanZoomResul
         enabled: isEnabled,
         minZoom,
         maxZoom,
+        limitPan: limitPanRef.current,
+        snapZoom: snapZoomRef.current,
         moveSprings: (nextX, nextY, nowMs) => {
           panXSpring.move(nextX, nowMs);
           panYSpring.move(nextY, nowMs);
@@ -132,21 +123,28 @@ export function usePinchPanZoom(options: PinchPanZoomOptions): PinchPanZoomResul
         onHaptic: (hapticEvent) => {
           tactile.trigger(hapticEvent);
         },
-        onZoomChange: (nextZoom) => {
-          onZoomChangeRef.current(nextZoom);
-        },
-        onPanChange: (nextX, nextY) => {
-          onPanChangeRef.current(nextX, nextY);
-        },
+        onZoomChange: onZoomChangeRef.current,
+        onPanChange: onPanChangeRef.current,
       });
     },
     [getController, isEnabled, maxZoom, minZoom, panXSpring, panYSpring, tactile],
   );
 
   const releasePointer = useCallback(
-    (event: PinchPanPointerEvent, allowInertia: boolean): void => {
-      getController().handlePointerRelease(event, allowInertia, {
+    (event: PinchPanPointerEvent, isCanceled: boolean): void => {
+      getController().handlePointerRelease(event, isCanceled, {
+        minZoom,
+        maxZoom,
+        doubleTapWindowMs,
         rubberBand,
+        limitPan: limitPanRef.current,
+        startSprings,
+        onHaptic: (hapticEvent) => {
+          tactile.trigger(hapticEvent);
+        },
+        onZoomChange: onZoomChangeRef.current,
+        onPanChange: onPanChangeRef.current,
+        onDoubleTap: onDoubleTapRef.current,
         onPinchingChange: setIsPinching,
         onPanningChange: setIsPanning,
         getVelocities: () => ({ x: panXSpring.getVelocity(), y: panYSpring.getVelocity() }),
@@ -156,19 +154,29 @@ export function usePinchPanZoom(options: PinchPanZoomOptions): PinchPanZoomResul
         },
       });
     },
-    [getController, panXSpring, panYSpring, rubberBand],
+    [
+      doubleTapWindowMs,
+      getController,
+      maxZoom,
+      minZoom,
+      panXSpring,
+      panYSpring,
+      rubberBand,
+      startSprings,
+      tactile,
+    ],
   );
 
   const onPointerUp = useCallback(
     (event: PinchPanPointerEvent): void => {
-      releasePointer(event, true);
+      releasePointer(event, false);
     },
     [releasePointer],
   );
 
   const onPointerCancel = useCallback(
     (event: PinchPanPointerEvent): void => {
-      releasePointer(event, false);
+      releasePointer(event, true);
     },
     [releasePointer],
   );
@@ -179,12 +187,12 @@ export function usePinchPanZoom(options: PinchPanZoomOptions): PinchPanZoomResul
         enabled: isEnabled,
         minZoom,
         maxZoom,
+        limitPan: limitPanRef.current,
         onHaptic: (hapticEvent) => {
           tactile.trigger(hapticEvent);
         },
-        onZoomChange: (nextZoom) => {
-          onZoomChangeRef.current(nextZoom);
-        },
+        onZoomChange: onZoomChangeRef.current,
+        onPanChange: onPanChangeRef.current,
       });
     },
     [getController, isEnabled, maxZoom, minZoom, tactile],
@@ -206,7 +214,7 @@ export function usePinchPanZoom(options: PinchPanZoomOptions): PinchPanZoomResul
   const activeIsPinching = isEnabled && isPinching;
 
   return useMemo(
-    () => ({ isPanning: activeIsPanning, isPinching: activeIsPinching, handlers }),
-    [activeIsPanning, activeIsPinching, handlers],
+    () => ({ isEnabled, isPanning: activeIsPanning, isPinching: activeIsPinching, handlers }),
+    [activeIsPanning, activeIsPinching, handlers, isEnabled],
   );
 }

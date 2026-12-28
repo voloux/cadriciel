@@ -4,13 +4,18 @@ import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
   FontWeightStyleResolver,
+  PillRadiusResolver,
   SurfaceEffectsResolver,
   TextSlot,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { KeyValueListController } from "../controllers/key_value_list_controller.js";
 import { resolveKeyValueCopyText } from "../utils/resolve_key_value_copy_text.js";
@@ -105,13 +110,14 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
         {item.badge !== undefined && item.badge.length > 0 ? (
           <SurfaceFrame
             as="span"
+            distinct
             emphasis="soft"
-            radius={tokens.radii.full}
+            radius={PillRadiusResolver.resolveBadge(tokens)}
             style={{
               display: "inline-flex",
               alignItems: "center",
-              paddingInline: 8,
-              height: 20,
+              paddingInline: tokens.spacing["2"] ?? 8,
+              height: TextScaleResolver.resolveRoom(tokens, 20),
               fontFamily,
               fontSize: tokens.typography.xs.fontSize,
               fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
@@ -119,7 +125,9 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
             tier="base"
             tone={item.badgeTone ?? "neutral"}
           >
-            <TextPrimitive as="span">{item.badge}</TextPrimitive>
+            <TextPrimitive as="span" style={UiLabelStyleResolver.resolveBadge(config)}>
+              {item.badge}
+            </TextPrimitive>
           </SurfaceFrame>
         ) : null}
 
@@ -143,16 +151,20 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              width: 24,
-              height: 24,
+              width: TextScaleResolver.resolveRoom(tokens, 24),
+              height: TextScaleResolver.resolveRoom(tokens, 24),
               padding: 0,
               margin: 0,
-              borderRadius: tokens.radii.sm,
-              borderWidth: 1,
-              borderStyle: "solid",
-              borderColor: copyHovered ? schemeTokens.borderStrong : schemeTokens.borderSubtle,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+              ...BorderStyleResolver.resolve(
+                tokens,
+                schemeTokens,
+                copyHovered ? schemeTokens.borderStrong : schemeTokens.borderSubtle,
+              ),
               outlineStyle: "none",
-              backgroundColor: copyHovered ? schemeTokens.ramps.neutral.step3 : "transparent",
+              backgroundColor: copyHovered
+                ? TonalFillResolver.resolve(schemeTokens)
+                : "transparent",
               boxShadow: copyFocused ? focusRingShadow : undefined,
               color: copied ? schemeTokens.ramps.success.step11 : schemeTokens.foregroundMuted,
               transition: reducedMotion
@@ -176,7 +188,10 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
                     : undefined,
               }}
             >
-              <Icon name={copied ? "check-lg" : "copy"} size={13} />
+              <Icon
+                name={copied ? "check-lg" : "copy"}
+                size={TextScaleResolver.resolve(tokens, 13)}
+              />
             </Box>
           </PressablePrimitive>
         ) : null}

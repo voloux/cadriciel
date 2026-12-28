@@ -1,3 +1,5 @@
+import type { OpenChangeReason } from "@voloux/ui/core";
+
 export interface HoverCardDisclosureState {
   readonly isOpen: boolean;
   readonly handleTriggerPointerEnter: () => void;
@@ -6,5 +8,5 @@ export interface HoverCardDisclosureState {
   readonly handleContentPointerLeave: () => void;
   readonly handleFocus: () => void;
   readonly handleBlur: () => void;
-  readonly closeImmediately: () => void;
+  readonly closeImmediately: (reason?: OpenChangeReason) => void;
 }

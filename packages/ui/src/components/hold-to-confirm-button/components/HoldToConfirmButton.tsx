@@ -3,9 +3,16 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Icon, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { BoxStyleResolver, ControlLabelStyleResolver } from "../../../shared/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
 import { HoldToConfirmButtonController } from "../controllers/hold_to_confirm_button_controller.js";
 import { useHoldProgress } from "../hooks/use_hold_progress.js";
@@ -37,7 +44,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
   const emphasis = props.emphasis ?? config.defaults.button.emphasis;
   const size = props.size ?? "md";
   const isDisabled = props.disabled === true;
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
 
   const [interactionState, controller] = useMvcController<
     InteractionState,
@@ -51,13 +58,8 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
 
   const metrics = useMemo(
     () =>
-      ButtonMetricsStyleResolver.resolve({
-        tokens,
-        size,
-        baseSize: config.typography.baseSize,
-        shape: config.defaults.button.shape,
-      }),
-    [tokens, size, config.typography.baseSize, config.defaults.button.shape],
+      ButtonMetricsStyleResolver.resolve({ tokens, size, baseSize: config.typography.baseSize }),
+    [tokens, size, config.typography.baseSize],
   );
   const textStyle = useMemo(
     () => ButtonTextStyleResolver.resolve({ config, baseLetterSpacingEm: metrics.letterSpacing }),
@@ -87,7 +89,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
     controller.handleHoverIn();
   }, [controller]);
 
-  const { startHold, cancelHold } = holdState;
+  const { holding, startHold, cancelHold } = holdState;
   // Auto-repeat keeps firing keydown while the key stays down; without this guard a
   // key held past the duration would restart the hold and confirm again and again.
   const keyHeldRef = useRef(false);
@@ -153,12 +155,12 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
         startHold();
         return;
       }
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && holding) {
         event.preventDefault();
         cancelHold();
       }
     },
-    [isDisabled, startHold, cancelHold],
+    [isDisabled, holding, startHold, cancelHold],
   );
 
   const surfaceState = controller.resolveSurfaceState(holdState.holding);
@@ -205,6 +207,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
   const effectiveScale =
     holdState.holding && !reducedMotion ? 1 + clampedProgress * 0.025 : pressMotion.scale;
 
+  const box = useMemo(() => BoxStyleResolver.split(props.style), [props.style]);
   const surfaceStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       position: "relative",
@@ -212,6 +215,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
+      ...ControlLabelStyleResolver.WRAPPER,
       minHeight: metrics.height,
       paddingInline: metrics.paddingInline,
       gap: metrics.gap,
@@ -224,16 +228,13 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
       whiteSpace: "nowrap",
     };
 
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
+    return { ...base, ...box.fill, ...box.surface };
   }, [
     metrics,
     config.typography.fontFamily,
     config.typography.roles.ui,
     textStyle.fontWeight,
-    props.style,
+    box,
   ]);
 
   const displayContent =
@@ -245,7 +246,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
     <MotionView
       opacity={pressMotion.opacity}
       scale={effectiveScale}
-      style={{ display: "inline-flex" }}
+      style={{ display: "inline-flex", ...ControlLabelStyleResolver.CONTROL, ...box.outer }}
       tier="micro"
       translateY={pressMotion.translateY}
     >
@@ -263,6 +264,8 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
         ref={assignButtonRef}
         style={{
           display: "inline-flex",
+          ...ControlLabelStyleResolver.WRAPPER,
+          ...box.fill,
           padding: 0,
           margin: 0,
           borderWidth: 0,
@@ -274,6 +277,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
       >
         <SurfaceFrame
           as="span"
+          distinct
           emphasis={emphasis}
           radius={metrics.radius}
           state={surfaceState}
@@ -326,7 +330,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
           {progressStyle === "radial" ? (
             <TextPrimitive
               as="span"
-              style={{ display: "inline-flex", alignItems: "center" }}
+              style={ControlLabelStyleResolver.ICON}
               testId={props.testId !== undefined ? `${props.testId}-progress` : undefined}
             >
               <VectorCanvas
@@ -344,8 +348,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
               as="span"
               style={{
                 position: "relative",
-                display: "inline-flex",
-                alignItems: "center",
+                ...ControlLabelStyleResolver.ICON,
                 justifyContent: "center",
                 animation: reducedMotion
                   ? undefined
@@ -374,6 +377,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
 
           <TextPrimitive
             as="span"
+            numberOfLines={ControlLabelStyleResolver.resolveLineLimit(displayContent, props.style)}
             style={{
               position: "relative",
               fontSize: metrics.fontSize,

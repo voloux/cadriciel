@@ -5,11 +5,37 @@ Spawns cursor-origin press ripple waves respecting press effect configuration an
 ## Usage
 
 ```tsx
+import { useReducedMotion } from "@voloux/ui/motion";
+
 import { usePressRipple } from "./index.js";
 
 export function Example() {
-  const result = usePressRipple(true, true);
-  return <pre>{String(result !== undefined)}</pre>;
+  const { ripples, triggerRipple } = usePressRipple(true, useReducedMotion());
+  return (
+    <button
+      onPointerDown={triggerRipple}
+      style={{ overflow: "hidden", position: "relative" }}
+      type="button"
+    >
+      Press me
+      {ripples.map(({ id, size, x, y }) => (
+        <span
+          aria-hidden
+          key={id}
+          style={{
+            background: "currentcolor",
+            borderRadius: "50%",
+            height: size,
+            left: x,
+            opacity: 0.12,
+            position: "absolute",
+            top: y,
+            width: size,
+          }}
+        />
+      ))}
+    </button>
+  );
 }
 ```
 

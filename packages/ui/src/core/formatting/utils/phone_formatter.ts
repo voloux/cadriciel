@@ -1,3 +1,5 @@
+import { LocaleNumberParser } from "./locale_number_parser.js";
+
 import type { PhoneNormalizationResult } from "../types/phone_normalization_result.js";
 
 export class PhoneFormatter {
@@ -7,7 +9,7 @@ export class PhoneFormatter {
     input: string,
     defaultCountryCallingCode?: string,
   ): PhoneNormalizationResult {
-    const trimmed = input.trim();
+    const trimmed = LocaleNumberParser.normalizeUnicodeDigits(input).trim();
     const digitsOnly = trimmed.replaceAll(/\D/g, "");
     if (digitsOnly.length === 0) {
       return { valid: false, e164: null };

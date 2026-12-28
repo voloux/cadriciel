@@ -1,20 +1,26 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useMemo, useRef, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
-  useColorScheme,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TokenCompilerController } from "@voloux/ui/tokens";
+import { TonalFillResolver, TokenCompilerController } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  PaintStyleResolver,
+  readNodeText,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SegmentedControlController } from "../controllers/segmented_control_controller.js";
 import { SegmentButton } from "./SegmentButton.js";
 
@@ -31,9 +37,15 @@ export function SegmentedControl<TValue extends string = string>(
 ): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const { activeTokens: schemeTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis: "soft",
+    tone: "neutral",
+    fill: given.fill,
+  });
   const { direction } = useVolouxContext();
-  const schemeTokens = tokens[scheme];
+  const formField = useContext(FormFieldContext);
   const reducedMotion = useReducedMotion();
   const tactile = useTactileFeedback();
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
@@ -43,7 +55,7 @@ export function SegmentedControl<TValue extends string = string>(
   const [activeSegmentEl, setActiveSegmentEl] = useState<unknown>(null);
 
   const isControlled = props.value !== undefined;
-  const isGroupDisabled = props.disabled === true;
+  const isGroupDisabled = props.disabled === true || formField?.disabled === true;
   const fullWidth = props.fullWidth === true;
   const size = props.size ?? "md";
   const tone = props.tone ?? "brand";
@@ -57,12 +69,12 @@ export function SegmentedControl<TValue extends string = string>(
   );
 
   const { onChange, options: propOptions } = props;
-  const handleValueChange = (nextValue: string): void => {
+  const handleValueChange = useFormFieldChange((nextValue: string): void => {
     const matched = propOptions.find((option) => option.value === nextValue);
     if (matched !== undefined) {
       onChange?.(matched.value);
     }
-  };
+  });
 
   const [state, controller] = useMvcController<SegmentedControlState, SegmentedControlController>(
     () =>
@@ -83,6 +95,7 @@ export function SegmentedControl<TValue extends string = string>(
       });
     },
   );
+  useFormFieldValue(state.selectedValue);
 
   const triggerSelection = useCallback((): void => {
     tactile.trigger("selection");
@@ -99,13 +112,12 @@ export function SegmentedControl<TValue extends string = string>(
     (event: SegmentPointerEvent): void => {
       controller.handleTrackPointerMove(event, {
         scrubEnabled,
-        isRtl,
         itemNodes: itemRefs.current,
         onActiveSegmentNode: setActiveSegmentEl,
         onTactile: triggerSelection,
       });
     },
-    [controller, scrubEnabled, isRtl, triggerSelection],
+    [controller, scrubEnabled, triggerSelection],
   );
 
   const handleTrackPointerEnd = useCallback(
@@ -115,17 +127,6 @@ export function SegmentedControl<TValue extends string = string>(
     [controller],
   );
 
-  const trackPadding = tokens.spacing["1"] ?? 4;
-  const outerRadius = tokens.radii.lg;
-  const innerRadius = TokenCompilerController.computeConcentricRadius(
-    outerRadius,
-    trackPadding,
-    config.geometry.concentricRadius,
-  );
-  const controlHeight = tokens.controlHeights[size];
-  const itemHeight = Math.max(24, controlHeight - trackPadding * 2);
-  const typo = tokens.typography[size];
-  const optionCount = props.options.length;
   const animateIndicator = config.motion.layoutTransitions && !reducedMotion;
 
   const indicator = useSlidingIndicator({
@@ -135,29 +136,75 @@ export function SegmentedControl<TValue extends string = string>(
     reducedMotion: !animateIndicator,
   });
 
+  const trackPadding = tokens.spacing["1"] ?? 4;
+  const outerRadius =
+    typeof given.paint.borderRadius === "number"
+      ? given.paint.borderRadius
+      : ButtonRadiusResolver.resolve(tokens, "lg");
+  const innerRadius = TokenCompilerController.computeConcentricRadius(
+    outerRadius,
+    trackPadding,
+    config.geometry.concentricRadius,
+    config.geometry.concentricRadiusFloor,
+  );
+  const controlHeight = tokens.controlHeights[size];
+  const itemHeight = Math.max(24, controlHeight - trackPadding * 2);
+  // Segments that share a given width only need a small gap around their labels.
+  const itemPaddingInline = fullWidth ? (tokens.spacing["1"] ?? 4) : (tokens.spacing["3"] ?? 12);
+  const typo = tokens.typography[size];
+  const optionCount = props.options.length;
+  // Next to long text, every segment keeps room for the longest word of all labels.
+  const longestWord = props.options
+    .flatMap((option) => (readNodeText(option.label) ?? "").split(/\s+/u))
+    .reduce((longest, word) => (word.length > longest.length ? word : longest), "");
+
   const containerStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       display: fullWidth ? "flex" : "inline-flex",
       width: fullWidth ? "100%" : undefined,
+      maxWidth: "100%",
       boxSizing: "border-box",
       touchAction: scrubEnabled ? "none" : undefined,
       userSelect: scrubEnabled ? "none" : undefined,
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [fullWidth, props.style, scrubEnabled]);
+    return { ...base, ...given.outer };
+  }, [fullWidth, given.outer, scrubEnabled]);
 
   const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
     config.interaction.focusRing,
     schemeTokens,
   );
 
+  // The pill slides between the segments once they are measured. Before that, and on React Native,
+  // it fills the selected segment.
+  const pill =
+    state.selectedIndex >= 0 && optionCount > 0 ? (
+      <SurfaceFrame
+        as="span"
+        emphasis="solid"
+        radius={innerRadius}
+        state="selected"
+        style={{
+          position: "absolute",
+          ...(indicator.ready ? { top: 0, left: 0, ...indicator.indicatorStyle } : { inset: 0 }),
+          boxSizing: "border-box",
+          pointerEvents: "none",
+          zIndex: 0,
+        }}
+        testID={props.testId !== undefined ? `${props.testId}-indicator` : undefined}
+        tier="raised"
+        tone={tone}
+      />
+    ) : null;
+
   return (
     <Box
+      ariaDescribedBy={formField?.describedBy}
+      ariaInvalid={formField?.invalid === true ? true : undefined}
       ariaLabel={props.ariaLabel}
-      id={props.id}
+      ariaLabelledBy={props.ariaLabel === undefined ? formField?.labelId : undefined}
+      ariaRequired={formField?.required === true ? true : undefined}
+      id={props.id ?? formField?.fieldId}
       onLostPointerCapture={handleTrackPointerEnd}
       onPointerCancel={handleTrackPointerEnd}
       onPointerDown={handleTrackPointerDown}
@@ -170,6 +217,7 @@ export function SegmentedControl<TValue extends string = string>(
     >
       <SurfaceFrame
         emphasis="soft"
+        fill={given.fill}
         padding={trackPadding}
         radius={outerRadius}
         ref={trackRef}
@@ -177,50 +225,22 @@ export function SegmentedControl<TValue extends string = string>(
         style={{
           position: "relative",
           display: "grid",
+          // `0%` counts as nothing in a narrow container, but as the content for the size that the
+          // control asks for.
           gridTemplateColumns:
-            optionCount > 0 ? `repeat(${String(optionCount)}, minmax(0, 1fr))` : undefined,
-          alignItems: "center",
+            optionCount > 0 ? `repeat(${String(optionCount)}, minmax(0%, 1fr))` : undefined,
+          alignItems: "stretch",
           minHeight: controlHeight,
-          width: fullWidth ? "100%" : undefined,
+          width: fullWidth ? "100%" : "fit-content",
+          maxWidth: "100%",
+          flexShrink: 1,
           boxSizing: "border-box",
+          ...given.paint,
         }}
         tier="recessed"
         tone="neutral"
       >
-        {state.selectedIndex >= 0 && optionCount > 0 ? (
-          <SurfaceFrame
-            as="span"
-            emphasis="solid"
-            radius={innerRadius}
-            state="selected"
-            style={
-              indicator.ready
-                ? {
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    ...indicator.indicatorStyle,
-                    boxSizing: "border-box",
-                    pointerEvents: "none",
-                    zIndex: 0,
-                  }
-                : {
-                    position: "absolute",
-                    top: trackPadding,
-                    bottom: trackPadding,
-                    insetInlineStart: `calc(${String(trackPadding)}px + ((100% - ${String(trackPadding * 2)}px) / ${String(optionCount)}) * ${String(state.selectedIndex)})`,
-                    width: `calc((100% - ${String(trackPadding * 2)}px) / ${String(optionCount)})`,
-                    boxSizing: "border-box",
-                    transition: "none",
-                    pointerEvents: "none",
-                    zIndex: 0,
-                  }
-            }
-            testID={props.testId !== undefined ? `${props.testId}-indicator` : undefined}
-            tier="raised"
-            tone={tone}
-          />
-        ) : null}
+        {indicator.ready ? pill : null}
 
         {props.options.map((option, idx) => {
           const isSelected = idx === state.selectedIndex;
@@ -238,9 +258,9 @@ export function SegmentedControl<TValue extends string = string>(
           let itemBg = "transparent";
           if (!isSelected && !isItemDisabled) {
             if (isPressed) {
-              itemBg = schemeTokens.ramps.neutral.step4;
+              itemBg = TonalFillResolver.resolve(schemeTokens, "medium");
             } else if (isHovered) {
-              itemBg = schemeTokens.ramps.neutral.step3;
+              itemBg = TonalFillResolver.resolve(schemeTokens);
             }
           }
 
@@ -249,6 +269,7 @@ export function SegmentedControl<TValue extends string = string>(
               focusRingShadow={focusRingShadow}
               fontSize={typo.fontSize}
               innerRadius={innerRadius}
+              isFaded={option.disabled === true && !isGroupDisabled}
               isFocused={isFocused}
               isHovered={isHovered}
               isItemDisabled={isItemDisabled}
@@ -259,6 +280,7 @@ export function SegmentedControl<TValue extends string = string>(
               itemHeight={itemHeight}
               key={option.value}
               lineHeight={typo.lineHeight}
+              longestWord={longestWord}
               onBlur={() => {
                 controller.handleItemBlur(idx);
               }}
@@ -288,6 +310,8 @@ export function SegmentedControl<TValue extends string = string>(
                 controller.handleItemPressOut(idx);
               }}
               option={option}
+              paddingInline={itemPaddingInline}
+              pill={isSelected && !indicator.ready ? pill : null}
               reducedMotion={reducedMotion}
               setItemRef={(node) => {
                 itemRefs.current[idx] = node;

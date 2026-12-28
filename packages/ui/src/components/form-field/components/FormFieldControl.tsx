@@ -3,6 +3,7 @@ import { isValidElement, useCallback, useContext } from "react";
 import { Box, SlotPrimitive } from "@voloux/ui/primitives";
 
 import { FormFieldContext } from "../context/form_field_context.js";
+import { readControlValue } from "../utils/read_control_value.js";
 
 import type { ReactElement } from "react";
 
@@ -13,28 +14,16 @@ export function FormFieldControl(props: FormFieldControlProps): ReactElement {
 
   const handleBlur = useCallback(
     (event: unknown): void => {
-      if (field?.notifyBlur === undefined) {
-        return;
-      }
-      const target: unknown =
-        typeof event === "object" && event !== null ? Reflect.get(event, "target") : undefined;
-      const value: unknown =
-        typeof target === "object" && target !== null ? Reflect.get(target, "value") : undefined;
-      field.notifyBlur(value, target);
+      const { source, value } = readControlValue(event);
+      field?.notifyBlur(value, source);
     },
     [field],
   );
 
   const handleChange = useCallback(
-    (event: unknown): void => {
-      if (field?.notifyChange === undefined) {
-        return;
-      }
-      const target: unknown =
-        typeof event === "object" && event !== null ? Reflect.get(event, "target") : undefined;
-      const value: unknown =
-        typeof target === "object" && target !== null ? Reflect.get(target, "value") : undefined;
-      field.notifyChange(value, target);
+    (payload: unknown): void => {
+      const { source, value } = readControlValue(payload);
+      field?.notifyChange(value, source);
     },
     [field],
   );

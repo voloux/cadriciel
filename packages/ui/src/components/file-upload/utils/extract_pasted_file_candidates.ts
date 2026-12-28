@@ -1,3 +1,5 @@
+import { createFileCandidate } from "./create_file_candidate.js";
+
 import type { FileUploadCandidate } from "../types/file_upload_candidate.js";
 
 export function extractPastedFileCandidates(event: unknown): readonly FileUploadCandidate[] {
@@ -25,7 +27,9 @@ export function extractPastedFileCandidates(event: unknown): readonly FileUpload
       typeof entry.size === "number"
     ) {
       const type = "type" in entry && typeof entry.type === "string" ? entry.type : "";
-      candidates.push({ name: entry.name, size: entry.size, type });
+      candidates.push(
+        createFileCandidate({ name: entry.name, size: entry.size, type, raw: entry }),
+      );
     }
   }
   return candidates;

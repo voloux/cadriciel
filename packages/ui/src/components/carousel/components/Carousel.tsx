@@ -3,12 +3,26 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  SurfaceEffectsResolver,
+  SwipeGestureController,
+} from "../../../shared/index.js";
 import { CAROUSEL_SNAP_TRANSITION } from "../constants/carousel_snap_transition.js";
+import { CAROUSEL_SWIPE_DIRECTIONS } from "../constants/carousel_swipe_directions.js";
 import { CarouselController } from "../controllers/carousel_controller.js";
 import { CarouselStyleResolver } from "../styles/carousel_style_resolver.js";
 
@@ -41,7 +55,7 @@ export function Carousel(props: CarouselProps): ReactElement {
   const schemeTokens = tokens[scheme];
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
   const dirSign: -1 | 1 = isRtl ? -1 : 1;
   const gesturesConfig = config.interaction.gestures;
   const gesturesEnabled = gesturesConfig.enabled;
@@ -56,6 +70,14 @@ export function Carousel(props: CarouselProps): ReactElement {
   const controlShadow = CarouselStyleResolver.resolveControlShadow(scheme);
 
   const trackRef = useRef<unknown>(null);
+  const frameRef = useRef<unknown>(null);
+  useFocusRecovery(frameRef);
+  const viewportRef = useRef<unknown>(null);
+  const hasSlides = slides.length > 0;
+  useEffect(
+    () => (hasSlides ? CarouselController.keepUnscrolled(viewportRef.current) : undefined),
+    [hasSlides],
+  );
   const slideIds = useMemo(() => slides.map((slide) => slide.id), [slides]);
 
   const [state, controller] = useMvcController<CarouselState, CarouselController>(
@@ -78,17 +100,22 @@ export function Carousel(props: CarouselProps): ReactElement {
     controller.goPrev(onIndexChange, tactile.trigger);
   }, [controller, onIndexChange, tactile.trigger]);
 
+  const onIndexChangeRef = useRef(onIndexChange);
+  useEffect(() => {
+    onIndexChangeRef.current = onIndexChange;
+  }, [onIndexChange]);
+
   useEffect(() => {
     if (!isAutoRotating) {
       return undefined;
     }
     const timer = setInterval(() => {
-      controller.goToIndex(state.activeIndex + 1, true, onIndexChange, tactile.trigger);
+      controller.goToIndex(state.activeIndex + 1, true, onIndexChangeRef.current, tactile.trigger);
     }, autoPlayMs);
     return () => {
       clearInterval(timer);
     };
-  }, [isAutoRotating, autoPlayMs, controller, state.activeIndex, onIndexChange, tactile.trigger]);
+  }, [isAutoRotating, autoPlayMs, controller, state.activeIndex, tactile.trigger]);
 
   const handleKeyDown = useCallback(
     (event: CarouselKeyEvent): void => {
@@ -102,6 +129,7 @@ export function Carousel(props: CarouselProps): ReactElement {
     [tokens, style],
   );
 
+  const canSwipe = gesturesEnabled && slides.length > 1;
   const canGoPrev = slides.length > 1 && (loop || state.activeIndex > 0);
   const canGoNext = slides.length > 1 && (loop || state.activeIndex < slides.length - 1);
   const prevMotion = usePressMotion({
@@ -152,6 +180,7 @@ export function Carousel(props: CarouselProps): ReactElement {
       <SurfaceFrame
         emphasis="outline"
         radius={tokens.radii.lg}
+        ref={frameRef}
         style={{
           position: "relative",
           overflow: "hidden",
@@ -209,14 +238,14 @@ export function Carousel(props: CarouselProps): ReactElement {
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: 36,
-                height: 36,
-                borderRadius: tokens.radii.full,
-                borderWidth: 1,
-                borderStyle: "solid",
-                borderColor: state.prevHovered
-                  ? schemeTokens.borderStrong
-                  : schemeTokens.borderSubtle,
+                width: TextScaleResolver.resolveRoom(tokens, 36),
+                height: TextScaleResolver.resolveRoom(tokens, 36),
+                borderRadius: ButtonRadiusResolver.resolveRound(tokens),
+                ...BorderStyleResolver.resolve(
+                  tokens,
+                  schemeTokens,
+                  state.prevHovered ? schemeTokens.borderStrong : schemeTokens.borderSubtle,
+                ),
                 outlineStyle: "none",
                 backgroundColor: state.prevHovered ? controlHoverBg : controlRestBg,
                 backdropFilter: "blur(8px)",
@@ -231,12 +260,12 @@ export function Carousel(props: CarouselProps): ReactElement {
               testId={testId !== undefined ? `${testId}-prev` : undefined}
               type="button"
             >
-              <Icon name={isRtl ? "chevron-right" : "chevron-left"} size={18} />
+              <Icon mirrorInRtl name="chevron-left" size={TextScaleResolver.resolve(tokens, 18)} />
             </PressablePrimitive>
           </MotionView>
         ) : null}
 
-        {slides.length > 0 ? (
+        {hasSlides ? (
           <Box
             onLostPointerCapture={(event) => {
               controller.handleTrackPointerCancel(event, {
@@ -301,7 +330,16 @@ export function Carousel(props: CarouselProps): ReactElement {
                 onTactile: tactile.trigger,
               });
             }}
-            style={{ width: "100%", overflow: "hidden", touchAction: "pan-y", userSelect: "none" }}
+            ref={viewportRef}
+            style={{
+              width: "100%",
+              overflow: "hidden",
+              touchAction: canSwipe
+                ? SwipeGestureController.resolveTouchAction("horizontal")
+                : undefined,
+              userSelect: canSwipe ? "none" : undefined,
+            }}
+            swipeDirections={canSwipe ? CAROUSEL_SWIPE_DIRECTIONS : undefined}
           >
             <Box
               ref={(el) => {
@@ -328,6 +366,7 @@ export function Carousel(props: CarouselProps): ReactElement {
                     ariaLabel={
                       slide.label ?? `Slide ${String(idx + 1)} of ${String(slides.length)}`
                     }
+                    inert={!isActiveSlide}
                     key={slide.id}
                     role="group"
                     style={{
@@ -335,8 +374,9 @@ export function Carousel(props: CarouselProps): ReactElement {
                       flexShrink: 0,
                       flexBasis: "100%",
                       width: "100%",
+                      // Content spans the slide and stays centered top to bottom.
                       display: "flex",
-                      alignItems: "center",
+                      flexDirection: "column",
                       justifyContent: "center",
                     }}
                     testId={slideTestId}
@@ -394,14 +434,14 @@ export function Carousel(props: CarouselProps): ReactElement {
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: 36,
-                height: 36,
-                borderRadius: tokens.radii.full,
-                borderWidth: 1,
-                borderStyle: "solid",
-                borderColor: state.nextHovered
-                  ? schemeTokens.borderStrong
-                  : schemeTokens.borderSubtle,
+                width: TextScaleResolver.resolveRoom(tokens, 36),
+                height: TextScaleResolver.resolveRoom(tokens, 36),
+                borderRadius: ButtonRadiusResolver.resolveRound(tokens),
+                ...BorderStyleResolver.resolve(
+                  tokens,
+                  schemeTokens,
+                  state.nextHovered ? schemeTokens.borderStrong : schemeTokens.borderSubtle,
+                ),
                 outlineStyle: "none",
                 backgroundColor: state.nextHovered ? controlHoverBg : controlRestBg,
                 backdropFilter: "blur(8px)",
@@ -416,7 +456,7 @@ export function Carousel(props: CarouselProps): ReactElement {
               testId={testId !== undefined ? `${testId}-next` : undefined}
               type="button"
             >
-              <Icon name={isRtl ? "chevron-left" : "chevron-right"} size={18} />
+              <Icon mirrorInRtl name="chevron-right" size={TextScaleResolver.resolve(tokens, 18)} />
             </PressablePrimitive>
           </MotionView>
         ) : null}
@@ -431,7 +471,8 @@ export function Carousel(props: CarouselProps): ReactElement {
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",
-            gap: tokens.spacing["2"] ?? 8,
+            // The dots' press areas reach past what is drawn, without moving the layout.
+            marginBlock: -8,
           }}
           testId={testId !== undefined ? `${testId}-indicators` : undefined}
         >
@@ -447,22 +488,36 @@ export function Carousel(props: CarouselProps): ReactElement {
                 }}
                 role="tab"
                 style={{
-                  padding: 0,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  height: 24,
+                  paddingBlock: 0,
+                  paddingInline: 6,
                   margin: 0,
-                  width: isActive ? 20 : 8,
-                  height: 8,
                   borderRadius: tokens.radii.full,
                   borderWidth: 0,
-                  backgroundColor: isActive
-                    ? schemeTokens.ramps.brand.step9
-                    : schemeTokens.borderStrong,
-                  transition: reducedMotion
-                    ? "none"
-                    : "width var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                  backgroundColor: "transparent",
                 }}
                 testId={testId !== undefined ? `${testId}-dot-${String(idx)}` : undefined}
                 type="button"
-              />
+              >
+                <Box
+                  ariaHidden
+                  as="span"
+                  style={{
+                    display: "block",
+                    width: isActive ? 20 : 8,
+                    height: 8,
+                    borderRadius: tokens.radii.full,
+                    backgroundColor: isActive
+                      ? schemeTokens.ramps.brand.step9
+                      : schemeTokens.borderStrong,
+                    transition: reducedMotion
+                      ? "none"
+                      : "width var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                  }}
+                />
+              </PressablePrimitive>
             );
           })}
         </Box>

@@ -25,7 +25,8 @@ export class BottomSheetModel extends BaseModel<BottomSheetState> {
       if (prev.open === open && prev.detentIndex === clampedDetent) {
         return prev;
       }
-      return { ...prev, open, detentIndex: clampedDetent };
+      const next = { ...prev, open, detentIndex: clampedDetent };
+      return open ? next : { ...next, dragOffsetY: 0, isDragging: false };
     });
   }
 

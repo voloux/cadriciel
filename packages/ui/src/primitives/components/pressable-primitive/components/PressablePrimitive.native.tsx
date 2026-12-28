@@ -1,13 +1,19 @@
-import { useCallback, useContext, useMemo } from "react";
+import { useCallback, useContext, useMemo, useState } from "react";
 import { Linking, Pressable } from "react-native";
 
-import { InheritedTextStyleContext } from "@voloux/ui/surface";
+import {
+  NativeFlowContext,
+  composeRefs,
+  useControlRegistration,
+  useNativePress,
+} from "@voloux/ui/core";
+import { ContentLayout, VolouxContext, useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { PressablePrimitiveController } from "../controllers/pressable_primitive_controller.js";
 
 import type { ReactElement } from "react";
-import type { AccessibilityRole, ViewStyle } from "react-native";
+import type { AccessibilityRole, LayoutChangeEvent, ViewStyle } from "react-native";
 
 import type { PressablePrimitiveProps } from "../types/pressable_primitive_props.js";
 
@@ -19,14 +25,17 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     ariaDisabled,
     ariaBusy,
     hitSlop,
+    expandHitTarget,
     role,
     ariaLabel,
+    ariaLabelledBy,
     ariaPressed,
     ariaExpanded,
     ariaSelected,
     ariaChecked,
     id,
     testId,
+    passive,
     style,
     onPress,
     onPressIn,
@@ -39,7 +48,9 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     children,
   } = props;
 
-  const parentInheritedText = useContext(InheritedTextStyleContext);
+  const isPassive = passive === true;
+  useControlRegistration(!isPassive);
+
   const isEffectivelyDisabled = PressablePrimitiveController.isEffectivelyDisabled(
     disabled,
     ariaDisabled,
@@ -104,54 +115,75 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     }
   }, [isEffectivelyDisabled, onLongPress]);
 
-  const normalized = useMemo(
-    () => NativeStyleNormalizerController.normalizeViewStyle(style),
-    [style],
-  );
-  const nativeStyle: ViewStyle | undefined = style !== undefined ? normalized.viewStyle : undefined;
+  const press = useNativePress({
+    onPress: isEffectivelyDisabled ? undefined : handlePress,
+    onPressIn: handlePressIn,
+    onPressOut: handlePressOut,
+  });
+  const assignRef = useMemo(() => composeRefs(press.attachNode, ref), [press, ref]);
 
-  const hasExtractedText = Object.keys(normalized.extractedTextStyle).length > 0;
-  const mergedTextStyle = useMemo(
+  const surfaceVariables = useSurfaceVariables();
+  const flow = useContext(NativeFlowContext);
+  const nativeStyle = useMemo<ViewStyle | undefined>(
+    () => NativeStyleNormalizerController.normalizeFrameStyle(style, surfaceVariables, flow),
+    [style, surfaceVariables, flow],
+  );
+
+  const context = useContext(VolouxContext);
+  const [size, setSize] = useState<{ readonly width: number; readonly height: number }>();
+  const growth = expandHitTarget === false || hitSlop !== undefined ? undefined : expandHitTarget;
+  const handleLayout = useCallback((event: LayoutChangeEvent): void => {
+    const { width, height } = event.nativeEvent.layout;
+    setSize((last) => (last?.width === width && last.height === height ? last : { width, height }));
+  }, []);
+  const touchSlop = useMemo(
     () =>
-      hasExtractedText
-        ? NativeStyleNormalizerController.mergeInheritedTextStyle(
-            parentInheritedText,
-            normalized.extractedTextStyle,
-          )
-        : null,
-    [hasExtractedText, parentInheritedText, normalized.extractedTextStyle],
+      growth === undefined || size === undefined
+        ? undefined
+        : PressablePrimitiveController.resolveNativeHitSlop({
+            expandHitTarget: growth,
+            size,
+            targetSize: context?.config.geometry.touchTargetMin ?? 44,
+            direction: context?.direction ?? "ltr",
+          }),
+    [context, growth, size],
   );
 
   const accessibilityRole: AccessibilityRole | undefined = a11y.accessibilityRole;
 
-  const content =
-    mergedTextStyle !== null ? (
-      <InheritedTextStyleContext value={mergedTextStyle}>{children}</InheritedTextStyleContext>
-    ) : (
-      children
+  if (isPassive) {
+    const { PASSIVE_STYLE } = PressablePrimitiveController;
+    return (
+      <Pressable accessible={false} disabled ref={ref} style={PASSIVE_STYLE}>
+        <ContentLayout style={PASSIVE_STYLE}>{children}</ContentLayout>
+      </Pressable>
     );
+  }
 
   return (
     <Pressable
+      {...press.handlers}
       accessibilityLabel={a11y.accessibilityLabel}
+      accessibilityLabelledBy={ariaLabelledBy?.split(" ")}
       accessibilityRole={accessibilityRole}
       accessibilityState={a11y.accessibilityState}
       disabled={disabled === true}
-      hitSlop={hitSlop}
+      hitSlop={hitSlop ?? touchSlop}
       nativeID={id}
       onBlur={onBlur}
       onFocus={onFocus}
       onHoverIn={onHoverIn}
       onHoverOut={onHoverOut}
+      onLayout={growth === undefined ? undefined : handleLayout}
       onLongPress={onLongPress !== undefined ? handleLongPress : undefined}
       onPress={handlePress}
       onPressIn={onPressIn !== undefined ? handlePressIn : undefined}
       onPressOut={onPressOut !== undefined ? handlePressOut : undefined}
-      ref={ref}
+      ref={assignRef}
       style={nativeStyle}
       testID={testId}
     >
-      {content}
+      <ContentLayout style={style}>{children}</ContentLayout>
     </Pressable>
   );
 }

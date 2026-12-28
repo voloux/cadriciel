@@ -117,6 +117,7 @@ export function Text(props: TextProps): ReactElement {
       </TextPrimitive>
       <PressablePrimitive
         ariaExpanded={state.expanded}
+        expandHitTarget
         onPress={handleToggle}
         style={styles.toggleStyle}
         testId={props.testId !== undefined ? `${props.testId}-toggle` : undefined}

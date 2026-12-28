@@ -3,11 +3,21 @@ import { useCallback, useContext, useMemo, useRef } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextInputPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
-import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import {
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+  literalTextInput,
+} from "../../../shared/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { OtpInputController } from "../controllers/otp_input_controller.js";
 
 import type { ReactElement } from "react";
@@ -35,10 +45,18 @@ export function OtpInput(props: OtpInputProps): ReactElement {
   const isControlled = props.value !== undefined;
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const emphasis = config.defaults.input.emphasis;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const describedBy = formField?.describedBy;
 
   const cellNodesRef = useRef<Map<number, unknown>>(new Map());
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<OtpInputState, OtpInputController>(
     () =>
       new OtpInputController(
@@ -55,30 +73,29 @@ export function OtpInput(props: OtpInputProps): ReactElement {
         alphanumeric: isAlphanumeric,
         disabled: isDisabled,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onComplete: props.onComplete,
       });
     },
   );
 
   const { cells, focusedIndex } = state;
+  useFormFieldValue(state.value, focusedIndex !== null);
 
   const slots = useMemo(() => OtpInputController.buildSlots(length), [length]);
 
   const handleCellChange = useCallback(
     (index: number, rawInput: string): void => {
       controller.handleCellChange(index, rawInput, cellNodesRef.current);
-      formField?.notifyChange();
     },
-    [controller, formField],
+    [controller],
   );
 
   const handleCellPaste = useCallback(
     (index: number, pastedText: string): void => {
       controller.handleCellPaste(index, pastedText, cellNodesRef.current);
-      formField?.notifyChange();
     },
-    [controller, formField],
+    [controller],
   );
 
   const handleCellKeyDown = useCallback(
@@ -91,12 +108,15 @@ export function OtpInput(props: OtpInputProps): ReactElement {
   const monoFontFamily = config.typography.fontFamily.mono.join(", ");
   const cellFontSize = Math.round(18 * (config.typography.baseSize / 16) * 100) / 100;
 
+  const cellSize = tokens.controlHeights.lg;
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
-      display: "inline-flex",
-      flexDirection: "row",
+      display: "inline-grid",
+      // Long codes get narrower cells in a narrow container.
+      gridTemplateColumns: `repeat(${String(slots.length)}, minmax(0, ${String(cellSize)}px))`,
       alignItems: "center",
       gap: tokens.spacing["2"] ?? 8,
+      maxWidth: "100%",
       fontFamily: monoFontFamily,
       animation: shakeAnimation,
     };
@@ -104,9 +124,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
       return { ...base, ...props.style };
     }
     return base;
-  }, [monoFontFamily, props.style, shakeAnimation, tokens.spacing]);
-
-  const cellSize = tokens.controlHeights.lg;
+  }, [cellSize, monoFontFamily, props.style, shakeAnimation, slots.length, tokens.spacing]);
 
   return (
     <Box
@@ -129,13 +147,13 @@ export function OtpInput(props: OtpInputProps): ReactElement {
         return (
           <SurfaceFrame
             emphasis={emphasis}
+            fill={fieldFill}
             focused={isFocused}
             invalid={isInvalid}
             key={slot.id}
             radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape)}
             state={cellState}
             style={{
-              width: cellSize,
               height: cellSize,
               display: "flex",
               alignItems: "center",
@@ -156,6 +174,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
             tone={isInvalid ? "danger" : "neutral"}
           >
             <TextInputPrimitive
+              {...literalTextInput}
               ariaDescribedBy={describedBy}
               ariaErrorMessage={isInvalid ? formField?.errorId : undefined}
               ariaInvalid={isInvalid}
@@ -202,7 +221,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
                 fontSize: cellFontSize,
                 fontVariantNumeric: "tabular-nums",
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                color: schemeTokens.ramps.neutral.step12,
+                color: fieldTokens.foreground,
                 animation:
                   cellValue.length > 0 && !reducedMotion
                     ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"

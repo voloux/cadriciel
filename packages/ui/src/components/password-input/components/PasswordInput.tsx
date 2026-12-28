@@ -1,6 +1,7 @@
 import { useCallback, useContext, useId, useMemo, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -9,16 +10,34 @@ import {
   TextInputPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
+  ButtonRadiusResolver,
+  FieldPressController,
+  FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  PaintStyleResolver,
   SurfaceEffectsResolver,
+  UiLabelStyleResolver,
+  literalTextInput,
 } from "../../../shared/index.js";
-import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
+import {
+  FormFieldContext,
+  mergeDescribedBy,
+  useFormFieldChange,
+  useFormFieldValue,
+} from "../../form-field/index.js";
 import { PasswordInputController } from "../controllers/password_input_controller.js";
 import { evaluatePasswordStrength } from "../utils/evaluate_password_strength.js";
 
@@ -31,6 +50,7 @@ import type { PasswordInputState } from "../types/password_input_state.js";
 
 export function PasswordInput(props: PasswordInputProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const formField = useContext(FormFieldContext);
@@ -50,6 +70,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
   const [toggleFocused, setToggleFocused] = useState(false);
   const [togglePressed, setTogglePressed] = useState(false);
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<PasswordInputState, PasswordInputController>(
     () => new PasswordInputController(props.value ?? props.defaultValue ?? "", isControlled),
     (instance) => {
@@ -59,7 +80,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
         disabled: isDisabled,
         readOnly: isReadOnly,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onFocus: props.onFocus,
         onBlur: props.onBlur,
       });
@@ -68,7 +89,16 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
 
   const currentValue = state.value;
   const { revealed, focused, detectedCapsLock } = state;
+  useFormFieldValue(currentValue, focused);
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const inputRadius = InputSurfaceStyleResolver.resolveRadius(
     tokens,
     props.shape ?? config.defaults.input.shape,
@@ -118,7 +148,8 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
 
   const handleBlur = useCallback((): void => {
     controller.handleBlur();
-  }, [controller]);
+    formField?.notifyBlur();
+  }, [controller, formField]);
 
   const handlePointerEnter = useCallback((): void => {
     controller.handleHoverIn();
@@ -143,11 +174,8 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
       width: "100%",
       boxSizing: "border-box",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [tokens.spacing, props.style]);
+    return { ...base, ...given.outer };
+  }, [tokens.spacing, given.outer]);
 
   const hasLabel = props.label !== undefined && props.label.length > 0;
 
@@ -168,6 +196,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
             lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
             fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
             color: isInvalid ? schemeTokens.ramps.danger.step11 : schemeTokens.foreground,
+            ...UiLabelStyleResolver.resolve(config),
           }}
         >
           {props.label}
@@ -176,9 +205,11 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
 
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={inputRadius}
+        ref={FieldPressController.observe}
         state={surfaceState}
         style={{
           display: "flex",
@@ -190,6 +221,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
           width: "100%",
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
+          cursor: isDisabled ? undefined : "text",
           animation: shakeAnimation,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
             emphasis,
@@ -197,17 +229,20 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}
       >
         <TextInputPrimitive
+          {...literalTextInput}
           ariaDescribedBy={describedBy}
           ariaInvalid={isInvalid ? true : undefined}
           ariaLabel={props.ariaLabel}
           ariaRequired={isRequired ? true : undefined}
           autoComplete={props.autoComplete ?? "current-password"}
           disabled={isDisabled}
+          enterKeyHint={props.enterKeyHint}
           id={inputId}
           inputType={revealed ? "text" : "password"}
           name={props.name}
@@ -227,12 +262,13 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
             borderWidth: 0,
             outline: "none",
             backgroundColor: "transparent",
-            color: schemeTokens.foreground,
+            color: fieldTokens.foreground,
             fontFamily,
             fontSize: inputFontSize,
             lineHeight: `${String(inputLineHeight)}px`,
-            padding: 0,
+            paddingBlock: 0,
             boxSizing: "border-box",
+            ...FieldReachStyleResolver.resolve({ start: tokens.spacing["3"] ?? 12 }),
           }}
           testId={props.testId}
           value={currentValue}
@@ -248,11 +284,11 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
               lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
               fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
               letterSpacing: "0.06em",
-              color: schemeTokens.ramps.warning.step11,
-              backgroundColor: schemeTokens.ramps.warning.step3,
+              color: fieldTokens.ramps.warning.step11,
+              backgroundColor: fieldTokens.ramps.warning.step3,
               borderRadius: tokens.radii.full,
               paddingInline: tokens.spacing["2"] ?? 8,
-              paddingBlock: 2,
+              paddingBlock: tokens.spacing["0.5"] ?? 2,
               flexShrink: 0,
               animation: reducedMotion
                 ? undefined
@@ -265,9 +301,10 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
         ) : null}
 
         <PressablePrimitive
-          ariaLabel="Show password"
+          ariaLabel={messages.showPassword}
           ariaPressed={revealed}
           disabled={isDisabled}
+          expandHitTarget
           onBlur={() => {
             setToggleFocused(false);
             setTogglePressed(false);
@@ -298,16 +335,14 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
             alignItems: "center",
             justifyContent: "center",
             borderWidth: 0,
-            borderRadius: tokens.radii.sm,
-            backgroundColor: toggleHovered ? schemeTokens.ramps.neutral.step3 : "transparent",
+            borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+            backgroundColor: toggleHovered ? TonalFillResolver.resolve(fieldTokens) : "transparent",
             color:
-              toggleHovered || toggleFocused
-                ? schemeTokens.foreground
-                : schemeTokens.foregroundMuted,
+              toggleHovered || toggleFocused ? fieldTokens.foreground : fieldTokens.foregroundMuted,
             boxShadow: toggleFocused
               ? SurfaceEffectsResolver.resolveFocusRingShadow(
                   config.interaction.focusRing,
-                  schemeTokens,
+                  fieldTokens,
                 )
               : undefined,
             outline: "none",
@@ -323,7 +358,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
           testId={props.testId !== undefined ? `${props.testId}-toggle` : undefined}
           type="button"
         >
-          <Icon name={revealed ? "eye-slash" : "eye"} size={16} />
+          <Icon name={revealed ? "eye-slash" : "eye"} size="md" />
         </PressablePrimitive>
       </SurfaceFrame>
 
@@ -360,7 +395,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
                     flexGrow: 1,
                     height: 4,
                     borderRadius: tokens.radii.full,
-                    backgroundColor: schemeTokens.borderSubtle,
+                    backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
                     overflow: "hidden",
                   }}
                 >

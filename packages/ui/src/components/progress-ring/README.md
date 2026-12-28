@@ -22,12 +22,12 @@ export function Example() {
 | Name            | Type             | Default      | Description                                                              |
 | --------------- | ---------------- | ------------ | ------------------------------------------------------------------------ |
 | `value`         | `number`         | `undefined`  | Controlled value of the component                                        |
-| `size`          | `number`         | `undefined`  | Control sizing step scaled by active geometry density                    |
+| `size`          | `number`         | `undefined`  | Width and height in pixels                                               |
 | `strokeWidth`   | `number`         | `undefined`  | Configures stroke width behavior                                         |
 | `indeterminate` | `boolean`        | `undefined`  | Configures indeterminate behavior                                        |
 | `tone`          | `SemanticTone`   | `"brand"`    | Semantic color ramp applied to background, border, and foreground tokens |
-| `label`         | `ReactNode`      | `undefined`  | Visible text label associated with the control                           |
-| `showLabel`     | `boolean`        | `undefined`  | Controls visibility of the label                                         |
+| `label`         | `ReactNode`      | `undefined`  | Text or element in the center; takes the place of the percentage         |
+| `showLabel`     | `boolean`        | `undefined`  | Shows the percentage in the center                                       |
 | `ariaLabel`     | `string`         | `"Progress"` | Accessible label exposed to assistive technologies                       |
 | `ariaValueText` | `string`         | `undefined`  | Configures aria value text behavior                                      |
 | `id`            | `string`         | `undefined`  | Explicit element identifier used for label association and DOM targeting |

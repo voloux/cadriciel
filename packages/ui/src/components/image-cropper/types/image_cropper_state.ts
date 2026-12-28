@@ -9,6 +9,8 @@ export interface ImageCropperState {
   readonly offsetY: number;
   readonly cropInsets: ImageCropInsets;
   readonly measuredStage: ImageCropStageSize | null;
+  /** Width by height of the picture, once its file is loaded. */
+  readonly pictureRatio: number | null;
   readonly stageWidth: number;
   readonly stageHeight: number;
   readonly safeAspectRatio: number;

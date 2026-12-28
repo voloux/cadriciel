@@ -3,11 +3,26 @@ import { useMemo, useRef, useState } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, SafeAreaPrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { IconSlot } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  IconSlot,
+  MicroTextStyleResolver,
+  MinimumWidth,
+  PaintStyleResolver,
+  PillRadiusResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { bottomSafeEdges } from "../constants/bottom_safe_edges.js";
 import { BottomTabBarController } from "../controllers/bottom_tab_bar_controller.js";
 import { BottomTabBarStyleResolver } from "../styles/bottom_tab_bar_style_resolver.js";
@@ -21,8 +36,6 @@ import type { BottomTabBarState } from "../types/bottom_tab_bar_state.js";
 export function BottomTabBar(props: BottomTabBarProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
-  const schemeTokens = tokens[scheme];
   const tactile = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
@@ -32,10 +45,17 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
   const [activeTabEl, setActiveTabEl] = useState<unknown>(null);
 
   const isFloating = props.floating === true;
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const { activeTokens: schemeTokens } = useSurfaceContent({
+    tier: isFloating ? "floating" : "raised",
+    emphasis: isFloating ? "glass" : "soft",
+    tone: "neutral",
+    fill: given.fill,
+  });
   const showLabels = props.showLabels ?? true;
   const useSafeArea = props.safeArea ?? config.layout.safeArea === "auto";
   const tone = props.tone ?? "brand";
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
 
   const modelOptions = { items: props.items, activeId: props.activeId };
   const [state, controller] = useMvcController<BottomTabBarState, BottomTabBarController>(
@@ -57,38 +77,46 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
   const longPress = useLongPress({
     enabled: onLongPress !== undefined,
     onLongPress: () => {
-      const targetId = controller.getLongPressTargetId();
-      if (targetId !== null && onLongPress !== undefined) {
-        onLongPress(targetId);
-      }
+      controller.handleLongPress(onLongPress);
     },
   });
 
   const navStyle = useMemo(
-    () => BottomTabBarStyleResolver.resolveNavStyle({ isFloating, tokens, style: props.style }),
-    [isFloating, tokens, props.style],
+    () => BottomTabBarStyleResolver.resolveNavStyle({ isFloating, tokens, style: given.outer }),
+    [isFloating, tokens, given.outer],
   );
   const weights = BottomTabBarStyleResolver.resolveFontWeights(config);
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const badgeHeight = MicroTextStyleResolver.resolvePillHeight(tokens, 16);
 
   const tabListContent = (
     <SurfaceFrame
       emphasis={isFloating ? "glass" : "soft"}
+      fill={given.fill}
+      opaque
       padding={isFloating ? (tokens.spacing["1.5"] ?? 6) : (tokens.spacing["2"] ?? 8)}
       radius={isFloating ? tokens.radii.full : tokens.radii.none}
-      style={{
-        width: isFloating ? "auto" : "100%",
-        maxWidth: isFloating ? 480 : undefined,
-        ...(isFloating
-          ? {}
-          : {
-              borderWidth: 0,
-              borderTopWidth: 1,
-              borderTopStyle: "solid",
-              borderTopColor: schemeTokens.borderSubtle,
-            }),
-        boxSizing: "border-box",
-      }}
+      style={PaintStyleResolver.apply(
+        {
+          width: isFloating ? "auto" : "100%",
+          minWidth: 0,
+          maxWidth: isFloating ? 480 : undefined,
+          ...(isFloating
+            ? {}
+            : {
+                borderWidth: 0,
+                borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
+                borderTopStyle: "solid",
+                borderTopColor: BorderStyleResolver.resolveColor(
+                  tokens,
+                  schemeTokens,
+                  schemeTokens.borderSubtle,
+                ),
+              }),
+          boxSizing: "border-box",
+        },
+        given.paint,
+      )}
       testID={props.testId !== undefined ? `${props.testId}-surface` : undefined}
       tier={isFloating ? "floating" : "raised"}
       tone="neutral"
@@ -139,6 +167,7 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
       >
         {indicator.ready && indicator.rect !== null && state.activeIndex >= 0 ? (
           <SurfaceFrame
+            distinct
             emphasis="soft"
             radius={isFloating ? tokens.radii.full : tokens.radii.md}
             style={{
@@ -208,18 +237,24 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
                 flexDirection: "column",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: tokens.spacing["0.5"] ?? 2,
-                flex: isFloating ? undefined : 1,
-                minWidth: isFloating ? 64 : 0,
+                flexGrow: isFloating ? undefined : 1,
+                flexShrink: 1,
+                flexBasis: isFloating ? undefined : 0,
+                minWidth: 0,
                 minHeight: tokens.controlHeights.lg,
-                paddingInline: tokens.spacing["3"] ?? 12,
+                // Docked tabs share the whole width, so their labels can use all of it.
+                paddingInline: isFloating
+                  ? (tokens.spacing["3"] ?? 12)
+                  : (tokens.spacing["1"] ?? 4),
                 paddingBlock: tokens.spacing["1"] ?? 4,
                 borderRadius: isFloating ? tokens.radii.full : tokens.radii.md,
                 borderWidth: 0,
                 backgroundColor:
-                  isActive && !indicator.ready ? schemeTokens.ramps[tone].step3 : "transparent",
+                  isActive && !indicator.ready
+                    ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
+                    : "transparent",
                 color: itemColor,
-                opacity: isDisabled ? 0.5 : 1,
+                opacity: isDisabled ? config.interaction.disabledOpacity : 1,
                 transition: !isMotionReduced
                   ? "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
                   : undefined,
@@ -241,18 +276,19 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
                       : undefined,
                 }}
               >
-                <IconSlot color={itemColor} icon={iconNode} size={20} />
+                <IconSlot color={itemColor} icon={iconNode} size="lg" />
                 {badgeText !== null ? (
                   <TextPrimitive
                     as="span"
                     style={{
                       position: "absolute",
-                      top: -6,
-                      insetInlineEnd: -12,
-                      minWidth: 16,
-                      height: 16,
+                      top: -TextScaleResolver.resolve(tokens, 6),
+                      // Anchored by its start edge, so a longer count grows away from the icon.
+                      insetInlineStart: TextScaleResolver.resolve(tokens, 12),
+                      minWidth: badgeHeight,
+                      height: badgeHeight,
                       paddingInline: 4,
-                      borderRadius: tokens.radii.full,
+                      borderRadius: PillRadiusResolver.resolveBadge(tokens),
                       backgroundColor: schemeTokens.ramps.danger.step9,
                       display: "inline-flex",
                       alignItems: "center",
@@ -270,11 +306,11 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
                       as="span"
                       style={{
                         fontFamily: uiFontFamily,
-                        fontSize: 10,
-                        lineHeight: "12px",
+                        ...MicroTextStyleResolver.resolve(tokens),
                         fontWeight: weights.semibold,
                         fontVariantNumeric: "tabular-nums",
                         color: schemeTokens.ramps.danger.onSolid,
+                        ...UiLabelStyleResolver.resolveBadge(config),
                       }}
                     >
                       {badgeText}
@@ -286,18 +322,21 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
               {showLabels ? (
                 <TextPrimitive
                   as="span"
+                  numberOfLines={1}
                   style={{
                     fontFamily: uiFontFamily,
                     fontSize: tokens.typography.xs.fontSize,
                     lineHeight: `${tokens.typography.xs.lineHeight}px`,
+                    marginTop: tokens.spacing["0.5"] ?? 2,
                     fontWeight: isActive ? weights.semibold : weights.medium,
                     color: itemColor,
-                    whiteSpace: "nowrap",
+                    ...UiLabelStyleResolver.resolve(config),
                   }}
                 >
                   {item.label}
                 </TextPrimitive>
               ) : null}
+              {isFloating ? <MinimumWidth width={64 - 2 * (tokens.spacing["3"] ?? 12)} /> : null}
             </PressablePrimitive>
           );
         })}

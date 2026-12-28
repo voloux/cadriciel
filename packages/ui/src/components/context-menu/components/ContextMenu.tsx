@@ -1,4 +1,13 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { ElectronAdapterContext, useMvcController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
@@ -17,12 +26,20 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TokenCompilerController } from "@voloux/ui/tokens";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
+import { useOpeningPress } from "../../../hooks/use-opening-press/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ComponentTokenOverrideResolver,
+  DomInteractionController,
+  FontWeightStyleResolver,
+  IconSlot,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { defaultContextMenuFloatingRect } from "../constants/default_context_menu_floating_rect.js";
 import { ContextMenuController } from "../controllers/context_menu_controller.js";
 import { ContextMenuOriginStyleResolver } from "../styles/context_menu_origin_style_resolver.js";
@@ -30,7 +47,7 @@ import { ContextMenuOriginStyleResolver } from "../styles/context_menu_origin_st
 import type { ReactElement } from "react";
 
 import type { BoundingRect } from "@voloux/ui/core";
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { BoxPointerEvent, PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ContextMenuItem } from "../types/context_menu_item.js";
 import type { ContextMenuKeyEvent } from "../types/context_menu_key_event.js";
@@ -71,7 +88,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
   const menuId = useId();
   const containerRef = useRef<unknown>(null);
   const panelRef = useRef<unknown>(null);
-  const outsidePressRefs = useMemo(() => [containerRef, panelRef], []);
+  const openingPress = useOpeningPress();
   const [floatingRect, setFloatingRect] = useState<BoundingRect>(defaultContextMenuFloatingRect);
   const isDisabled = disabled === true;
 
@@ -107,7 +124,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
     controller.closeMenu();
   }, [controller]);
 
-  useOutsidePress(outsidePressRefs, closeMenu, isOpen, { mode: outsidePressMode });
+  useOutsidePress(panelRef, closeMenu, isOpen, { mode: outsidePressMode });
 
   const handleFloatingMeasure = useCallback((rect: BoundingRect): void => {
     if (rect.width > 0 || rect.height > 0) {
@@ -127,14 +144,22 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
     placement: "bottom-start",
     direction,
     offset: 0,
-    padding: 8,
+    coversAnchor: true,
   });
 
+  // Runs before the first item takes focus, however the menu was opened.
+  useLayoutEffect(() => {
+    if (isOpen) {
+      controller.rememberFocus(containerRef.current);
+    }
+  }, [controller, isOpen]);
+
+  const activeItemId = controller.getActiveItem()?.id;
   useEffect(() => {
     if (isOpen) {
       controller.focusActiveItem();
     }
-  }, [controller, isOpen, state.activeFocusableIndex]);
+  }, [activeItemId, controller, isOpen]);
 
   const longPress = useLongPress({
     enabled: !isDisabled,
@@ -149,6 +174,47 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
       );
     },
   });
+
+  const {
+    onPointerDown: startLongPress,
+    onPointerMove: trackLongPress,
+    onPointerUp: endLongPress,
+  } = longPress.handlers;
+  const handleTriggerPointerDown = useCallback(
+    (event: BoxPointerEvent): void => {
+      if (!controller.handlePressStart(event)) {
+        return;
+      }
+      openingPress.begin({
+        pointer: event,
+        triggerNode: containerRef.current,
+        onDrag: () => {
+          controller.handlePressDrag();
+        },
+        onEnd: () => {
+          controller.handlePressEnd();
+        },
+      });
+      startLongPress(event);
+    },
+    [controller, openingPress, startLongPress],
+  );
+
+  const handleTriggerPointerMove = useCallback(
+    (event: BoxPointerEvent): void => {
+      trackLongPress(event);
+      controller.handleSlide(event, panelRef.current);
+    },
+    [controller, trackLongPress],
+  );
+
+  const handleTriggerPointerUp = useCallback(
+    (event: BoxPointerEvent): void => {
+      endLongPress(event);
+      controller.handleSlideEnd(event, panelRef.current, triggerSelectionTactile);
+    },
+    [controller, endLongPress, triggerSelectionTactile],
+  );
 
   const handleContextMenu = useCallback(
     (event: ContextMenuPointerEvent): void => {
@@ -205,21 +271,23 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
   }
 
   const panelPadding = tokens.spacing["1.5"] ?? 6;
-  const itemRadius = TokenCompilerController.computeConcentricRadius(
+  const itemRadius = ComponentTokenOverrideResolver.resolveRowRadius(
+    tokens,
+    "popoverRadius",
     tokens.radii.md,
     panelPadding,
-    config.geometry.concentricRadius,
   );
 
   return (
     <Box id={id} ref={containerRef} style={containerStyle} testId={testId}>
       <Box
+        holdsTouch={isDisabled ? undefined : isOpen}
         onContextMenu={handleContextMenu}
         onPointerCancel={longPress.handlers.onPointerCancel}
-        onPointerDown={longPress.handlers.onPointerDown}
+        onPointerDown={handleTriggerPointerDown}
         onPointerLeave={longPress.handlers.onPointerLeave}
-        onPointerMove={longPress.handlers.onPointerMove}
-        onPointerUp={longPress.handlers.onPointerUp}
+        onPointerMove={handleTriggerPointerMove}
+        onPointerUp={handleTriggerPointerUp}
         ref={ref}
         testId={testId !== undefined ? `${testId}-trigger` : undefined}
       >
@@ -230,6 +298,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
         <PortalPrimitive
           disabled={portalDisabled ?? false}
           layer={config.layout.zIndex.dropdown}
+          onRequestClose={closeMenu}
           visible={presence.isMounted}
         >
           <Box
@@ -243,23 +312,17 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
               position: "fixed",
               top: floatingPosition.y,
               left: floatingPosition.x,
+              width: "max-content",
+              maxWidth: floatingPosition.availableWidth,
               zIndex: config.layout.zIndex.dropdown,
               pointerEvents: presence.exitingProps.style?.pointerEvents,
             }}
           >
             <MeasuredView onMeasure={handleFloatingMeasure}>
               <Box
+                onContextMenu={ContextMenuController.keepBrowserMenuClosed}
+                onMouseDown={DomInteractionController.keepFocusInside}
                 ref={panelRef}
-                style={{
-                  transformOrigin:
-                    floatingPosition.transformOrigin.length > 0
-                      ? floatingPosition.transformOrigin
-                      : ContextMenuOriginStyleResolver.resolve({
-                          placement: floatingPosition.placement,
-                          isRtl,
-                        }),
-                  animation: menuAnimation,
-                }}
               >
                 <SurfaceFrame
                   emphasis="soft"
@@ -273,7 +336,17 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                     flexDirection: "column",
                     gap: 0,
                     minWidth: 192,
+                    maxHeight: floatingPosition.maxHeight,
+                    overflowY: floatingPosition.needsScroll ? "auto" : undefined,
                     boxSizing: "border-box",
+                    transformOrigin:
+                      floatingPosition.transformOrigin.length > 0
+                        ? floatingPosition.transformOrigin
+                        : ContextMenuOriginStyleResolver.resolve({
+                            placement: floatingPosition.placement,
+                            isRtl,
+                          }),
+                    animation: menuAnimation,
                   }}
                   tier="floating"
                   tone="neutral"
@@ -297,7 +370,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                             key={item.id}
                             role="separator"
                             style={{
-                              height: 1,
+                              height: BorderStyleResolver.resolveWidth(tokens),
                               backgroundColor: schemeTokens.borderSubtle,
                               marginBlock: tokens.spacing["1"] ?? 4,
                             }}
@@ -322,8 +395,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                                 config.typography.weights.semibold,
                               ),
                               color: schemeTokens.foregroundMuted,
-                              textTransform: "uppercase",
-                              letterSpacing: "0.06em",
+                              ...UiLabelStyleResolver.resolveOverline(config),
                             }}
                           >
                             {item.label ?? ""}
@@ -341,17 +413,13 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                         : schemeTokens.foreground;
                       const highlightedBg = isDanger
                         ? schemeTokens.ramps.danger.step3
-                        : schemeTokens.ramps.neutral.step4;
+                        : TonalFillResolver.resolve(schemeTokens, "medium");
 
                       return (
                         <Box
                           key={item.id}
-                          onPointerEnter={() => {
-                            controller.handleItemPointerEnter(
-                              focusableIdx,
-                              isItemDisabled,
-                              triggerSelectionTactile,
-                            );
+                          onPointerDown={() => {
+                            controller.handlePressEnd();
                           }}
                           onPointerUp={() => {
                             controller.handleItemPointerUp(item, triggerSelectionTactile);
@@ -360,6 +428,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                         >
                           <PressablePrimitive
                             disabled={isItemDisabled}
+                            focusRing="inside"
                             onHoverIn={() => {
                               controller.handleItemHoverIn(focusableIdx, isItemDisabled);
                             }}
@@ -383,7 +452,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                               borderWidth: 0,
                               backgroundColor: isHighlighted ? highlightedBg : "transparent",
                               color: itemColor,
-                              opacity: isItemDisabled ? 0.5 : 1,
+                              opacity: isItemDisabled ? config.interaction.disabledOpacity : 1,
                               textAlign: "start",
                               width: "100%",
                               boxSizing: "border-box",
@@ -401,15 +470,20 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                                 display: "flex",
                                 flexDirection: "row",
                                 alignItems: "center",
+                                minWidth: 0,
                                 gap: tokens.spacing["2"] ?? 8,
                               }}
                             >
                               {item.icon !== undefined ? (
                                 <TextPrimitive
                                   as="span"
-                                  style={{ display: "inline-flex", alignItems: "center" }}
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    flexShrink: 0,
+                                  }}
                                 >
-                                  {item.icon}
+                                  <IconSlot icon={item.icon} size="md" />
                                 </TextPrimitive>
                               ) : null}
                               <TextPrimitive
@@ -425,7 +499,9 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                                     config.typography.weights.regular,
                                   ),
                                   color: itemColor,
-                                  whiteSpace: "nowrap",
+                                  // Only a label that is wider than the window has to wrap.
+                                  minWidth: 0,
+                                  overflowWrap: "anywhere",
                                 }}
                               >
                                 {item.label ?? item.id}
@@ -434,11 +510,13 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                             {item.shortcut !== undefined ? (
                               <TextPrimitive
                                 as="span"
+                                dir="ltr"
                                 style={{
                                   fontFamily: config.typography.fontFamily.mono.join(", "),
                                   fontSize: tokens.typography.xs.fontSize,
                                   lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                                   color: schemeTokens.foregroundMuted,
+                                  flexShrink: 0,
                                 }}
                                 translate="no"
                               >

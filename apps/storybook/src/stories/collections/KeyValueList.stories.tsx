@@ -83,7 +83,7 @@ export const SingleColumnWithCopyFeedback: Story = {
 
     return (
       <Stack gap="3" style={{ maxWidth: 480 }}>
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           Copy status: {copiedMessage}
         </Text>
         <KeyValueList

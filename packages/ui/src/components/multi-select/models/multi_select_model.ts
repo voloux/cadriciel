@@ -1,15 +1,16 @@
 import { BaseModel, SelectionModel } from "@voloux/ui/core";
 
-import type { BoundingRect } from "@voloux/ui/core";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { MultiSelectOption } from "../types/multi_select_option.js";
 import type { MultiSelectState } from "../types/multi_select_state.js";
 
 export class MultiSelectModel extends BaseModel<MultiSelectState> {
-  static readonly DEFAULT_ANCHOR_RECT: BoundingRect = { x: 0, y: 0, width: 240, height: 40 };
-
+  /** Every option seen so far: a chosen one keeps its name while others are listed. */
+  readonly #knownOptions: Map<string, MultiSelectOption>;
   #options: readonly MultiSelectOption[];
+  #unlistedOptions: readonly MultiSelectOption[] | undefined;
+  #searchedQuery: string | undefined;
   #controlled: boolean;
   #maxVisibleChips: number;
   #min: number | undefined;
@@ -29,19 +30,21 @@ export class MultiSelectModel extends BaseModel<MultiSelectState> {
     const initialValues = options.initialValues ?? [];
     const maxVisibleChips = Math.max(1, options.maxVisibleChips ?? 3);
     const searchable = options.searchable ?? true;
-    const derived = MultiSelectModel.#deriveViews(
-      options.options,
-      initialValues,
+    const knownOptions = new Map(options.options.map((option) => [option.value, option]));
+    const derived = MultiSelectModel.#deriveViews({
+      options: options.options,
+      knownOptions,
+      values: initialValues,
       maxVisibleChips,
       searchable,
-      "",
-    );
+      searchQuery: "",
+      searchedQuery: undefined,
+    });
 
     super({
       values: initialValues,
       ...derived,
       open: false,
-      anchorRect: MultiSelectModel.DEFAULT_ANCHOR_RECT,
       searchQuery: "",
       activeIndex: 0,
       triggerFocused: false,
@@ -49,6 +52,7 @@ export class MultiSelectModel extends BaseModel<MultiSelectState> {
       invalid: options.invalid === true,
       searchable,
     });
+    this.#knownOptions = knownOptions;
     this.#options = options.options;
     this.#controlled = options.controlled === true;
     this.#maxVisibleChips = maxVisibleChips;
@@ -56,31 +60,29 @@ export class MultiSelectModel extends BaseModel<MultiSelectState> {
     this.#max = options.max;
   }
 
-  static #deriveViews(
-    options: readonly MultiSelectOption[],
-    values: readonly string[],
-    maxVisibleChips: number,
-    searchable: boolean,
-    searchQuery: string,
-  ): {
-    readonly visibleChips: readonly MultiSelectOption[];
-    readonly overflowCount: number;
-    readonly filteredOptions: readonly MultiSelectOption[];
-  } {
+  static #deriveViews(input: {
+    readonly options: readonly MultiSelectOption[];
+    readonly knownOptions: ReadonlyMap<string, MultiSelectOption>;
+    readonly values: readonly string[];
+    readonly maxVisibleChips: number;
+    readonly searchable: boolean;
+    readonly searchQuery: string;
+    readonly searchedQuery: string | undefined;
+  }): Pick<MultiSelectState, "filteredOptions" | "overflowCount" | "visibleChips"> {
     const selectedOptions: MultiSelectOption[] = [];
-    for (const val of values) {
-      const found = options.find((opt) => opt.value === val);
+    for (const val of input.values) {
+      const found = input.knownOptions.get(val);
       if (found !== undefined) {
         selectedOptions.push(found);
       }
     }
-    const visibleChips = selectedOptions.slice(0, maxVisibleChips);
+    const visibleChips = selectedOptions.slice(0, input.maxVisibleChips);
     const overflowCount = Math.max(0, selectedOptions.length - visibleChips.length);
-    const q = searchQuery.trim().toLowerCase();
+    const q = input.searchQuery.trim().toLowerCase();
     const filteredOptions =
-      !searchable || q.length === 0
-        ? options
-        : options.filter(
+      !input.searchable || q.length === 0 || input.searchQuery === input.searchedQuery
+        ? input.options
+        : input.options.filter(
             (opt) =>
               opt.label.toLowerCase().includes(q) ||
               (opt.description?.toLowerCase().includes(q) ?? false),
@@ -137,6 +139,8 @@ export class MultiSelectModel extends BaseModel<MultiSelectState> {
 
   syncExternal(options: {
     readonly options: readonly MultiSelectOption[];
+    readonly unlistedOptions?: readonly MultiSelectOption[] | undefined;
+    readonly searchedQuery?: string | undefined;
     readonly controlled: boolean;
     readonly value?: readonly string[] | undefined;
     readonly searchable: boolean;
@@ -146,9 +150,19 @@ export class MultiSelectModel extends BaseModel<MultiSelectState> {
     readonly disabled: boolean;
     readonly invalid: boolean;
   }): void {
-    const optionsChanged = this.#options !== options.options;
+    const optionsChanged =
+      this.#options !== options.options ||
+      this.#unlistedOptions !== options.unlistedOptions ||
+      this.#searchedQuery !== options.searchedQuery;
     const maxChipsChanged = this.#maxVisibleChips !== options.maxVisibleChips;
+    if (optionsChanged) {
+      for (const option of [...(options.unlistedOptions ?? []), ...options.options]) {
+        this.#knownOptions.set(option.value, option);
+      }
+    }
     this.#options = options.options;
+    this.#unlistedOptions = options.unlistedOptions;
+    this.#searchedQuery = options.searchedQuery;
     this.#controlled = options.controlled;
     this.#maxVisibleChips = options.maxVisibleChips;
     this.#min = options.min;
@@ -168,13 +182,7 @@ export class MultiSelectModel extends BaseModel<MultiSelectState> {
       ) {
         return prev;
       }
-      const derived = MultiSelectModel.#deriveViews(
-        this.#options,
-        nextValues,
-        this.#maxVisibleChips,
-        options.searchable,
-        prev.searchQuery,
-      );
+      const derived = this.#deriveNextViews(nextValues, options.searchable, prev.searchQuery);
       return {
         ...prev,
         values: nextValues,
@@ -186,30 +194,45 @@ export class MultiSelectModel extends BaseModel<MultiSelectState> {
     });
   }
 
+  #deriveNextViews(
+    values: readonly string[],
+    searchable: boolean,
+    searchQuery: string,
+  ): Pick<MultiSelectState, "filteredOptions" | "overflowCount" | "visibleChips"> {
+    return MultiSelectModel.#deriveViews({
+      options: this.#options,
+      knownOptions: this.#knownOptions,
+      values,
+      maxVisibleChips: this.#maxVisibleChips,
+      searchable,
+      searchQuery,
+      searchedQuery: this.#searchedQuery,
+    });
+  }
+
   getLockedValues(): readonly string[] {
-    const disabledValues = new Set<string>();
-    for (const option of this.#options) {
-      if (option.disabled === true) {
-        disabledValues.add(option.value);
-      }
-    }
-    return this.getState().values.filter((value) => disabledValues.has(value));
+    return this.getState().values.filter(
+      (value) => this.#knownOptions.get(value)?.disabled === true,
+    );
   }
 
   createSelectionModel(): SelectionModel {
-    const enabledItems: string[] = [];
-    for (const opt of this.#options) {
-      if (opt.disabled !== true) {
-        enabledItems.push(opt.value);
+    const { values } = this.getState();
+    const lockedValues = new Set(this.getLockedValues());
+    // Chosen values take part even if their option is not listed, as while searching on a server.
+    const enabledItems = new Set(values.filter((value) => !lockedValues.has(value)));
+    for (const option of this.#options) {
+      if (option.disabled !== true) {
+        enabledItems.add(option.value);
       }
     }
-    const lockedCount = this.getLockedValues().length;
+    const lockedCount = lockedValues.size;
     const machineMin = this.#min === undefined ? undefined : Math.max(0, this.#min - lockedCount);
     const machineMax = this.#max === undefined ? undefined : Math.max(0, this.#max - lockedCount);
     return new SelectionModel({
-      items: enabledItems,
+      items: [...enabledItems],
       mode: "multiple",
-      initialSelected: this.getState().values,
+      initialSelected: values,
       minSelected: machineMin,
       maxSelected: machineMax,
     });
@@ -220,22 +243,15 @@ export class MultiSelectModel extends BaseModel<MultiSelectState> {
       return;
     }
     this.updateState((prev) => {
-      const derived = MultiSelectModel.#deriveViews(
-        this.#options,
-        nextValues,
-        this.#maxVisibleChips,
-        prev.searchable,
-        prev.searchQuery,
-      );
+      const derived = this.#deriveNextViews(nextValues, prev.searchable, prev.searchQuery);
       return { ...prev, values: nextValues, ...derived };
     });
   }
 
-  openDropdown(anchorRect: BoundingRect, activeIndex?: number): void {
+  openDropdown(activeIndex?: number): void {
     this.updateState((prev) => ({
       ...prev,
       open: true,
-      anchorRect,
       activeIndex: activeIndex ?? prev.activeIndex,
     }));
   }
@@ -245,26 +261,14 @@ export class MultiSelectModel extends BaseModel<MultiSelectState> {
       if (!prev.open && prev.searchQuery === "") {
         return prev;
       }
-      const derived = MultiSelectModel.#deriveViews(
-        this.#options,
-        prev.values,
-        this.#maxVisibleChips,
-        prev.searchable,
-        "",
-      );
+      const derived = this.#deriveNextViews(prev.values, prev.searchable, "");
       return { ...prev, ...derived, open: false, searchQuery: "" };
     });
   }
 
   setSearchQuery(searchQuery: string): void {
     this.updateState((prev) => {
-      const derived = MultiSelectModel.#deriveViews(
-        this.#options,
-        prev.values,
-        this.#maxVisibleChips,
-        prev.searchable,
-        searchQuery,
-      );
+      const derived = this.#deriveNextViews(prev.values, prev.searchable, searchQuery);
       return { ...prev, ...derived, searchQuery, activeIndex: 0 };
     });
   }

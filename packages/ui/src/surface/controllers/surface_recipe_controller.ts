@@ -1,7 +1,14 @@
 import { BaseController } from "@voloux/ui/core";
-import { ColorSpaceController, TokenCompilerController } from "@voloux/ui/tokens";
+import {
+  ColorSpaceController,
+  ContrastGuardModel,
+  TonalFillResolver,
+  TokenCompilerController,
+} from "@voloux/ui/tokens";
 
 import { SurfaceRecipeModel } from "../models/surface_recipe_model.js";
+import { BackdropColorResolver } from "../utils/backdrop_color_resolver.js";
+import { FocusRingShadowResolver } from "../utils/focus_ring_shadow_resolver.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { CompiledTokenSet, SchemeTokenSet, TonalRamp } from "@voloux/ui/tokens";
@@ -18,6 +25,12 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     "inner-glow",
     "neon-edge",
   ]);
+  /** Elevation models that leave the outline of a resting surface undrawn. */
+  static readonly #EDGELESS_ELEVATION: ReadonlySet<
+    ResolvedVolouxConfig["surface"]["elevation"]["model"]
+  > = new Set(["none", "hover-lift", "ambient-glow"]);
+  /** Contrast from which a border is told apart from the color next to it. */
+  static readonly #VISIBLE_EDGE_RATIO = 1.15;
 
   constructor(
     modelOrInput:
@@ -61,7 +74,12 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
 
     // Layer 3: Refraction, specular highlight, Fresnel perimeter rim & border
     const angle = SurfaceRecipeController.#resolveLightAngle(config, coords);
-    const border = SurfaceRecipeController.#resolveBorder(schemeTokens, config, coords);
+    const border = SurfaceRecipeController.#outlineWell(
+      SurfaceRecipeController.#resolveBorder(schemeTokens, config, coords),
+      layer1.backgroundColor,
+      schemeTokens,
+      coords,
+    );
     const specularGradient = SurfaceRecipeController.#resolveSpecularGradient(
       config,
       coords,
@@ -81,11 +99,14 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
 
     // Layer 4: Elevation, texture, focus ring & concentric geometry
     const elevation = SurfaceRecipeController.#resolveElevation(schemeTokens, config, coords);
-    const focusRingShadow = SurfaceRecipeController.#resolveFocusRingShadow(
-      schemeTokens,
-      config,
-      coords,
-    );
+    const focusRingShadow =
+      coords.focused === true || coords.state === "focus"
+        ? FocusRingShadowResolver.resolve(
+            config.interaction.focusRing,
+            schemeTokens,
+            coords.backdrop,
+          )
+        : null;
     const transform = SurfaceRecipeController.#resolveTransform(config, coords);
     const noiseOpacity =
       isReducedTransparency || coords.emphasis === "ghost" || coords.tier === "canvas"
@@ -118,9 +139,35 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     const innerRadius =
       borderRadius > 0 ? Math.max(Math.min(radiusFloor, borderRadius), rawInnerRadius) : 0;
 
+    const fill = SurfaceRecipeController.#separateFromBackdrop(
+      layer1.backgroundColor,
+      border,
+      schemeTokens,
+      config,
+      coords,
+    );
+    const foregroundColor = SurfaceRecipeController.#resolveReadableInk(
+      layer1.foregroundColor,
+      fill,
+      schemeTokens,
+      config,
+      coords,
+    );
+    const carryingFill = SurfaceRecipeController.#yieldToInk(
+      fill,
+      foregroundColor,
+      schemeTokens,
+      config,
+      coords,
+    );
+    const backgroundColor =
+      coords.opaque === true && !layer1.isGlassActive && carryingFill !== "transparent"
+        ? BackdropColorResolver.flatten(carryingFill, coords.backdrop ?? schemeTokens.canvas)
+        : carryingFill;
+
     return {
-      backgroundColor: layer1.backgroundColor,
-      foregroundColor: layer1.foregroundColor,
+      backgroundColor,
+      foregroundColor,
       borderColor: border.borderColor,
       borderWidth: border.borderWidth,
       borderStyle: border.borderStyle,
@@ -142,6 +189,165 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       borderRadius,
       innerRadius,
     };
+  }
+
+  /**
+   * The text color of a tone is chosen for the page. Tints add up when a badge sits on a card of
+   * the same tone, so there the text takes the tone's strongest step if the usual one gets too
+   * faint, and the main text color if that one is still too faint.
+   */
+  static #resolveReadableInk(
+    ink: string,
+    fill: string,
+    schemeTokens: SchemeTokenSet,
+    config: ResolvedVolouxConfig,
+    coords: SurfaceCoordinates,
+  ): string {
+    const { step11, step12 } = schemeTokens.ramps[coords.tone];
+    if (coords.tone === "neutral" || coords.emphasis === "solid" || ink !== step11) {
+      return ink;
+    }
+    const painted = BackdropColorResolver.flatten(fill, coords.backdrop ?? schemeTokens.canvas);
+    const guard = new ContrastGuardModel(config.color.contrast);
+    return (
+      [step11, step12, schemeTokens.foreground].find((item) =>
+        guard.passes(item, painted, "text"),
+      ) ?? step12
+    );
+  }
+
+  /**
+   * A solid card leaves little room between its fill and its text. A tint on it that would make all
+   * text too faint, which happens mostly under the pointer, only goes as far as the text allows.
+   */
+  static #yieldToInk(
+    fill: string,
+    ink: string,
+    schemeTokens: SchemeTokenSet,
+    config: ResolvedVolouxConfig,
+    coords: SurfaceCoordinates,
+  ): string {
+    if (fill === "transparent" || coords.emphasis === "solid" || coords.tier === "canvas") {
+      return fill;
+    }
+    const behind = coords.backdrop ?? schemeTokens.canvas;
+    const painted = BackdropColorResolver.flatten(fill, behind);
+    const readable = new ContrastGuardModel(config.color.contrast).resolveReadableFill(
+      painted,
+      behind,
+      [ink],
+    );
+    return readable === painted ? fill : readable;
+  }
+
+  /**
+   * A text field or a switcher track is often as light or as dark as the page it is set into. Its
+   * hairline is then the only thing that shows where it is, so it takes the ramp's border colors
+   * when the configured one cannot be seen there. A border color set by the brand stays as it is.
+   */
+  static #outlineWell<
+    TBorder extends Pick<SurfaceRecipe, "borderColor" | "borderStyle" | "borderWidth">,
+  >(
+    border: TBorder,
+    fill: string,
+    schemeTokens: SchemeTokenSet,
+    coords: SurfaceCoordinates,
+  ): TBorder {
+    const backdrop = coords.backdrop ?? schemeTokens.canvas;
+    if (
+      coords.tier !== "recessed" ||
+      coords.tone !== "neutral" ||
+      coords.emphasis === "ghost" ||
+      border.borderStyle === "none" ||
+      border.borderWidth === 0 ||
+      schemeTokens.hasCustomBorder ||
+      SurfaceRecipeController.#isFillVisibleOn(fill, backdrop) ||
+      SurfaceRecipeController.#isEdgeVisibleOn(
+        // A translucent border is painted over the fill of its own surface.
+        BackdropColorResolver.flatten(
+          border.borderColor,
+          BackdropColorResolver.flatten(fill, backdrop),
+        ),
+        backdrop,
+      )
+    ) {
+      return border;
+    }
+    const { neutral } = schemeTokens.ramps;
+    const isActiveEdge = coords.state === "hover" || coords.state === "press";
+    return { ...border, borderColor: isActiveEdge ? neutral.step7 : neutral.step6 };
+  }
+
+  static #isFillVisibleOn(fill: string, backdrop: string): boolean {
+    return TonalFillResolver.isVisibleOn(BackdropColorResolver.flatten(fill, backdrop), backdrop);
+  }
+
+  static #isEdgeVisibleOn(color: string, backdrop: string): boolean {
+    const painted = BackdropColorResolver.flatten(color, backdrop);
+    return (
+      new ContrastGuardModel().computeWcagRatio(painted, backdrop) >=
+      SurfaceRecipeController.#VISIBLE_EDGE_RATIO
+    );
+  }
+
+  /**
+   * Cards and neutral parts share one fill. On a card, a button without a visible border or shadow
+   * would show only its label, a borderless field only its placeholder, and a plain button would
+   * not react to the pointer, so their fill steps away from the card instead.
+   */
+  static #separateFromBackdrop(
+    fill: string,
+    border: Pick<SurfaceRecipe, "borderColor" | "borderStyle" | "borderWidth">,
+    schemeTokens: SchemeTokenSet,
+    config: ResolvedVolouxConfig,
+    coords: SurfaceCoordinates,
+  ): string {
+    const { backdrop, emphasis, tone } = coords;
+    if (
+      backdrop === undefined ||
+      (tone !== "neutral" && tone !== "brand") ||
+      fill === "transparent"
+    ) {
+      return fill;
+    }
+    const fills = TonalFillResolver.resolveOn(schemeTokens, backdrop, config.color.contrast, tone);
+    const isPressed = coords.state === "press";
+    if (emphasis === "ghost") {
+      return isPressed ? fills.medium : fills.subtle;
+    }
+    const { elevation } = config.surface;
+    // The shadow of a well falls inside it, so it never draws the outline.
+    const isOutlinedByShadow =
+      coords.tier !== "recessed" &&
+      elevation.intensity > 0 &&
+      !SurfaceRecipeController.#EDGELESS_ELEVATION.has(elevation.model);
+    if (
+      emphasis !== "soft" ||
+      (coords.distinct !== true && coords.tier !== "recessed") ||
+      isOutlinedByShadow
+    ) {
+      return fill;
+    }
+    const restFill = SurfaceRecipeController.#resolveLayer1Colors(
+      schemeTokens,
+      config,
+      { ...coords, state: "rest", selected: false },
+      coords.reducedTransparency === true,
+    ).backgroundColor;
+    const isFillVisible = SurfaceRecipeController.#isFillVisibleOn(restFill, backdrop);
+    const isBorderVisible =
+      border.borderStyle !== "none" &&
+      border.borderWidth > 0 &&
+      SurfaceRecipeController.#isEdgeVisibleOn(border.borderColor, backdrop);
+    if (isFillVisible || isBorderVisible) {
+      return fill;
+    }
+    if (isPressed) {
+      return fills.strong;
+    }
+    const isHighlighted =
+      coords.state === "hover" || coords.state === "selected" || coords.selected === true;
+    return isHighlighted ? fills.medium : fills.subtle;
   }
 
   static #getTierElevationMultiplier(tier: SurfaceTier): number {
@@ -208,7 +414,10 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       if (tier === "raised") {
         return { bg: schemeTokens.surface, fg: schemeTokens.foreground };
       }
-      const surfaceOklch = ColorSpaceController.parseToOklch(schemeTokens.surface);
+      // These surfaces cover other content, so a translucent color counts as what it looks like.
+      const surfaceOklch = ColorSpaceController.parseToOklch(
+        BackdropColorResolver.flatten(schemeTokens.surface, schemeTokens.canvas),
+      );
       const lift = tier === "overlay" ? 0.04 : 0.02;
       const nextL = isDark
         ? Math.min(0.95, surfaceOklch.l + lift)
@@ -273,28 +482,31 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       return { bg: neutral.step3, fg: schemeTokens.foreground };
     }
     if (tier === "raised" || tier === "floating" || tier === "overlay") {
-      if (material === "paper" && tier === "raised") {
-        return {
-          bg: ColorSpaceController.formatWithAlpha({ l: 0.985, c: 0.005, h: 78, alpha: 1 }, 1),
-          fg: schemeTokens.foreground,
-        };
-      }
       return { bg: "#ffffff", fg: schemeTokens.foreground };
     }
     return { bg: neutral.step1, fg: schemeTokens.foreground };
   }
 
-  static #applyPaperTone(bg: string, isDark: boolean): string {
-    if (isDark || bg === "transparent") {
+  /**
+   * Paper is never pure white. It takes its tint from the page, so panels stay warm on a cream page
+   * and cool on a slate one.
+   */
+  static #applyPaperTone(bg: string, schemeTokens: SchemeTokenSet): string {
+    if (schemeTokens.scheme === "dark" || bg === "transparent") {
       return bg;
     }
     const oklch = ColorSpaceController.parseToOklch(bg);
     if (oklch.l < 0.7) {
       return bg;
     }
-    const clampedL = Math.min(oklch.l, 0.985);
+    const canvas = ColorSpaceController.parseToOklch(schemeTokens.canvas);
     return ColorSpaceController.formatWithAlpha(
-      { l: clampedL, c: Math.max(oklch.c, 0.006), h: 78, alpha: oklch.alpha },
+      {
+        l: Math.min(oklch.l, 0.985),
+        c: Math.max(oklch.c, Math.min(canvas.c, 0.02)),
+        h: canvas.c > 0.002 ? canvas.h : oklch.h,
+        alpha: oklch.alpha,
+      },
       oklch.alpha,
     );
   }
@@ -309,19 +521,34 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     return false;
   }
 
+  /**
+   * The shade of a configured surface under the pointer. Where the text would get too faint on it,
+   * as on a card that is already lifted off a solid one, it goes the other way instead.
+   */
   static #stepCustomSurfaceBg(
     baseBg: string,
-    isDark: boolean,
+    schemeTokens: SchemeTokenSet,
+    config: ResolvedVolouxConfig,
+    backdrop: string | undefined,
     isEffectivePress: boolean,
     isHoverOrSelected: boolean,
   ): string {
     if (!isEffectivePress && !isHoverOrSelected) {
       return baseBg;
     }
-    const oklch = ColorSpaceController.parseToOklch(baseBg);
+    const oklch = ColorSpaceController.parseToOklch(
+      BackdropColorResolver.flatten(baseBg, backdrop ?? schemeTokens.canvas),
+    );
     const delta = isEffectivePress ? 0.06 : 0.03;
-    const nextL = isDark ? Math.min(0.95, oklch.l + delta) : Math.max(0.05, oklch.l - delta);
-    return ColorSpaceController.oklchToSrgbHex({ l: nextL, c: oklch.c, h: oklch.h, alpha: 1 });
+    const shade = (l: number): string =>
+      ColorSpaceController.oklchToSrgbHex({ l, c: oklch.c, h: oklch.h, alpha: 1 });
+    const lighter = shade(Math.min(0.95, oklch.l + delta));
+    const darker = shade(Math.max(0.05, oklch.l - delta));
+    const [usual, other] = schemeTokens.scheme === "dark" ? [lighter, darker] : [darker, lighter];
+    const guard = new ContrastGuardModel(config.color.contrast);
+    const carriesText = (fill: string): boolean =>
+      guard.passes(schemeTokens.foreground, fill, "text");
+    return carriesText(other) && !carriesText(usual) ? other : usual;
   }
 
   static #stepInvertedSurfaceBg(
@@ -339,6 +566,30 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     return ColorSpaceController.formatWithAlpha(
       { l: nextL, c: oklch.c, h: oklch.h, alpha: oklch.alpha },
       1,
+    );
+  }
+
+  /**
+   * Opacity of inverted glass. Its text has the color of the page behind it, which must not show
+   * through more than the text allows.
+   */
+  static #resolveInvertedAlpha(
+    schemeTokens: SchemeTokenSet,
+    config: ResolvedVolouxConfig,
+    coords: SurfaceCoordinates,
+  ): number {
+    const { step1, step12 } = schemeTokens.ramps.neutral;
+    const glass = ColorSpaceController.parseToOklch(step12);
+    const behind = coords.backdrop ?? schemeTokens.canvas;
+    const guard = new ContrastGuardModel(config.color.contrast);
+    return (
+      [0.72, 0.8, 0.88].find((alpha) =>
+        guard.passes(
+          step1,
+          BackdropColorResolver.flatten(ColorSpaceController.formatWithAlpha(glass, alpha), behind),
+          "text",
+        ),
+      ) ?? 0.95
     );
   }
 
@@ -413,7 +664,9 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
           baseColor = ramp.step3;
           fgColor = ramp.step11;
         }
-        const oklch = ColorSpaceController.parseToOklch(baseColor);
+        const oklch = ColorSpaceController.parseToOklch(
+          BackdropColorResolver.flatten(baseColor, schemeTokens.canvas),
+        );
         const effectiveOpacity =
           config.surface.translucency.opacity >= 0.98 ? 0.72 : config.surface.translucency.opacity;
         let stateDelta = 0;
@@ -422,7 +675,10 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
         } else if (isHoverOrSelected) {
           stateDelta = 0.08;
         }
-        const targetAlpha = Math.min(0.92, effectiveOpacity * 0.72 + stateDelta);
+        const restAlpha = isInverted
+          ? SurfaceRecipeController.#resolveInvertedAlpha(schemeTokens, config, coords)
+          : effectiveOpacity * 0.72;
+        const targetAlpha = Math.min(isInverted ? 0.95 : 0.92, restAlpha + stateDelta);
         const darkBoost =
           !isInverted && isDark && config.color.darkModel === "glass-luminance" ? 0.06 : 0;
         const tintedOklch = {
@@ -464,7 +720,9 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
         return {
           backgroundColor: SurfaceRecipeController.#stepCustomSurfaceBg(
             base.bg,
-            isDark,
+            schemeTokens,
+            config,
+            coords.backdrop,
             isEffectivePress,
             isHoverOrSelected,
           ),
@@ -475,19 +733,21 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       if (isEffectivePress) {
         const pressBg =
           coords.tone === "neutral" && material === "paper"
-            ? SurfaceRecipeController.#applyPaperTone(neutral.step4, isDark)
+            ? SurfaceRecipeController.#applyPaperTone(neutral.step4, schemeTokens)
             : ramp.step4;
         return { backgroundColor: pressBg, foregroundColor: ramp.step11, isGlassActive: false };
       }
       if (isHoverOrSelected) {
         const hoverBg =
           coords.tone === "neutral" && material === "paper"
-            ? SurfaceRecipeController.#applyPaperTone(neutral.step3, isDark)
+            ? SurfaceRecipeController.#applyPaperTone(neutral.step3, schemeTokens)
             : ramp.step3;
         return { backgroundColor: hoverBg, foregroundColor: ramp.step11, isGlassActive: false };
       }
       const bg =
-        material === "paper" ? SurfaceRecipeController.#applyPaperTone(base.bg, isDark) : base.bg;
+        material === "paper"
+          ? SurfaceRecipeController.#applyPaperTone(base.bg, schemeTokens)
+          : base.bg;
       return {
         backgroundColor: bg,
         foregroundColor: coords.tone === "neutral" ? base.fg : ramp.step11,
@@ -495,8 +755,10 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       };
     }
 
+    // As without glass, a tint takes the place of the inverted color, except on a surface that asks
+    // for glass itself.
+    const isInverted = coords.tier === "inverted" && (coords.tone === "neutral" || isGlassEmphasis);
     if (isGlassActive) {
-      const isInverted = coords.tier === "inverted";
       if (isInverted) {
         const invertedOklch = ColorSpaceController.parseToOklch(neutral.step12);
         let stateDelta = 0;
@@ -505,7 +767,10 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
         } else if (isHoverOrSelected) {
           stateDelta = 0.06;
         }
-        const targetAlpha = Math.min(0.95, 0.72 + stateDelta);
+        const targetAlpha = Math.min(
+          0.95,
+          SurfaceRecipeController.#resolveInvertedAlpha(schemeTokens, config, coords) + stateDelta,
+        );
         return {
           backgroundColor: ColorSpaceController.formatWithAlpha(invertedOklch, targetAlpha),
           foregroundColor: neutral.step1,
@@ -528,33 +793,21 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
           stateDelta = isDark ? 0.06 : 0.08;
         }
         const alpha = Number(Math.min(0.92, baseAlpha + stateDelta).toFixed(3));
-        const { tintStrength } = config.surface.translucency;
-        let bg: string;
-        if (tintStrength > 0) {
-          const tintSource = schemeTokens.hasCustomSurface
-            ? schemeTokens.surface
-            : schemeTokens.canvas;
-          let baseGlassHex = "#ffffff";
-          if (isDark) {
-            baseGlassHex = isFrosted ? "#181c24" : "#121620";
-          }
-          const baseOklch = ColorSpaceController.parseToOklch(baseGlassHex);
-          const sourceOklch = ColorSpaceController.parseToOklch(tintSource);
-          const blend = Math.min(0.5, tintStrength);
-          bg = ColorSpaceController.formatWithAlpha(
-            {
-              l: baseOklch.l + (sourceOklch.l - baseOklch.l) * blend,
-              c: baseOklch.c + (sourceOklch.c - baseOklch.c) * blend,
-              h: sourceOklch.c > 0.001 ? sourceOklch.h : baseOklch.h,
-              alpha,
-            },
+        // Glass is made of the brand's own surface color, tinted toward the page behind it.
+        const glass = ColorSpaceController.parseToOklch(
+          BackdropColorResolver.flatten(schemeTokens.surface, schemeTokens.canvas),
+        );
+        const page = ColorSpaceController.parseToOklch(schemeTokens.canvas);
+        const tint = Math.min(0.5, config.surface.translucency.tintStrength);
+        const bg = ColorSpaceController.formatWithAlpha(
+          {
+            l: glass.l + (page.l - glass.l) * tint,
+            c: glass.c + (page.c - glass.c) * tint,
+            h: glass.c > 0.001 ? glass.h : page.h,
             alpha,
-          );
-        } else if (isDark) {
-          bg = isFrosted ? `rgba(24, 28, 36, ${alpha})` : `rgba(18, 22, 32, ${alpha})`;
-        } else {
-          bg = `rgba(255, 255, 255, ${alpha})`;
-        }
+          },
+          alpha,
+        );
         return {
           backgroundColor: bg,
           foregroundColor: schemeTokens.foreground,
@@ -581,7 +834,7 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     }
 
     // Soft emphasis or reduced-transparency interactive fallback for glass
-    if (coords.tier === "inverted" && coords.tone === "neutral") {
+    if (isInverted) {
       return {
         backgroundColor: SurfaceRecipeController.#stepInvertedSurfaceBg(
           neutral.step12,
@@ -605,7 +858,9 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
         return {
           backgroundColor: SurfaceRecipeController.#stepCustomSurfaceBg(
             base.bg,
-            isDark,
+            schemeTokens,
+            config,
+            coords.backdrop,
             isEffectivePress,
             isHoverOrSelected,
           ),
@@ -644,26 +899,30 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
           lightBg = neutral.step4;
         }
         const bg =
-          material === "paper" ? SurfaceRecipeController.#applyPaperTone(lightBg, false) : lightBg;
+          material === "paper"
+            ? SurfaceRecipeController.#applyPaperTone(lightBg, schemeTokens)
+            : lightBg;
         return { backgroundColor: bg, foregroundColor: base.fg, isGlassActive: false };
       }
 
       if (isEffectivePress) {
         const bg =
           material === "paper"
-            ? SurfaceRecipeController.#applyPaperTone(neutral.step5, isDark)
+            ? SurfaceRecipeController.#applyPaperTone(neutral.step5, schemeTokens)
             : neutral.step5;
         return { backgroundColor: bg, foregroundColor: base.fg, isGlassActive: false };
       }
       if (isHoverOrSelected) {
         const bg =
           material === "paper"
-            ? SurfaceRecipeController.#applyPaperTone(neutral.step4, isDark)
+            ? SurfaceRecipeController.#applyPaperTone(neutral.step4, schemeTokens)
             : neutral.step4;
         return { backgroundColor: bg, foregroundColor: base.fg, isGlassActive: false };
       }
       const bg =
-        material === "paper" ? SurfaceRecipeController.#applyPaperTone(base.bg, isDark) : base.bg;
+        material === "paper"
+          ? SurfaceRecipeController.#applyPaperTone(base.bg, schemeTokens)
+          : base.bg;
       return { backgroundColor: bg, foregroundColor: base.fg, isGlassActive: false };
     }
 
@@ -674,11 +933,24 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       } else if (isHoverOrSelected) {
         darkAlpha = 0.24;
       }
+      const tint = ColorSpaceController.formatWithAlpha(
+        ColorSpaceController.parseToOklch(ramp.step9),
+        darkAlpha,
+      );
+      // A toast or a floating button lies above text of the page, which must not show through.
+      const isAbovePage = coords.tier === "floating" || coords.tier === "overlay";
       return {
-        backgroundColor: ColorSpaceController.formatWithAlpha(
-          ColorSpaceController.parseToOklch(ramp.step9),
-          darkAlpha,
-        ),
+        backgroundColor: isAbovePage
+          ? BackdropColorResolver.flatten(
+              tint,
+              SurfaceRecipeController.#resolveTierBaseColor(
+                schemeTokens,
+                config,
+                coords.tier,
+                neutral,
+              ).bg,
+            )
+          : tint,
         foregroundColor: ramp.step11,
         isGlassActive: false,
       };
@@ -705,6 +977,9 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     const ramp = schemeTokens.ramps[coords.tone];
     const dangerRamp = schemeTokens.ramps.danger;
     const configured = config.surface.border;
+    // A hairline is the thinnest line a screen can show. A wider border is an ordinary one.
+    const lineStyle =
+      configured.style === "hairline" && configured.width > 1 ? "solid" : configured.style;
     const isInvalid = coords.invalid === true || coords.state === "invalid";
     const isSelected = coords.selected === true || coords.state === "selected";
     const isActiveEdge = coords.state === "hover" || coords.state === "press" || isSelected;
@@ -784,7 +1059,7 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       return {
         borderColor: glassBorderColor,
         borderWidth: Math.max(1, configured.width),
-        borderStyle: configured.style,
+        borderStyle: lineStyle,
       };
     }
 
@@ -792,30 +1067,23 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       return { borderColor: "transparent", borderWidth: 0, borderStyle: "none" };
     }
 
-    const effectiveWidth =
-      configured.style === "hairline" ? Math.min(1, configured.width) : configured.width;
-
     if (coords.tone === "neutral" && schemeTokens.hasCustomBorder) {
       return {
         borderColor: isActiveEdge ? schemeTokens.borderStrong : schemeTokens.borderSubtle,
-        borderWidth: effectiveWidth,
-        borderStyle: configured.style,
+        borderWidth: configured.width,
+        borderStyle: lineStyle,
       };
     }
 
     if (configured.colorMode === "tone") {
-      return {
-        borderColor: ramp.step9,
-        borderWidth: effectiveWidth,
-        borderStyle: configured.style,
-      };
+      return { borderColor: ramp.step9, borderWidth: configured.width, borderStyle: lineStyle };
     }
 
     if (configured.colorMode === "strong" && coords.tone === "neutral") {
       return {
         borderColor: schemeTokens.borderStrong,
-        borderWidth: effectiveWidth,
-        borderStyle: configured.style,
+        borderWidth: configured.width,
+        borderStyle: lineStyle,
       };
     }
 
@@ -835,7 +1103,7 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       return {
         borderColor: "rgba(255, 255, 255, 0.09)",
         borderWidth: Math.max(1, configured.width),
-        borderStyle: configured.style,
+        borderStyle: lineStyle,
       };
     }
 
@@ -846,11 +1114,11 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
           0.28,
         ),
         borderWidth: Math.max(1, configured.width),
-        borderStyle: configured.style,
+        borderStyle: lineStyle,
       };
     }
 
-    if (isDark && config.color.darkModel === "hairline" && configured.style === "hairline") {
+    if (isDark && config.color.darkModel === "hairline" && lineStyle === "hairline") {
       const hairlineAlpha = Number(Math.max(0.1, configured.opacity * 0.7).toFixed(3));
       return {
         borderColor: `rgba(255, 255, 255, ${hairlineAlpha})`,
@@ -873,11 +1141,7 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
         configured.opacity,
       );
     }
-    return {
-      borderColor: baseBorderColor,
-      borderWidth: effectiveWidth,
-      borderStyle: configured.style,
-    };
+    return { borderColor: baseBorderColor, borderWidth: configured.width, borderStyle: lineStyle };
   }
 
   static #resolveHoverGlow(
@@ -994,6 +1258,7 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
 
     if (
       coords.tier === "recessed" &&
+      coords.elevated !== false &&
       model !== "none" &&
       intensity > 0 &&
       coords.emphasis !== "ghost" &&
@@ -1004,6 +1269,7 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
 
     if (
       model === "none" ||
+      coords.elevated === false ||
       intensity <= 0 ||
       tierMult === 0 ||
       coords.emphasis === "ghost" ||
@@ -1398,35 +1664,6 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     };
   }
 
-  static #resolveFocusRingShadow(
-    schemeTokens: SchemeTokenSet,
-    config: ResolvedVolouxConfig,
-    coords: SurfaceCoordinates,
-  ): string | null {
-    const isFocused = coords.focused === true || coords.state === "focus";
-    if (!isFocused) {
-      return null;
-    }
-    const { width, offset, style } = config.interaction.focusRing;
-    const ringColor = schemeTokens.focusRing;
-    if (style === "glow") {
-      const glow = ColorSpaceController.formatWithAlpha(
-        ColorSpaceController.parseToOklch(ringColor),
-        0.45,
-      );
-      return offset > 0
-        ? `0 0 0 ${offset}px ${schemeTokens.canvas}, 0 0 0 ${offset + width}px ${ringColor}, 0 0 ${width * 4}px ${glow}`
-        : `0 0 0 ${width}px ${ringColor}, 0 0 ${width * 4}px ${glow}`;
-    }
-    if (style === "double") {
-      return `0 0 0 ${offset}px ${schemeTokens.canvas}, 0 0 0 ${offset + width}px ${ringColor}, 0 0 0 ${offset + width + 2}px ${schemeTokens.canvas}, 0 0 0 ${offset + width * 2 + 1}px ${schemeTokens.foreground}`;
-    }
-    if (offset > 0) {
-      return `0 0 0 ${offset}px ${schemeTokens.canvas}, 0 0 0 ${offset + width}px ${ringColor}`;
-    }
-    return `0 0 0 ${width}px ${ringColor}`;
-  }
-
   static #resolveTransform(
     config: ResolvedVolouxConfig,
     coords: SurfaceCoordinates,
@@ -1437,7 +1674,12 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     readonly opacity: number;
   } {
     if (coords.state === "disabled") {
-      return { transformScale: 1, transformTranslateX: 0, transformTranslateY: 0, opacity: 0.48 };
+      return {
+        transformScale: 1,
+        transformTranslateX: 0,
+        transformTranslateY: 0,
+        opacity: config.interaction.disabledOpacity,
+      };
     }
     if (coords.state === "loading") {
       return { transformScale: 1, transformTranslateX: 0, transformTranslateY: 0, opacity: 0.72 };

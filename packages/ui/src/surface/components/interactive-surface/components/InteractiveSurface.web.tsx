@@ -1,13 +1,13 @@
 import { useCallback, useMemo, useRef } from "react";
 
-import { InputModalityController, useMvcController } from "@voloux/ui/core";
+import { InputModalityController, NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useHaptics } from "@voloux/ui/motion";
 
 import { useVolouxContext } from "../../../hooks/use-voloux-context/index.js";
 import { SurfaceFrame } from "../../surface-frame/components/SurfaceFrame.web.js";
 import { InteractiveSurfaceController } from "../controllers/interactive_surface_controller.js";
 
-import type { KeyboardEvent, PointerEvent, ReactElement } from "react";
+import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement } from "react";
 
 import type { InteractiveSurfaceProps } from "../types/interactive_surface_props.js";
 import type { InteractiveSurfaceState } from "../types/interactive_surface_state.js";
@@ -20,7 +20,8 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
   >(() => new InteractiveSurfaceController());
 
   // `loading` and `accessibleDisabled` block activation without native `disabled` so the control
-  // stays reachable via Tab and screen readers (e.g. for explanatory tooltips or busy status).
+  // stays reachable via Tab and screen readers (e.g. for explanatory tooltips or busy status). So
+  // does a control that the keyboard is on when it is disabled, until the focus leaves it.
   const isNativelyDisabled = props.disabled === true && props.accessibleDisabled !== true;
   const isEffectivelyDisabled = props.disabled === true || props.accessibleDisabled === true;
   const isDisabled = isEffectivelyDisabled || props.loading === true;
@@ -38,7 +39,11 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
   const { audio } = config.interaction;
   const { reducedMotion, durationScale } = config.motion;
   const haptics = useHaptics(config.interaction.haptics);
-  const pressOriginRef = useRef<{ readonly x: number; readonly y: number } | null>(null);
+  const pressOriginRef = useRef<{
+    readonly x: number;
+    readonly y: number;
+    readonly pointerType: string;
+  } | null>(null);
   const cancelledByDragRef = useRef(false);
 
   const rippleDurationMs = Math.round(450 * Math.max(0.25, durationScale));
@@ -66,6 +71,16 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
 
   const handlePointerDown = useCallback(
     (event: PointerEvent<HTMLButtonElement>): void => {
+      // Only the primary button presses. A right or middle click opens a native menu that swallows
+      // the pointerup and would leave the surface stuck in its pressed state.
+      if (event.button > 0) {
+        return;
+      }
+      if (NestedEventGuard.isFromControl(event)) {
+        // Browsers click the element around both when such a press ends beside the control.
+        cancelledByDragRef.current = true;
+        return;
+      }
       if (
         event.pointerType === "mouse" &&
         InputModalityController.isSyntheticMouseEvent(touchSyntheticMouseDelayMs)
@@ -76,7 +91,11 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
         return;
       }
       cancelledByDragRef.current = false;
-      pressOriginRef.current = { x: event.clientX, y: event.clientY };
+      pressOriginRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        pointerType: event.pointerType,
+      };
       if (pressEffect === "ripple" && reducedMotion !== "instant") {
         surfaceController.spawnRipple(
           event.clientX,
@@ -113,9 +132,20 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
     [surfaceController],
   );
 
+  const handleContextMenu = useCallback((): void => {
+    // A click with Ctrl on a Mac is a press of the primary button, but its release goes to the
+    // menu. A finger that is held down stays on the element.
+    if (pressOriginRef.current?.pointerType === "mouse") {
+      pressOriginRef.current = null;
+      surfaceController.handlePressUp();
+    }
+  }, [surfaceController]);
+
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>): void => {
-      surfaceController.handleKeyDown(isDisabled, event.key);
+      if (event.target === event.currentTarget) {
+        surfaceController.handleKeyDown(isDisabled, event.key);
+      }
     },
     [surfaceController, isDisabled],
   );
@@ -152,26 +182,46 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
     [surfaceController, isDisabled, magnetism, reducedMotion, dragSlopPx],
   );
 
-  const handleFocus = useCallback((): void => {
-    surfaceController.handleFocus(isNativelyDisabled, focusVisibility, onFocusChange);
-  }, [surfaceController, isNativelyDisabled, focusVisibility, onFocusChange]);
+  const handleFocus = useCallback(
+    (event: FocusEvent<HTMLButtonElement>): void => {
+      if (event.target === event.currentTarget) {
+        surfaceController.handleFocus(
+          isNativelyDisabled,
+          focusVisibility,
+          onFocusChange,
+          event.target,
+        );
+      }
+    },
+    [surfaceController, isNativelyDisabled, focusVisibility, onFocusChange],
+  );
 
-  const handleBlur = useCallback((): void => {
-    surfaceController.handleBlur(onFocusChange);
-  }, [surfaceController, onFocusChange]);
+  const handleBlur = useCallback(
+    (event: FocusEvent<HTMLButtonElement>): void => {
+      if (event.target === event.currentTarget) {
+        surfaceController.handleBlur(onFocusChange);
+      }
+    },
+    [surfaceController, onFocusChange],
+  );
 
-  const handleClick = useCallback((): void => {
-    if (isDisabled) {
-      return;
-    }
-    if (cancelledByDragRef.current) {
+  const handleClick = useCallback(
+    (event: MouseEvent<HTMLButtonElement>): void => {
+      if (NestedEventGuard.isFromControl(event)) {
+        return;
+      }
+      // A drag released outside the element never produces a click, so the flag can still be set
+      // when the next activation comes from a keyboard or screen reader (`detail` 0). Only a pointer
+      // click belongs to the drag that was cancelled.
+      const wasDrag = cancelledByDragRef.current && event.detail > 0;
       cancelledByDragRef.current = false;
-      return;
-    }
-    if (onPress !== undefined) {
-      onPress();
-    }
-  }, [isDisabled, onPress]);
+      if (isDisabled || wasDrag) {
+        return;
+      }
+      onPress?.();
+    },
+    [isDisabled, onPress],
+  );
 
   const assignRef = useCallback(
     (node: HTMLButtonElement | null): void => {
@@ -185,8 +235,8 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
   );
 
   const layout = useMemo(
-    () => InteractiveSurfaceController.splitWebStyles(props.style),
-    [props.style],
+    () => InteractiveSurfaceController.splitWebStyles(props.style, props.block),
+    [props.style, props.block],
   );
 
   const buttonResetStyle = useMemo(
@@ -224,6 +274,7 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
   const ariaChecked =
     role === "checkbox" || role === "switch" || role === "radio" ? props.selected : undefined;
   const ariaPressed = role === "button" ? props.selected : undefined;
+  const isOutOfReach = isNativelyDisabled && !surfaceState.hasKeyboardFocus;
 
   return (
     <button
@@ -243,10 +294,11 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
       data-vx-hit-expand={props.expandHitTarget === true ? "true" : undefined}
       data-vx-interactive="true"
       data-vx-state={derivedState}
-      disabled={isNativelyDisabled}
+      disabled={isOutOfReach}
       id={props.id}
       onBlur={handleBlur}
       onClick={handleClick}
+      onContextMenu={handleContextMenu}
       onFocus={handleFocus}
       onKeyDown={handleKeyDown}
       onKeyUp={handleKeyUp}
@@ -258,18 +310,25 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
       onPointerUp={handlePointerUp}
       role={explicitRole}
       style={buttonResetStyle}
+      // Safari focuses a button that is clicked, and stops there with Tab, only when it has one.
+      tabIndex={isOutOfReach ? undefined : 0}
       type="button"
     >
       <SurfaceFrame
+        distinct={props.distinct}
         emphasis={props.emphasis}
+        fill={props.fill}
         focused={surfaceState.focusVisible}
         invalid={props.invalid}
         padding={props.padding}
+        pointerAngle={props.pointerAngle}
         radius={props.radius}
         selected={props.selected}
+        sheen={props.sheen}
         state={derivedState}
         style={frameStyle}
         tier={props.tier}
+        tilt={props.tilt}
         tone={props.tone}
       >
         {surfaceState.ripples.map((item) => (

@@ -3,8 +3,14 @@ import { useId, useMemo } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { Box, Icon, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver, IconSlot } from "../../../shared/index.js";
+import {
+  BoxStyleResolver,
+  FontWeightStyleResolver,
+  HeadingTextStyleResolver,
+  IconSlot,
+} from "../../../shared/index.js";
 import { EmptyStateController } from "../controllers/empty_state_controller.js";
 
 import type { ReactElement } from "react";
@@ -32,6 +38,7 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
     },
   );
 
+  const box = useMemo(() => BoxStyleResolver.split(props.style), [props.style]);
   const frameStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       display: "flex",
@@ -43,14 +50,14 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
       paddingInline: state.compact ? (tokens.spacing["4"] ?? 16) : (tokens.spacing["6"] ?? 24),
       paddingBlock: state.compact ? (tokens.spacing["5"] ?? 20) : (tokens.spacing["8"] ?? 32),
       width: "100%",
+      flexGrow: 1,
       boxSizing: "border-box",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [state.compact, tokens.spacing, props.style]);
+    return { ...base, ...box.surface };
+  }, [state.compact, tokens.spacing, box]);
 
+  const iconSize = TextScaleResolver.resolve(tokens, state.iconSize);
+  const iconFrameSize = TextScaleResolver.resolveRoom(tokens, state.iconContainerSize);
   const titleId = useId();
   const titleScale = state.compact ? tokens.typography.md : tokens.typography.lg;
 
@@ -61,6 +68,8 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
       ariaLabelledBy={props.ariaLabel === undefined ? titleId : undefined}
       id={props.id}
       role="region"
+      // The content stays in the middle of whatever height the app gives.
+      style={{ display: "flex", flexDirection: "column", ...box.outer }}
       testId={props.testId}
     >
       <SurfaceFrame
@@ -81,17 +90,17 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: state.iconContainerSize,
-                height: state.iconContainerSize,
+                width: iconFrameSize,
+                height: iconFrameSize,
                 color: ramp.step11,
               }}
               tier="base"
               tone={tone}
             >
               {props.icon !== undefined ? (
-                <IconSlot color={ramp.step11} icon={props.icon} size={state.iconSize} />
+                <IconSlot color={ramp.step11} icon={props.icon} size={iconSize} />
               ) : (
-                <Icon color={ramp.step11} name="inbox" size={state.iconSize} />
+                <Icon color={ramp.step11} name="inbox" size={iconSize} />
               )}
             </SurfaceFrame>
           </Box>
@@ -101,11 +110,8 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
           as="span"
           id={titleId}
           style={{
-            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-            fontSize: titleScale.fontSize,
-            lineHeight: `${String(titleScale.lineHeight)}px`,
+            ...HeadingTextStyleResolver.resolve(config, titleScale),
             fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-            letterSpacing: `${String(titleScale.letterSpacing)}em`,
             color: schemeTokens.foreground,
           }}
         >

@@ -1,4 +1,10 @@
-import { BaseController, RovingFocusController, SelectionController } from "@voloux/ui/core";
+import {
+  BaseController,
+  RovingFocusController,
+  SelectionController,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { TabsModel } from "../models/tabs_model.js";
@@ -59,12 +65,14 @@ export class TabsController extends BaseController<TabsState, TabsModel> {
     return result;
   }
 
+  /** Choosing the open tab again changes nothing, so nothing is reported. */
   selectTab(
     value: string,
     onChange?: (value: string) => void,
     onTactile?: (event: HapticEvent) => void,
   ): boolean {
-    if (!this.model.selectTab(value)) {
+    const isOpen = this.model.getState().activeValue === value;
+    if (isOpen || !this.model.selectTab(value)) {
       return false;
     }
     onTactile?.("selection");
@@ -120,14 +128,20 @@ export class TabsController extends BaseController<TabsState, TabsModel> {
       } else if (event.key === "ArrowDown") {
         delta = 1;
       }
-      const targetIndex = currentIndex + delta;
-      if (delta !== 0 && targetIndex >= 0 && targetIndex < state.orderedValues.length) {
+      if (delta !== 0) {
+        // Also for the first and last tab, where the browser would leave the page.
         event.preventDefault();
         event.stopPropagation();
-        this.commitOrder(currentIndex, targetIndex, context.onReorder, context.onTactile);
-        DomInteractionController.focusDomElement(context.tabNodes[targetIndex]);
+        const targetIndex = currentIndex + delta;
+        if (targetIndex >= 0 && targetIndex < state.orderedValues.length) {
+          this.commitOrder(currentIndex, targetIndex, context.onReorder, context.onTactile);
+          DomInteractionController.focusDomElement(context.tabNodes[targetIndex]);
+        }
         return;
       }
+    }
+    if (isBrowserShortcut(event)) {
+      return;
     }
 
     const roving = new RovingFocusController({
@@ -188,7 +202,7 @@ export class TabsController extends BaseController<TabsState, TabsModel> {
     event: TabsDragPointerEvent,
     options: Pick<TabsDragOptions, "canReorder" | "isVertical">,
   ): void {
-    if (!options.canReorder) {
+    if (!options.canReorder || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
     const pointerId = event.pointerId ?? 0;

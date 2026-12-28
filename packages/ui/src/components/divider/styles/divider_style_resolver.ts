@@ -1,6 +1,8 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 import { ColorSpaceController } from "@voloux/ui/tokens";
 
+import { BorderStyleResolver } from "../../../shared/index.js";
+
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet } from "@voloux/ui/tokens";
@@ -91,19 +93,16 @@ export class DividerStyleResolver extends BaseStyleResolver<DividerStyleInput, D
     scheme: "light" | "dark",
   ): PrimitiveStyle {
     const strokeColor = DividerStyleResolver.#resolveStrokeColor(tokens, config, scheme);
-    const borderStyle = variant === "dashed" ? "dashed" : "solid";
+    const line = variant === "dashed" ? "dashed" : "solid";
     const insetSpace = tokens.spacing["4"] ?? 16;
-    const lineWidth = Math.max(1, config.surface.border.width);
+    const lineWidth = BorderStyleResolver.resolveWidth(tokens);
 
     if (orientation === "vertical") {
       return {
         width: 0,
         minHeight: tokens.spacing["4"] ?? 16,
         alignSelf: "stretch",
-        borderWidth: 0,
-        borderInlineStartWidth: lineWidth,
-        borderStyle,
-        borderInlineStartColor: strokeColor,
+        ...BorderStyleResolver.resolveEdge("InlineStart", lineWidth, strokeColor, line),
         marginBlock: variant === "inset" ? insetSpace : undefined,
       };
     }
@@ -112,10 +111,7 @@ export class DividerStyleResolver extends BaseStyleResolver<DividerStyleInput, D
       height: 0,
       width: variant === "inset" ? "auto" : "100%",
       alignSelf: variant === "inset" ? "stretch" : undefined,
-      borderWidth: 0,
-      borderTopWidth: lineWidth,
-      borderStyle,
-      borderTopColor: strokeColor,
+      ...BorderStyleResolver.resolveEdge("Top", lineWidth, strokeColor, line),
       marginInline: variant === "inset" ? insetSpace : undefined,
     };
   }

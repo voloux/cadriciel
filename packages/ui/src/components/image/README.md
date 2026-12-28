@@ -25,8 +25,8 @@ export function Example() {
 | `alt`              | `string`            | Required    | Alternative text describing the image for screen readers                    |
 | `aspectRatio`      | `number \| string`  | `undefined` | Configures aspect ratio behavior                                            |
 | `fit`              | `ImageFit`          | `undefined` | Configures fit behavior                                                     |
-| `width`            | `number \| string`  | `undefined` | Configures width behavior                                                   |
-| `height`           | `number \| string`  | `undefined` | Configures height behavior                                                  |
+| `width`            | `number \| string`  | `undefined` | Width where there is room; the image never gets wider than its container    |
+| `height`           | `number \| string`  | `undefined` | Height; without one it follows from `aspectRatio` or the picture            |
 | `placeholderColor` | `string`            | `undefined` | Configures placeholder color behavior                                       |
 | `radius`           | `number`            | `undefined` | Corner radius override in pixels or radius token key                        |
 | `fallback`         | `ReactNode`         | `undefined` | Configures fallback behavior                                                |

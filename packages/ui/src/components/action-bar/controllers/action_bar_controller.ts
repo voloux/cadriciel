@@ -2,6 +2,9 @@ import { BaseController } from "@voloux/ui/core";
 
 import { ActionBarModel } from "../models/action_bar_model.js";
 
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+
+import type { ActionBarPlacement } from "../types/action_bar_placement.js";
 import type { ActionBarState } from "../types/action_bar_state.js";
 
 export class ActionBarController extends BaseController<ActionBarState, ActionBarModel> {
@@ -20,6 +23,21 @@ export class ActionBarController extends BaseController<ActionBarState, ActionBa
     return selectionLabel !== undefined
       ? selectionLabel(selectedCount)
       : `${String(selectedCount)} selected`;
+  }
+
+  static resolvePlacement(style: PrimitiveStyle | undefined): ActionBarPlacement {
+    const {
+      position = "fixed",
+      inset,
+      insetInline,
+      insetInlineStart,
+      insetInlineEnd,
+    } = style ?? {};
+    if (position !== "fixed" && position !== "absolute") {
+      return "in-flow";
+    }
+    const sides = [style?.left, style?.right, inset, insetInline, insetInlineStart, insetInlineEnd];
+    return sides.every((side) => side === undefined) ? "centered" : "anchored";
   }
 
   static shouldClearOnKey(key: string): boolean {

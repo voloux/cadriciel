@@ -4,14 +4,50 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { ConfigController } from "@voloux/ui/config";
+import { InputModalityController } from "@voloux/ui/core";
 import { SurfaceFrame, VolouxProvider } from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
   InteractiveSurface,
   InteractiveSurfaceController,
 } from "../../../../../dist/surface/components/interactive-surface/index.web.js";
 
+import type { ReactElement } from "react";
+
+function nativeOuterStyle(style: object, isBlock?: boolean): Record<string, unknown> {
+  return InteractiveSurfaceController.resolveNativeOuterStyle(
+    InteractiveSurfaceController.splitNativeStyles(style),
+    isBlock,
+  );
+}
+
+function positionOf(style?: { readonly position: "absolute" }): string {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated" } },
+      createElement(
+        InteractiveSurface,
+        { accessibilityLabel: "Close", expandHitTarget: true, style, testID: "close" },
+        "x",
+      ),
+    ),
+  );
+  const button = tree.getByTestId("close");
+  const { position } = button.style;
+  assert.equal(button.getAttribute("data-vx-hit-expand"), "true");
+  tree.unmount();
+  return position;
+}
+
 await describe("InteractiveSurface", async () => {
+  await it("keeps the larger press area on the button instead of the panel around it", () => {
+    assert.equal(positionOf(), "relative");
+    assert.equal(positionOf({ position: "absolute" }), "absolute");
+  });
+
   await it("renders VolouxProvider, nested concentric SurfaceFrame, and InteractiveSurface on Web", () => {
     let pressCount = 0;
     let lastHover = false;
@@ -272,5 +308,253 @@ await describe("InteractiveSurface", async () => {
     });
     assert.deepEqual(nativeSplit.pressableStyle, { alignSelf: "stretch" });
     assert.deepEqual(nativeSplit.frameStyle, { padding: 8 });
+  });
+
+  await it("places the control in its parent's layout from the outer element and fills it with the frame", () => {
+    const placed = InteractiveSurfaceController.splitWebStyles({
+      marginTop: 8,
+      position: "absolute",
+      insetInlineEnd: 4,
+      zIndex: 2,
+      gridColumn: "span 2",
+      order: 3,
+      height: 40,
+    });
+    assert.deepEqual(placed.buttonLayout, {
+      marginTop: 8,
+      position: "absolute",
+      insetInlineEnd: 4,
+      zIndex: 2,
+      gridColumn: "span 2",
+      order: 3,
+    });
+    assert.deepEqual(placed.strippedFrameStyle, { height: 40 });
+
+    // A hidden control neither shows nor takes presses, and one over the other edges fills them.
+    const gone = {
+      visibility: "hidden",
+      pointerEvents: "none",
+      display: "none",
+      inset: 0,
+    } as const;
+    const covering = InteractiveSurfaceController.splitWebStyles({ ...gone, color: "red" });
+    assert.deepEqual(covering.buttonLayout, gone);
+    assert.deepEqual(covering.strippedFrameStyle, { color: "red" });
+    assert.equal(InteractiveSurfaceController.canStretch({ inset: 0 }), true);
+    assert.equal(InteractiveSurfaceController.canStretch({ left: 0, top: 0 }), false);
+    const hidden = InteractiveSurfaceController.splitNativeStyles({ display: "none" });
+    assert.equal(InteractiveSurfaceController.resolveNativeOuterStyle(hidden).display, "none");
+
+    const grown = InteractiveSurfaceController.splitWebStyles({ flex: 1, height: "100%" });
+    assert.deepEqual(grown.buttonLayout, { flex: 1, height: "100%" });
+    assert.deepEqual(InteractiveSurfaceController.buildFrameStyle(grown, "tint"), {
+      flexGrow: 1,
+      height: "100%",
+    });
+
+    // A control that may get narrower than its label takes its frame along.
+    const limited = InteractiveSurfaceController.splitWebStyles({ maxWidth: "100%" });
+    assert.deepEqual(InteractiveSurfaceController.buildFrameStyle(limited, "tint"), {
+      minWidth: 0,
+    });
+  });
+
+  await it("ignores secondary buttons and does not carry a cancelled drag into the next activation", () => {
+    let pressCount = 0;
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" }, scheme: "light" },
+        createElement(
+          InteractiveSurface,
+          {
+            testID: "surface",
+            onPress: () => {
+              pressCount += 1;
+            },
+          },
+          "Open",
+        ),
+      ),
+    );
+
+    const fire = (type: string, init: MouseEventInit): void => {
+      act(() => {
+        tree
+          .getByTestId("surface")
+          .dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...init }));
+      });
+    };
+
+    try {
+      const surface = tree.getByTestId("surface");
+      fire("pointerdown", { button: 2 });
+      assert.notEqual(surface.getAttribute("data-vx-state"), "press");
+
+      // Press, drag past the slop inside the element, and release: the pointer click is dropped.
+      fire("pointerdown", { button: 0, clientX: 10, clientY: 10 });
+      assert.equal(surface.getAttribute("data-vx-state"), "press");
+      fire("pointermove", { clientX: 60, clientY: 10 });
+      assert.notEqual(surface.getAttribute("data-vx-state"), "press");
+      fire("click", { detail: 1 });
+      assert.equal(pressCount, 0);
+
+      // The same drag released outside never clicks, so keyboard activation must still work.
+      fire("pointerdown", { button: 0, clientX: 10, clientY: 10 });
+      fire("pointermove", { clientX: 60, clientY: 10 });
+      fire("click", { detail: 0 });
+      assert.equal(pressCount, 1);
+      fire("click", { detail: 1 });
+      assert.equal(pressCount, 2);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("leaves the presses, keys, and focus of a control inside of it to that control", () => {
+    let pressCount = 0;
+    const focusChanges: boolean[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(
+          InteractiveSurface,
+          {
+            testID: "tile",
+            onFocusChange: (isFocused: boolean) => {
+              focusChanges.push(isFocused);
+            },
+            onPress: () => {
+              pressCount += 1;
+            },
+          },
+          createElement("span", { "data-testid": "text" }, "Plan "),
+          createElement("a", { href: "#more", "data-testid": "more" }, "More"),
+        ),
+      ),
+    );
+    try {
+      const link = tree.getByTestId("more");
+      act(() => {
+        link.focus();
+        link.click();
+      });
+      DomTestController.dispatchKey(link, "Enter");
+      act(() => {
+        link.blur();
+      });
+      assert.equal(pressCount, 0);
+      assert.equal(focusChanges.length, 0);
+
+      act(() => {
+        tree.getByTestId("text").click();
+      });
+      assert.equal(pressCount, 1);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("shows the focus ring for keyboard focus but not for focus restored after a pointer", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" }, scheme: "light" },
+        createElement(InteractiveSurface, { testID: "surface" }, "Open"),
+      ),
+    );
+    try {
+      const surface = tree.getByTestId("surface");
+      InputModalityController.setModality("pointer");
+      act(() => {
+        surface.focus();
+      });
+      assert.equal(surface.getAttribute("data-focus-visible"), null);
+      act(() => {
+        surface.blur();
+      });
+      InputModalityController.setModality("keyboard");
+      act(() => {
+        surface.focus();
+      });
+      assert.equal(surface.getAttribute("data-focus-visible"), "true");
+      const ring = surface.querySelector<HTMLElement>("[data-vx-surface]")?.style.boxShadow ?? "";
+      const { light } = TokenCompilerController.compile(
+        ConfigController.resolve({ preset: "elevated" }),
+      );
+      // The gap has the color of the page behind the surface, not of the surface itself.
+      assert.ok(ring.includes(`0 0 0 2px ${light.canvas}`), ring);
+      assert.ok(ring.includes(light.focusRing), ring);
+    } finally {
+      InputModalityController.resetForTests();
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the keyboard on a surface that is disabled under it, until the focus leaves", () => {
+    let presses = 0;
+    const renderSurface = (disabled: boolean): ReactElement =>
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          InteractiveSurface,
+          {
+            disabled,
+            onPress: () => {
+              presses += 1;
+            },
+            testID: "zoom",
+          },
+          "+",
+        ),
+      );
+    InputModalityController.resetForTests("keyboard");
+    const tree = DomTestController.renderWeb(renderSurface(false));
+    try {
+      const surface = tree.getByTestId("zoom");
+      act(() => {
+        surface.focus();
+      });
+      tree.rerender(renderSurface(true));
+      assert.equal(surface.hasAttribute("disabled"), false);
+      assert.equal(surface.getAttribute("aria-disabled"), "true");
+      act(() => {
+        surface.click();
+      });
+      assert.equal(presses, 0);
+      act(() => {
+        surface.blur();
+      });
+      assert.equal(surface.hasAttribute("disabled"), true);
+
+      tree.rerender(renderSurface(false));
+      InputModalityController.setModality("pointer");
+      act(() => {
+        surface.focus();
+      });
+      tree.rerender(renderSurface(true));
+      assert.equal(surface.hasAttribute("disabled"), true, "a click needs no focus");
+    } finally {
+      tree.unmount();
+      InputModalityController.resetForTests();
+    }
+  });
+
+  await it("is as wide as its content on React Native unless it is a block or has a width", () => {
+    assert.deepEqual(nativeOuterStyle({ padding: 8 }), {
+      display: "inline-flex",
+      flexDirection: "column",
+    });
+    assert.deepEqual(nativeOuterStyle({ padding: 8 }, true), {
+      display: "flex",
+      flexDirection: "column",
+    });
+    assert.deepEqual(nativeOuterStyle({ display: "flex", width: 120 }), {
+      width: 120,
+      display: "flex",
+      flexDirection: "column",
+    });
   });
 });

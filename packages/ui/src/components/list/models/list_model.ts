@@ -27,6 +27,7 @@ export class ListModel extends BaseModel<ListState> {
     super({
       scrollOffset: 0,
       measuredViewportWidth: null,
+      measuredViewportHeight: null,
       virtualWindow,
       activeIndex: options.totalCount > 0 ? 0 : -1,
       selectedIds: selectionModel.getSelectedIds(),
@@ -63,6 +64,17 @@ export class ListModel extends BaseModel<ListState> {
     );
   }
 
+  /** The active row stays the same one when rows are added or removed around it. */
+  static #followActiveRow(
+    activeIndex: number,
+    previousKeys: readonly string[],
+    nextKeys: readonly string[],
+  ): number {
+    const activeKey = previousKeys[activeIndex];
+    const nextIndex = activeKey === undefined ? -1 : nextKeys.indexOf(activeKey);
+    return nextIndex === -1 ? Math.min(Math.max(0, activeIndex), nextKeys.length - 1) : nextIndex;
+  }
+
   getSelectionModel(): SelectionModel {
     return this.#selectionModel;
   }
@@ -76,7 +88,8 @@ export class ListModel extends BaseModel<ListState> {
   }
 
   syncOptions(options: ListModelOptions): void {
-    const keysChanged = !ListModel.#sameStringArray(this.#itemKeys, options.itemKeys);
+    const previousKeys = this.#itemKeys;
+    const keysChanged = !ListModel.#sameStringArray(previousKeys, options.itemKeys);
     this.#itemKeys = options.itemKeys;
     this.#totalCount = options.totalCount;
     this.#itemHeight = options.itemHeight;
@@ -93,17 +106,26 @@ export class ListModel extends BaseModel<ListState> {
     }
 
     const prev = this.getState();
-    const nextWindow = this.#computeWindow(prev.scrollOffset, prev.measuredViewportWidth);
+    const nextWindow = this.#computeWindow(prev);
     const nextSelectedIds = this.#selectionModel.getSelectedIds();
+    const nextActiveIndex = keysChanged
+      ? ListModel.#followActiveRow(prev.activeIndex, previousKeys, options.itemKeys)
+      : prev.activeIndex;
 
     this.syncStateSilent((current) => {
       if (
+        current.activeIndex === nextActiveIndex &&
         ListModel.#sameWindow(current.virtualWindow, nextWindow) &&
         ListModel.#sameStringArray(current.selectedIds, nextSelectedIds)
       ) {
         return current;
       }
-      return { ...current, virtualWindow: nextWindow, selectedIds: nextSelectedIds };
+      return {
+        ...current,
+        activeIndex: nextActiveIndex,
+        virtualWindow: nextWindow,
+        selectedIds: nextSelectedIds,
+      };
     });
   }
 
@@ -111,7 +133,8 @@ export class ListModel extends BaseModel<ListState> {
     this.updateState((prev) => {
       const nextWidth =
         measuredViewportWidth !== undefined ? measuredViewportWidth : prev.measuredViewportWidth;
-      const nextWindow = this.#computeWindow(scrollOffset, nextWidth);
+      const next = { ...prev, scrollOffset, measuredViewportWidth: nextWidth };
+      const nextWindow = this.#computeWindow(next);
       if (
         prev.scrollOffset === scrollOffset &&
         prev.measuredViewportWidth === nextWidth &&
@@ -119,7 +142,7 @@ export class ListModel extends BaseModel<ListState> {
       ) {
         return prev;
       }
-      return { ...prev, scrollOffset, measuredViewportWidth: nextWidth, virtualWindow: nextWindow };
+      return { ...next, virtualWindow: nextWindow };
     });
   }
 
@@ -128,8 +151,18 @@ export class ListModel extends BaseModel<ListState> {
       if (prev.measuredViewportWidth === width) {
         return prev;
       }
-      const nextWindow = this.#computeWindow(prev.scrollOffset, width);
-      return { ...prev, measuredViewportWidth: width, virtualWindow: nextWindow };
+      const next = { ...prev, measuredViewportWidth: width };
+      return { ...next, virtualWindow: this.#computeWindow(next) };
+    });
+  }
+
+  setMeasuredViewportHeight(height: number): void {
+    this.updateState((prev) => {
+      if (prev.measuredViewportHeight === height) {
+        return prev;
+      }
+      const next = { ...prev, measuredViewportHeight: height };
+      return { ...next, virtualWindow: this.#computeWindow(next) };
     });
   }
 
@@ -148,15 +181,17 @@ export class ListModel extends BaseModel<ListState> {
     return selectedIds;
   }
 
-  #computeWindow(scrollOffset: number, measuredViewportWidth: number | null): VirtualWindow {
-    const windowViewportSize = this.#horizontal
-      ? (measuredViewportWidth ?? this.#viewportHeight)
-      : this.#viewportHeight;
+  #computeWindow(
+    state: Pick<ListState, "measuredViewportHeight" | "measuredViewportWidth" | "scrollOffset">,
+  ): VirtualWindow {
+    const measuredSize = this.#horizontal
+      ? state.measuredViewportWidth
+      : state.measuredViewportHeight;
     return ViewportWindowController.createVirtualWindow({
       totalCount: this.#totalCount,
       itemHeight: this.#itemHeight,
-      viewportHeight: windowViewportSize,
-      scrollTop: scrollOffset,
+      viewportHeight: measuredSize ?? this.#viewportHeight,
+      scrollTop: state.scrollOffset,
       overscan: this.#overscan,
     });
   }

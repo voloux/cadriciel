@@ -12,6 +12,21 @@ import {
   SkeletonModel,
 } from "../../../../dist/components/skeleton/index.js";
 
+function styleOf(props: object): CSSStyleDeclaration {
+  const view = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated" } },
+      createElement(Skeleton, { testId: "sized", ...props }),
+    ),
+  );
+  try {
+    return view.getByTestId("sized").style;
+  } finally {
+    view.unmount();
+  }
+}
+
 await describe("Skeleton", async () => {
   await it("renders multi-line text placeholder with aria-hidden and crossfades to children when loaded", () => {
     const loadingView = DomTestController.renderWeb(
@@ -92,5 +107,12 @@ await describe("Skeleton", async () => {
     controller.syncOptions({ variant: "circle", lines: 1, loaded: true, ariaHidden: false });
     assert.equal(controller.getState().loaded, true);
     assert.equal(controller.getState().isHidden, false);
+  });
+
+  await it("keeps a given width next to long text, but never exceeds its container", () => {
+    const avatar = styleOf({ variant: "circle" });
+    assert.deepEqual([avatar.width, avatar.flexShrink, avatar.maxWidth], ["40px", "0", "100%"]);
+    const line = styleOf({ variant: "text", lines: 1, width: "60%" });
+    assert.deepEqual([line.width, line.flexShrink, line.maxWidth], ["60%", "", "100%"]);
   });
 });

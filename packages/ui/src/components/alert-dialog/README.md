@@ -50,6 +50,7 @@ _Source: `packages/ui/src/components/alert-dialog/types/alert_dialog_props.ts`._
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `AlertDialogModel`, behavior in `AlertDialogController`, and style resolution in `AlertDialogToneIconStyleResolver` under unidirectional `MVC` layer rules.
-- **Configuration integration:** Reads `config.defaults.button`, `config.defaults.sheet`, `config.defaults.tokens`, `config.interaction.focusRing`, `config.interaction.haptics`, `config.interaction.press` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="alertdialog"`.
+- **Configuration integration:** Reads `config.defaults.button`, `config.defaults.sheet`, `config.defaults.tokens`, `config.interaction.focusRing`, `config.interaction.haptics`, `config.interaction.press`, `config.layout.safeArea` from the active `VolouxProvider` context.
+- **Layout:** Stays inside the window and out of its notch. A longer text scrolls above the buttons. `width`, `minWidth`, `maxWidth`, and margins in `style` size the dialog, every other style shapes its panel.
+- **Accessibility and keyboard support:** Automatically exposes `role="alertdialog"`. A text that scrolls takes the focus, so that the arrow keys reach all of it.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

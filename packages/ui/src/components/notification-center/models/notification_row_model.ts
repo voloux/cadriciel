@@ -15,6 +15,13 @@ export class NotificationRowModel extends BaseModel<NotificationRowState> {
     this.setState({ ...current, archiving: true });
   }
 
+  clearArchiving(): void {
+    const current = this.getState();
+    if (current.archiving) {
+      this.setState({ ...current, archiving: false });
+    }
+  }
+
   setRowHovered(rowHovered: boolean): void {
     const current = this.getState();
     if (current.rowHovered === rowHovered) {

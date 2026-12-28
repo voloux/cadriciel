@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { act, createElement } from "react";
+import { act, createElement, useLayoutEffect } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 import { MediaPlaybackController, MediaPlaybackModel } from "@voloux/ui/core";
@@ -14,11 +14,55 @@ import {
   AudioPlayerStyleResolver,
 } from "../../../../dist/components/audio-player/index.js";
 
+import type { ReactElement } from "react";
+
+import type { AudioPlayerProps } from "@voloux/ui/media";
+
 function press(target: Element, init: KeyboardEventInit): void {
   act(() => {
     target.dispatchEvent(
       new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }),
     );
+  });
+}
+
+interface PlaylistProps {
+  /** Safari does not report that another file is at its beginning. */
+  readonly isSafari: boolean;
+  readonly track: string;
+  readonly player?: Partial<AudioPlayerProps>;
+}
+
+/** A page with one player for all tracks, whose browser reports the time before effects run. */
+function usePlaylist({ isSafari, track, player }: PlaylistProps): ReactElement {
+  useLayoutEffect(() => {
+    if (!isSafari) {
+      document.querySelector("audio")?.dispatchEvent(new Event("timeupdate"));
+    }
+  }, [isSafari, track]);
+  return createElement(
+    VolouxProvider,
+    { config: { preset: "elevated" } },
+    createElement(AudioPlayer, {
+      durationSec: 200,
+      src: `https://example.com/${track}.mp3`,
+      testId: "list",
+      title: track,
+      ...player,
+    }),
+  );
+}
+
+/** Goes to the beginning with another file, as the media elements of browsers do. */
+function rewindWithFiles(element: HTMLElement): void {
+  const setAttribute = element.setAttribute.bind(element);
+  Object.defineProperty(element, "setAttribute", {
+    value: (name: string, value: string) => {
+      setAttribute(name, value);
+      if (name === "src") {
+        Reflect.set(element, "currentTime", 0);
+      }
+    },
   });
 }
 
@@ -251,6 +295,97 @@ await describe("AudioPlayer", async () => {
     }
   });
 
+  await it("starts another file at its beginning, or at the time that comes with it", () => {
+    for (const isSafari of [true, false]) {
+      const playChanges: boolean[] = [];
+      const draw = (track: string, player?: Partial<AudioPlayerProps>): ReactElement =>
+        createElement(usePlaylist, {
+          isSafari,
+          track,
+          player: {
+            onPlayChange: (next: boolean) => {
+              playChanges.push(next);
+            },
+            ...player,
+          },
+        });
+      const view = DomTestController.renderWeb(draw("first", { currentTimeSec: 150 }));
+      try {
+        const audio = view.getByTestId("list-audio");
+        rewindWithFiles(audio);
+        const readTimes = (): readonly unknown[] => [
+          Reflect.get(audio, "currentTime"),
+          view.getByTestId("list-time").textContent,
+        ];
+        press(view.getByTestId("list"), { key: " " });
+        assert.deepEqual(readTimes(), [150, "2:30 / 3:20"]);
+
+        view.rerender(draw("short", { currentTimeSec: 150, durationSec: 70 }));
+        assert.deepEqual(readTimes(), [0, "0:00 / 1:10"]);
+        view.rerender(draw("resumed", { currentTimeSec: 40 }));
+        assert.deepEqual(readTimes(), [40, "0:40 / 3:20"]);
+        view.rerender(draw("last", { currentTimeSec: 40 }));
+        assert.deepEqual(readTimes(), [0, "0:00 / 3:20"]);
+
+        assert.equal(Reflect.get(audio, "paused"), false, "it goes on playing");
+        assert.deepEqual(playChanges, [true]);
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
+  await it("follows a playback that stops or starts without its button, and reports it once", async () => {
+    const playChanges: boolean[] = [];
+    const view = DomTestController.renderWeb(
+      createElement(usePlaylist, {
+        isSafari: false,
+        track: "first",
+        player: {
+          onPlayChange: (next: boolean) => {
+            playChanges.push(next);
+          },
+        },
+      }),
+    );
+    try {
+      const audio = document.querySelector("audio");
+      const button = view.getByTestId("list-play-toggle");
+      assert.ok(audio !== null);
+      act(() => {
+        audio.dispatchEvent(new Event("ended"));
+      });
+      assert.deepEqual(playChanges, [], "someone moved the paused file to its end");
+
+      act(() => {
+        button.click();
+      });
+      // A phone call.
+      act(() => {
+        audio.pause();
+      });
+      assert.equal(button.getAttribute("aria-label"), "Play first");
+      act(() => {
+        button.click();
+      });
+      assert.equal(audio.paused, false, "one press is enough to go on");
+
+      // At its end, a file stops first.
+      act(() => {
+        audio.pause();
+        audio.dispatchEvent(new Event("ended"));
+      });
+      assert.equal(button.getAttribute("aria-label"), "Play first");
+      await act(async () => {
+        await audio.play();
+      });
+      assert.equal(button.getAttribute("aria-label"), "Pause first");
+      assert.deepEqual(playChanges, [true, false, true, false, true]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("mirrors scrubbing, volume and the waveform in RTL and draws the configured focus ring", () => {
     const seeks: number[] = [];
 
@@ -308,6 +443,11 @@ await describe("AudioPlayer", async () => {
       const firstX = Number((bars[0]?.getAttribute("d") ?? "").split(" ")[1]);
       const lastX = Number((bars[3]?.getAttribute("d") ?? "").split(" ")[1]);
       assert.ok(firstX > lastX);
+
+      act(() => {
+        view.getByTestId("rtl-time").click();
+      });
+      assert.match(view.getByTestId("rtl-time").textContent, /^\u2066-\d:\d\d\u2069 \/ 1:40$/u);
 
       act(() => {
         waveform.focus();

@@ -69,6 +69,7 @@ export function QrCode(props: QrCodeProps): ReactElement {
 
   return (
     <SurfaceFrame
+      fill={state.backgroundColor}
       id={id}
       radius={tokens.radii.md}
       ref={ref}
@@ -76,15 +77,18 @@ export function QrCode(props: QrCodeProps): ReactElement {
       testID={testId}
       tier="raised"
     >
-      <VectorCanvas
-        ariaHidden={state.isOverCapacity ? true : undefined}
-        ariaLabel={state.isOverCapacity ? undefined : state.resolvedAriaLabel}
-        height={state.safeSize}
-        paths={state.paths}
-        role={state.isOverCapacity ? undefined : "img"}
-        testId={testId !== undefined ? `${testId}-svg` : undefined}
-        width={state.safeSize}
-      />
+      <Box style={styles.squareStyle}>
+        <VectorCanvas
+          ariaHidden={state.isOverCapacity ? true : undefined}
+          ariaLabel={state.isOverCapacity ? undefined : state.resolvedAriaLabel}
+          height={state.safeSize}
+          paths={state.paths}
+          role={state.isOverCapacity ? undefined : "img"}
+          style={styles.canvasStyle}
+          testId={testId !== undefined ? `${testId}-svg` : undefined}
+          width={state.safeSize}
+        />
+      </Box>
 
       {state.isOverCapacity ? (
         <Box

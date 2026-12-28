@@ -42,7 +42,7 @@ await describe("Text", async () => {
     }
   });
 
-  await it("maps variants to font roles, rounds weights to the nearest step, and can opt out of tabular numerals", () => {
+  await it("maps variants to font roles, keeps in-between weights, and can opt out of tabular numerals", () => {
     const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
@@ -68,7 +68,7 @@ await describe("Text", async () => {
       assert.equal(tree.getByTestId("role-overline").style.fontFamily, label.style.fontFamily);
       assert.notEqual(label.style.fontFamily, body.style.fontFamily);
 
-      assert.equal(body.style.fontWeight, "400");
+      assert.equal(body.style.fontWeight, "420");
       assert.equal(body.style.fontVariantNumeric, "tabular-nums");
       assert.equal(tree.getByTestId("plain-nums").style.fontVariantNumeric, "normal");
     } finally {

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useMemo } from "react";
 
 import { GesturePhysicsController, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
@@ -6,20 +6,30 @@ import { useHaptics, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   Icon,
+  MeasuredView,
   PressablePrimitive,
   SafeAreaPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
-  useColorScheme,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
-import { TextSlot } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  ControlLabelStyleResolver,
+  HeadingTextStyleResolver,
+  IconSlot,
+  PaintStyleResolver,
+  TextSlot,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { DropdownMenu } from "../../dropdown-menu/index.js";
 import { topBarSafeEdges } from "../constants/top_bar_safe_edges.js";
 import { TopAppBarController } from "../controllers/top_app_bar_controller.js";
@@ -28,19 +38,17 @@ import { TopAppBarStyleResolver } from "../styles/top_app_bar_style_resolver.js"
 import type { ReactElement } from "react";
 
 import type { InteractionState } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { TopAppBarProps } from "../types/top_app_bar_props.js";
 
 export function TopAppBar(props: TopAppBarProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
   const { direction } = useVolouxContext();
   const { messages } = useVolouxMessages();
-  const schemeTokens = tokens[scheme];
   const systemReducedMotion = useReducedMotion();
   const haptics = useHaptics(config.interaction.haptics);
-  const actionsContainerRef = useRef<unknown>(null);
 
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
   const [backInteraction, controller] = useMvcController<InteractionState, TopAppBarController>(
@@ -48,47 +56,58 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
   );
 
   const isScrolled = props.scrolled === true;
+  const surfaceProps = TopAppBarStyleResolver.resolveSurfaceProps(config, isScrolled);
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const { activeTokens: schemeTokens } = useSurfaceContent({ ...surfaceProps, fill: given.fill });
   const isLargeTitle = props.largeTitle === true;
   const showExpandedLargeTitle = isLargeTitle && !isScrolled;
   const isSticky = props.sticky ?? true;
   const useSafeArea = props.safeArea ?? config.layout.safeArea === "auto";
   const writingDirection = props.dir ?? direction;
   const actionItems = props.actionItems ?? [];
-  const visibleActionCount = useOverflowMeasure({
-    containerRef: actionsContainerRef,
-    itemCount: actionItems.length,
-    estimatedItemWidthPx: 88,
-    overflowButtonWidthPx: 40,
-    gapPx: tokens.spacing["2"] ?? 8,
-    enabled: actionItems.length > 1,
+  const { onBack } = props;
+  const itemGap = tokens.spacing["2"] ?? 8;
+  const groupGap = tokens.spacing["3"] ?? 12;
+  const iconButtonSize = tokens.controlHeights.sm;
+  const compactTitleVisible = !showExpandedLargeTitle;
+  const actionKeys = actionItems.map(
+    (item) => `${item.id}:${String(item.label)}:${String(tokens.typography.sm.fontSize)}`,
+  );
+  const overflow = useOverflowMeasure({
+    itemKeys: actionKeys,
+    fixedKeys: [
+      ...(props.leading !== undefined ? ["leading"] : []),
+      ...(props.actions !== undefined ? ["actions"] : []),
+    ],
+    fixedWidth:
+      groupGap +
+      (onBack !== undefined ? iconButtonSize + itemGap : 0) +
+      (props.leading !== undefined ? itemGap : 0) +
+      (props.actions !== undefined ? itemGap : 0) +
+      // A long title ends in an ellipsis, but keeps room for its first word.
+      (compactTitleVisible ? 6 * tokens.typography.md.fontSize : 0),
+    gap: itemGap,
+    overflowButtonWidth: iconButtonSize,
   });
-  const visibleActionItems = actionItems.slice(0, visibleActionCount);
-  const overflowActionItems = actionItems.slice(visibleActionCount);
+  const visibleActionItems = actionItems.slice(0, overflow.visibleCount);
+  const overflowActionItems = actionItems.slice(overflow.visibleCount);
+  // Actions show their natural width, unless the only one that is left has to shrink.
+  const actionShrinkStyle: PrimitiveStyle = overflow.isTight
+    ? ControlLabelStyleResolver.WRAPPER
+    : { flexShrink: 0 };
 
   const backChevron =
     GesturePhysicsController.resolveLogicalDirection("start", writingDirection) === "left"
       ? "chevron-left"
       : "chevron-right";
 
-  const { onBack } = props;
-  const surfaceProps = TopAppBarStyleResolver.resolveSurfaceProps(config, isScrolled);
   const weights = TopAppBarStyleResolver.resolveFontWeights(config);
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const headerStyle = useMemo(
-    () =>
-      TopAppBarStyleResolver.resolveHeaderStyle({
-        isSticky,
-        isScrolled,
-        isMotionReduced,
-        config,
-        schemeTokens,
-        style: props.style,
-      }),
-    [isSticky, isScrolled, isMotionReduced, config, schemeTokens, props.style],
+    () => TopAppBarStyleResolver.resolveHeaderStyle({ isSticky, config, style: given.outer }),
+    [isSticky, config, given.outer],
   );
-
-  const compactTitleVisible = !showExpandedLargeTitle;
 
   const renderSubtitle = (
     fontSize: number,
@@ -150,14 +169,15 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
         gap: showExpandedLargeTitle ? (tokens.spacing["2"] ?? 8) : 0,
       }}
     >
-      <Box
+      <MeasuredView
+        onMeasure={overflow.measureContainer}
         style={{
           display: "flex",
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
           minHeight: tokens.controlHeights.md,
-          gap: tokens.spacing["3"] ?? 12,
+          gap: groupGap,
         }}
       >
         <Box
@@ -189,10 +209,10 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                 justifyContent: "center",
                 width: tokens.controlHeights.sm,
                 height: tokens.controlHeights.sm,
-                borderRadius: tokens.radii.full,
+                borderRadius: ButtonRadiusResolver.resolveRound(tokens, "sm"),
                 borderWidth: 0,
                 backgroundColor: backInteraction.hovered
-                  ? schemeTokens.ramps.neutral.step3
+                  ? TonalFillResolver.resolve(schemeTokens)
                   : "transparent",
                 color: schemeTokens.foreground,
                 flexShrink: 0,
@@ -218,15 +238,25 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                     : undefined,
                 }}
               >
-                <Icon color={schemeTokens.foreground} name={backChevron} size={20} />
+                <Icon
+                  color={schemeTokens.foreground}
+                  mirrorInRtl={false}
+                  name={backChevron}
+                  size="lg"
+                />
               </TextPrimitive>
             </PressablePrimitive>
           ) : null}
 
           {props.leading !== undefined ? (
-            <Box style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}>
+            <MeasuredView
+              onMeasure={(rect) => {
+                overflow.measureItem("leading", rect);
+              }}
+              style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}
+            >
               {props.leading}
-            </Box>
+            </MeasuredView>
           ) : null}
 
           {compactTitleVisible ? (
@@ -252,9 +282,8 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                   as="h1"
                   style={{
                     margin: 0,
-                    fontFamily: uiFontFamily,
-                    fontSize: tokens.typography.lg.fontSize,
-                    lineHeight: `${tokens.typography.lg.lineHeight}px`,
+                    ...HeadingTextStyleResolver.resolve(config, tokens.typography.lg),
+                    textWrap: undefined,
                     fontWeight: weights.semibold,
                     color: schemeTokens.foreground,
                     overflow: "hidden",
@@ -278,47 +307,76 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
 
         {props.actions !== undefined || actionItems.length > 0 ? (
           <Box
-            ref={actionsContainerRef}
             style={{
               display: "inline-flex",
               flexDirection: "row",
               alignItems: "center",
-              gap: tokens.spacing["2"] ?? 8,
-              flexShrink: 0,
+              gap: itemGap,
+              ...actionShrinkStyle,
             }}
             testId={props.testId !== undefined ? `${props.testId}-actions` : undefined}
           >
-            {props.actions}
-            {visibleActionItems.map((item) => (
-              <PressablePrimitive
-                disabled={item.disabled === true}
-                key={item.id}
-                onPress={() => {
-                  item.onSelect?.();
+            {props.actions !== undefined ? (
+              <MeasuredView
+                onMeasure={(rect) => {
+                  overflow.measureItem("actions", rect);
                 }}
                 style={{
                   display: "inline-flex",
+                  flexDirection: "row",
                   alignItems: "center",
-                  gap: tokens.spacing["1.5"] ?? 6,
-                  minHeight: tokens.controlHeights.sm,
-                  paddingInline: tokens.spacing["2.5"] ?? 10,
-                  borderRadius: tokens.radii.md,
-                  borderWidth: 0,
-                  backgroundColor: "transparent",
-                  color: schemeTokens.foreground,
-                  fontFamily: uiFontFamily,
-                  fontSize: tokens.typography.sm.fontSize,
+                  gap: itemGap,
+                  flexShrink: 0,
                 }}
-                testId={
-                  props.testId !== undefined ? `${props.testId}-action-${item.id}` : undefined
-                }
-                type="button"
               >
-                {item.icon}
-                {item.label !== undefined ? (
-                  <TextPrimitive as="span">{item.label}</TextPrimitive>
-                ) : null}
-              </PressablePrimitive>
+                {props.actions}
+              </MeasuredView>
+            ) : null}
+            {visibleActionItems.map((item, index) => (
+              <MeasuredView
+                key={item.id}
+                measureKey={actionKeys[index]}
+                onMeasure={(rect) => {
+                  overflow.measureItem(actionKeys[index] ?? item.id, rect);
+                }}
+                style={{ display: "inline-flex", ...actionShrinkStyle }}
+              >
+                <PressablePrimitive
+                  disabled={item.disabled === true}
+                  onPress={() => {
+                    item.onSelect?.();
+                  }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    ...ControlLabelStyleResolver.WRAPPER,
+                    gap: tokens.spacing["1.5"] ?? 6,
+                    minHeight: tokens.controlHeights.sm,
+                    paddingInline: tokens.spacing["2.5"] ?? 10,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens),
+                    borderWidth: 0,
+                    backgroundColor: "transparent",
+                    color: schemeTokens.foreground,
+                    fontFamily: uiFontFamily,
+                    fontSize: tokens.typography.sm.fontSize,
+                  }}
+                  testId={
+                    props.testId !== undefined ? `${props.testId}-action-${item.id}` : undefined
+                  }
+                  type="button"
+                >
+                  <IconSlot icon={item.icon} size="md" />
+                  {item.label !== undefined ? (
+                    <TextPrimitive
+                      as="span"
+                      numberOfLines={1}
+                      style={UiLabelStyleResolver.resolveButton(config)}
+                    >
+                      {item.label}
+                    </TextPrimitive>
+                  ) : null}
+                </PressablePrimitive>
+              </MeasuredView>
             ))}
             {overflowActionItems.length > 0 ? (
               <DropdownMenu
@@ -334,23 +392,24 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      width: tokens.controlHeights.sm,
-                      height: tokens.controlHeights.sm,
-                      borderRadius: tokens.radii.full,
+                      flexShrink: 0,
+                      width: iconButtonSize,
+                      height: iconButtonSize,
+                      borderRadius: ButtonRadiusResolver.resolveRound(tokens, "sm"),
                       borderWidth: 0,
                       backgroundColor: "transparent",
                       color: schemeTokens.foreground,
                     }}
                     type="button"
                   >
-                    <Icon color={schemeTokens.foreground} name="three-dots" size={16} />
+                    <Icon color={schemeTokens.foreground} name="three-dots" size="md" />
                   </PressablePrimitive>
                 }
               />
             ) : null}
           </Box>
         ) : null}
-      </Box>
+      </MeasuredView>
 
       {showExpandedLargeTitle ? (
         <Box
@@ -375,12 +434,9 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
               as="h1"
               style={{
                 margin: 0,
-                fontFamily: uiFontFamily,
-                fontSize: tokens.typography.displaySm.fontSize,
-                lineHeight: `${tokens.typography.displaySm.lineHeight}px`,
+                ...HeadingTextStyleResolver.resolve(config, tokens.typography.displaySm),
                 fontWeight: weights.bold,
                 color: schemeTokens.foreground,
-                textWrap: config.typography.textWrapHeadings,
               }}
               testId={props.testId !== undefined ? `${props.testId}-title` : undefined}
             >
@@ -410,9 +466,13 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
     >
       <SurfaceFrame
         emphasis={surfaceProps.emphasis}
+        fill={given.fill}
         padding={0}
         radius={tokens.radii.none}
-        style={{ width: "100%", boxSizing: "border-box" }}
+        style={PaintStyleResolver.apply(
+          TopAppBarStyleResolver.resolveBarStyle({ isScrolled, tokens, schemeTokens }),
+          given.paint,
+        )}
         tier={surfaceProps.tier}
       >
         {useSafeArea ? (

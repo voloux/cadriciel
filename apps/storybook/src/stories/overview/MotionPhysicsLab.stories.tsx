@@ -331,6 +331,7 @@ function MotionPhysicsLabView(): ReactElement {
             <button
               type="button"
               aria-label="Tactile spring press pad"
+              data-vx-focus-ring="outside"
               onPointerDown={() => {
                 setPadPressed(true);
                 setPressCount((count) => count + 1);

@@ -4,6 +4,7 @@ import { BaseController } from "../../core/mvc/index.js";
 import { ContrastGuardModel } from "../models/contrast_guard_model.js";
 import { OklchColorModel } from "../models/oklch_color_model.js";
 import { TokenSetModel } from "../models/token_set_model.js";
+import { CornerRadiusResolver } from "../utils/corner_radius_resolver.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 
@@ -14,6 +15,7 @@ import type { SeedColorAdjustment } from "../types/seed_color_adjustment.js";
 import type { SemanticTone } from "../types/semantic_tone.js";
 import type { SpringCurveResult } from "../types/spring_curve_result.js";
 import type { TonalRamp } from "../types/tonal_ramp.js";
+import type { TonalRampOptions } from "../types/tonal_ramp_options.js";
 
 export class TokenCompilerController extends BaseController<CompiledTokenSet, TokenSetModel> {
   static readonly #LIGHT_SURFACE_STEPS: ReadonlyArray<readonly [number, number]> = [
@@ -100,8 +102,6 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
           }
         : parsedNeutral;
     const chromaRef = Math.max(0.12, Math.min(0.22, brand.c));
-    const accentHue = (brand.h + 150) % 360;
-    const accentLightness = accentHue >= 60 && accentHue <= 110 ? Math.max(0.72, brand.l) : brand.l;
 
     const seeds: Record<SemanticTone, OklchColor> = {
       neutral,
@@ -109,11 +109,11 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
       secondary:
         config.color.semantic.secondary !== undefined
           ? OklchColorModel.parseToOklch(config.color.semantic.secondary)
-          : { l: brand.l, c: chromaRef * 0.85, h: (brand.h + 45) % 360, alpha: 1 },
+          : TokenCompilerController.#deriveCompanionSeed(brand, neutral, 45, chromaRef * 0.85),
       accent:
         config.color.semantic.accent !== undefined
           ? OklchColorModel.parseToOklch(config.color.semantic.accent)
-          : { l: accentLightness, c: chromaRef * 0.95, h: accentHue, alpha: 1 },
+          : TokenCompilerController.#deriveCompanionSeed(brand, neutral, 150, chromaRef * 0.95),
       success:
         config.color.semantic.success !== undefined
           ? OklchColorModel.parseToOklch(config.color.semantic.success)
@@ -121,7 +121,8 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
       warning:
         config.color.semantic.warning !== undefined
           ? OklchColorModel.parseToOklch(config.color.semantic.warning)
-          : { l: 0.68, c: chromaRef * 0.9, h: 75, alpha: 1 },
+          : // Amber light enough for dark ink: white on a mid amber only reaches about 3:1.
+            { l: 0.78, c: chromaRef * 0.9, h: 75, alpha: 1 },
       danger:
         config.color.semantic.danger !== undefined
           ? OklchColorModel.parseToOklch(config.color.semantic.danger)
@@ -142,6 +143,9 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
 
     const r = config.geometry.radiusBase;
     const cap = config.geometry.borderRadiusCap;
+    // Very round themes keep the corners of cards and dialogs outside of their padding.
+    const cardCap = CornerRadiusResolver.fit(cap, spacing["3"] ?? 0);
+    const dialogCap = CornerRadiusResolver.fit(cap, spacing["5"] ?? 0);
     const hRatio = config.geometry.controlHeightRatio * densityMult;
     const baseFont = config.typography.baseSize;
     const ratio = config.typography.scaleRatio;
@@ -155,11 +159,11 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
       spacing,
       radii: {
         none: 0,
-        xs: Math.min(cap, Math.round(r * 0.5)),
-        sm: Math.min(cap, Math.round(r * 0.75)),
-        md: Math.min(cap, r),
-        lg: Math.min(cap, Math.round(r * 1.5)),
-        xl: Math.min(cap, Math.round(r * 2)),
+        xs: Math.min(cardCap, Math.round(r * 0.5)),
+        sm: Math.min(cardCap, Math.round(r * 0.75)),
+        md: Math.min(cardCap, r),
+        lg: Math.min(cardCap, Math.round(r * 1.5)),
+        xl: Math.min(dialogCap, Math.round(r * 2)),
         full: Math.min(cap, 9999),
       },
       controlHeights: {
@@ -179,10 +183,7 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
     chromaScale: number,
     contrastMode: "standard" | "high" | "apca-strict",
     isNeutral = false,
-    options?: {
-      readonly canvasLightness?: number | undefined;
-      readonly preserveExactSeed?: boolean | undefined;
-    },
+    options?: TonalRampOptions,
   ): TonalRamp {
     const neutralMode = isNeutral || seed.c <= 0.045;
     let surfaceCurve = TokenCompilerController.#DARK_CHROMATIC_SURFACE_STEPS;
@@ -209,25 +210,65 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
     });
 
     const step1 = hexSteps[0] ?? "#ffffff";
-    const exactHex =
+    const step3 = hexSteps[2] ?? "#f1f5f9";
+    const backdrops = options?.surfaces ?? [];
+    // A color chosen for one scheme is meant for its page, even where it hardly stands out there.
+    const solidBackdrops = options?.explicitForScheme === true ? [] : backdrops.slice(0, 2);
+
+    const preserved =
       options?.preserveExactSeed === true
-        ? OklchColorModel.oklchToSrgbHex({ l: seed.l, c: seed.c, h: seed.h, alpha: 1 })
+        ? TokenCompilerController.#resolvePreservedSolidStep(seed, scheme, guard, solidBackdrops)
         : undefined;
+    const solid =
+      preserved ??
+      TokenCompilerController.#resolveAccessibleSolidStep(
+        seed,
+        scheme,
+        scaledChroma,
+        guard,
+        solidBackdrops,
+        isNeutral,
+      );
+
+    // Tone text is drawn on the page, on cards, inside recessed fields, and on its own soft fill, so
+    // it has to stay readable on all of them and not only on `step1`.
+    const softFill =
+      scheme === "light"
+        ? step3
+        : OklchColorModel.compositeOver(
+            OklchColorModel.formatWithAlpha(OklchColorModel.parseToOklch(solid.step9), 0.16),
+            backdrops[1] ?? step1,
+          );
+    const inkBackgrounds = [step1, ...backdrops, softFill];
     const step11BaseL = scheme === "light" ? 0.4 : 0.79;
     const step11BaseC = neutralMode
       ? Math.min(0.018, scaledChroma * (scheme === "light" ? 0.88 : 0.78))
       : scaledChroma * (scheme === "light" ? 0.88 : 0.78);
-    const step11 =
-      exactHex !== undefined && guard.passes(exactHex, step1, "text")
-        ? exactHex
-        : TokenCompilerController.#resolveAccessibleTextStep(
-            seed.h,
-            step11BaseL,
-            step11BaseC,
-            step1,
-            scheme,
-            guard,
-          );
+    const solidInk = OklchColorModel.parseToOklch(solid.step9);
+    const isSolidStrongInk =
+      scheme === "light" ? solidInk.l <= step11BaseL : solidInk.l >= step11BaseL;
+    let ink: OklchColor;
+    if (options?.preserveExactSeed === true) {
+      ink = seed;
+    } else if (isSolidStrongInk && !isNeutral) {
+      // Black and navy on light pages, or yellow and white on dark ones, are strong enough as text.
+      // A lighter or darker variant would turn the brand's links and selected labels gray.
+      ink = solidInk;
+    } else {
+      ink = OklchColorModel.parseToOklch(
+        TokenCompilerController.#resolveAccessibleTextStep(
+          seed.h,
+          step11BaseL,
+          step11BaseC,
+          step1,
+          scheme,
+          guard,
+        ),
+      );
+    }
+    const step11 = guard.resolveNearestReadable(ink, inkBackgrounds);
+    // The hover shade of a tinted part carries the same text as the fill it has at rest.
+    const step4 = guard.resolveReadableFill(hexSteps[3] ?? "#e2e8f0", step3, [step11]);
 
     const step12L = scheme === "light" ? 0.175 : 0.93;
     const step12C = neutralMode
@@ -235,19 +276,11 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
       : scaledChroma * (scheme === "light" ? 0.55 : 0.25);
     const step12 = OklchColorModel.oklchToSrgbHex({ l: step12L, c: step12C, h: seed.h, alpha: 1 });
 
-    const preserved =
-      options?.preserveExactSeed === true
-        ? TokenCompilerController.#resolvePreservedSolidStep(seed, guard)
-        : undefined;
-    const solid =
-      preserved ??
-      TokenCompilerController.#resolveAccessibleSolidStep(seed, scheme, scaledChroma, guard);
-
     return {
       step1,
       step2: hexSteps[1] ?? "#f8fafc",
-      step3: hexSteps[2] ?? "#f1f5f9",
-      step4: hexSteps[3] ?? "#e2e8f0",
+      step3,
+      step4,
       step5: hexSteps[4] ?? "#cbd5e1",
       step6: hexSteps[5] ?? "#94a3b8",
       step7: hexSteps[6] ?? "#64748b",
@@ -283,11 +316,13 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
    * Lists the configured seed colors that `color.preserveBrandSeed` could not keep exact.
    *
    * `preserveBrandSeed` keeps a seed on the solid step only while a readable foreground exists
-   * under the active `color.contrast` mode; otherwise the solid color is shifted until one does.
-   * That shift is silent at runtime, so a brand color can render differently from the configured
-   * hex (for example `#FF6363` under `apca-strict`). This reports every such shift so it can be
-   * resolved in the config, typically by choosing a less strict `color.contrast` mode. Returns an
-   * empty list when `preserveBrandSeed` is off, because seeds are then re-shaped by design.
+   * under the active `color.contrast` mode and the fill is visible against the page; otherwise the
+   * solid color is shifted until both hold. Colors set for one scheme through `color.brand.light`
+   * or `color.brand.dark` are only checked for readability. That shift is silent at runtime, so a
+   * brand color can render differently from the configured hex (for example `#FF6363` under
+   * `apca-strict`). This reports every such shift so it can be resolved in the config, typically by
+   * choosing a less strict `color.contrast` mode. Returns an empty list when `preserveBrandSeed` is
+   * off, because seeds are then re-shaped by design.
    */
   static findAdjustedSeedColors(tokens: CompiledTokenSet): readonly SeedColorAdjustment[] {
     const { color, palette } = tokens.config;
@@ -368,6 +403,36 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
     const brandSeed =
       customBrandInput !== undefined ? OklchColorModel.parseToOklch(customBrandInput) : seeds.brand;
 
+    const customSurfaceInput =
+      scheme === "light" ? config.color.surface.light : config.color.surface.dark;
+    const hasCustomSurface = customSurfaceInput !== undefined;
+    const customSurfaceRecessedInput =
+      scheme === "light" ? config.color.surfaceRecessed.light : config.color.surfaceRecessed.dark;
+    const hasCustomSurfaceRecessed = customSurfaceRecessedInput !== undefined;
+
+    const buildNeutralRamp = (surfaces: readonly string[] | undefined): TonalRamp =>
+      TokenCompilerController.generateTonalRamp(
+        seeds.neutral,
+        scheme,
+        config.color.chromaScale,
+        config.color.contrast,
+        true,
+        { canvasLightness: customCanvasOklch?.l, surfaces },
+      );
+    // The default surface fills are steps of the neutral ramp, which do not depend on `surfaces`.
+    const neutralFills = buildNeutralRamp(undefined);
+    const defaultSurface = scheme === "dark" ? neutralFills.step3 : "#ffffff";
+    const surface = hasCustomSurface
+      ? OklchColorModel.oklchToSrgbHex(OklchColorModel.parseToOklch(customSurfaceInput))
+      : defaultSurface;
+    const defaultSurfaceRecessed = scheme === "dark" ? neutralFills.step1 : neutralFills.step2;
+    const surfaceRecessed = hasCustomSurfaceRecessed
+      ? OklchColorModel.oklchToSrgbHex(OklchColorModel.parseToOklch(customSurfaceRecessedInput))
+      : defaultSurfaceRecessed;
+    // A translucent fill shows the page behind it, so contrast is measured on the color that is seen.
+    const seenSurface = OklchColorModel.compositeOver(surface, canvas);
+    const surfaces = [canvas, seenSurface, OklchColorModel.compositeOver(surfaceRecessed, canvas)];
+
     // An explicitly configured semantic seed is part of the brand's palette, so it follows the same
     // `preserveBrandSeed` contract as the brand color: kept exact when it passes ContrastGuard,
     // instead of being re-shaped by the preset's chroma scale.
@@ -378,27 +443,26 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
         config.color.chromaScale,
         config.color.contrast,
         false,
-        config.color.preserveBrandSeed && config.color.semantic[tone] !== undefined
-          ? { preserveExactSeed: true }
-          : undefined,
+        {
+          preserveExactSeed:
+            config.color.preserveBrandSeed && config.color.semantic[tone] !== undefined,
+          surfaces,
+        },
       );
 
     const ramps: Record<SemanticTone, TonalRamp> = {
-      neutral: TokenCompilerController.generateTonalRamp(
-        seeds.neutral,
-        scheme,
-        config.color.chromaScale,
-        config.color.contrast,
-        true,
-        customCanvasOklch !== undefined ? { canvasLightness: customCanvasOklch.l } : undefined,
-      ),
+      neutral: buildNeutralRamp(surfaces),
       brand: TokenCompilerController.generateTonalRamp(
         brandSeed,
         scheme,
         config.color.chromaScale,
         config.color.contrast,
         false,
-        config.color.preserveBrandSeed ? { preserveExactSeed: true } : undefined,
+        {
+          preserveExactSeed: config.color.preserveBrandSeed,
+          explicitForScheme: customBrandInput !== undefined,
+          surfaces,
+        },
       ),
       secondary: buildSemanticRamp("secondary"),
       accent: buildSemanticRamp("accent"),
@@ -410,63 +474,31 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
 
     const customForegroundInput =
       scheme === "light" ? config.color.foreground.light : config.color.foreground.dark;
-    let foreground: string;
-    if (customForegroundInput !== undefined) {
-      const parsedFg = OklchColorModel.parseToOklch(customForegroundInput);
-      const exactFgHex = OklchColorModel.oklchToSrgbHex({
-        l: parsedFg.l,
-        c: parsedFg.c,
-        h: parsedFg.h,
-        alpha: 1,
-      });
-      foreground = guard.passes(exactFgHex, canvas, "text")
-        ? exactFgHex
-        : guard.ensureAccessibleForeground(canvas, parsedFg, "text");
-    } else {
-      foreground = guard.ensureAccessibleForeground(
-        canvas,
-        OklchColorModel.parseToOklch(ramps.neutral.step12),
-        "text",
-      );
-    }
+    const foreground = guard.resolveNearestReadable(
+      OklchColorModel.parseToOklch(
+        customForegroundInput ??
+          guard.ensureAccessibleForeground(
+            canvas,
+            OklchColorModel.parseToOklch(ramps.neutral.step12),
+            "text",
+          ),
+      ),
+      surfaces,
+    );
 
     const customForegroundMutedInput =
       scheme === "light" ? config.color.foregroundMuted.light : config.color.foregroundMuted.dark;
-    let foregroundMuted: string;
-    if (customForegroundMutedInput !== undefined) {
-      const parsedFgMuted = OklchColorModel.parseToOklch(customForegroundMutedInput);
-      const exactFgMutedHex = OklchColorModel.oklchToSrgbHex({
-        l: parsedFgMuted.l,
-        c: parsedFgMuted.c,
-        h: parsedFgMuted.h,
-        alpha: 1,
-      });
-      foregroundMuted = guard.passes(exactFgMutedHex, canvas, "text")
-        ? exactFgMutedHex
-        : guard.ensureAccessibleForeground(canvas, parsedFgMuted, "text");
-    } else {
-      foregroundMuted = guard.ensureAccessibleForeground(
-        canvas,
-        OklchColorModel.parseToOklch(ramps.neutral.step11),
-        "text",
-      );
-    }
-
-    const customSurfaceInput =
-      scheme === "light" ? config.color.surface.light : config.color.surface.dark;
-    const hasCustomSurface = customSurfaceInput !== undefined;
-    const defaultSurface = scheme === "dark" ? ramps.neutral.step3 : "#ffffff";
-    const surface = hasCustomSurface
-      ? OklchColorModel.oklchToSrgbHex(OklchColorModel.parseToOklch(customSurfaceInput))
-      : defaultSurface;
-
-    const customSurfaceRecessedInput =
-      scheme === "light" ? config.color.surfaceRecessed.light : config.color.surfaceRecessed.dark;
-    const hasCustomSurfaceRecessed = customSurfaceRecessedInput !== undefined;
-    const defaultSurfaceRecessed = scheme === "dark" ? ramps.neutral.step1 : ramps.neutral.step2;
-    const surfaceRecessed = hasCustomSurfaceRecessed
-      ? OklchColorModel.oklchToSrgbHex(OklchColorModel.parseToOklch(customSurfaceRecessedInput))
-      : defaultSurfaceRecessed;
+    const foregroundMuted = guard.resolveNearestReadable(
+      OklchColorModel.parseToOklch(
+        customForegroundMutedInput ??
+          guard.ensureAccessibleForeground(
+            canvas,
+            OklchColorModel.parseToOklch(ramps.neutral.step11),
+            "text",
+          ),
+      ),
+      surfaces,
+    );
 
     const customBorderInput =
       scheme === "light" ? config.color.border.light : config.color.border.dark;
@@ -511,8 +543,12 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
     }
 
     const neutralDarkOklch = OklchColorModel.parseToOklch(ramps.neutral.step12);
+    const customScrim = config.color.scrim[scheme];
     let scrim: string;
-    if (config.color.hueTintedNeutrals) {
+    if (customScrim !== undefined) {
+      const parsedScrim = OklchColorModel.parseToOklch(customScrim);
+      scrim = OklchColorModel.formatWithAlpha(parsedScrim, parsedScrim.alpha);
+    } else if (config.color.hueTintedNeutrals) {
       scrim = OklchColorModel.formatWithAlpha(
         {
           l: scheme === "light" ? 0.16 : 0.06,
@@ -528,13 +564,22 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
       scrim = "rgba(2, 6, 23, 0.62)";
     }
 
-    const focusRing = TokenCompilerController.#resolveAccessibleFocusRing(
-      ramps.brand.step9,
-      canvas,
-      surface,
-      scheme,
-      guard,
-    );
+    // A configured ring color is a deliberate choice, so it stays exact; the contrast audit reports
+    // it when it is hard to see.
+    const customFocusRing = config.color.focusRing[scheme];
+    const focusRing =
+      customFocusRing !== undefined
+        ? OklchColorModel.oklchToSrgbHex({
+            ...OklchColorModel.parseToOklch(customFocusRing),
+            alpha: 1,
+          })
+        : TokenCompilerController.#resolveAccessibleFocusRing(
+            ramps.brand.step9,
+            canvas,
+            seenSurface,
+            scheme,
+            guard,
+          );
 
     return {
       scheme,
@@ -605,19 +650,44 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
     };
   }
 
+  /**
+   * Derives a companion tone from the brand hue. The brand's lightness is clamped to a mid range,
+   * because a near-black or near-white brand has no visible hue of its own to rotate: without the
+   * clamp every derived tone collapses to the same black or white. An achromatic brand gets neutral
+   * companions, since rotating its meaningless hue would introduce an unrelated color.
+   */
+  static #deriveCompanionSeed(
+    brand: OklchColor,
+    neutral: OklchColor,
+    hueShift: number,
+    chroma: number,
+  ): OklchColor {
+    const h = (brand.h + hueShift) % 360;
+    // Yellow-green hues only look clean when light; darker ones turn olive.
+    const minLightness = hueShift === 150 && h >= 60 && h <= 110 ? 0.72 : 0.45;
+    const l = Math.max(minLightness, Math.min(0.75, brand.l));
+    return brand.c < 0.02
+      ? { l: hueShift === 150 ? 0.42 : 0.55, c: Math.min(0.03, neutral.c), h: neutral.h, alpha: 1 }
+      : { l, c: chroma, h, alpha: 1 };
+  }
+
   static #searchSolidDirection(
     seed: OklchColor,
     scaledChroma: number,
-    direction: "darken" | "lighten",
+    direction: "darken" | "lighten" | "lift",
     guard: ContrastGuardModel,
+    isVisible: (fillHex: string) => boolean,
   ): { readonly step9: string; readonly onSolid: string; readonly score: number } | undefined {
-    let l = direction === "darken" ? Math.min(seed.l, 0.65) : Math.max(seed.l, 0.52);
+    let l = Math.max(seed.l, 0.12);
+    if (direction !== "lift") {
+      l = direction === "darken" ? Math.min(seed.l, 0.65) : Math.max(seed.l, 0.52);
+    }
     let c = scaledChroma;
-    const targetInk = direction === "darken" ? "#ffffff" : "#000000";
+    const targetInk = direction === "lighten" ? "#000000" : "#ffffff";
 
     for (let attempt = 0; attempt <= 36; attempt += 1) {
       const step9 = OklchColorModel.oklchToSrgbHex({ l, c, h: seed.h, alpha: 1 });
-      if (guard.passes(targetInk, step9, "text")) {
+      if (guard.passes(targetInk, step9, "text") && isVisible(step9)) {
         const onSolid = guard.selectOnSolidForeground(step9, "text");
         if (guard.passes(onSolid, step9, "text")) {
           const actual = OklchColorModel.parseToOklch(step9);
@@ -669,27 +739,45 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
     scheme: "light" | "dark",
     scaledChroma: number,
     guard: ContrastGuardModel,
+    backdrops: readonly string[],
+    isNeutral: boolean,
   ): { readonly step9: string; readonly step10: string; readonly onSolid: string } {
-    const darkened = TokenCompilerController.#searchSolidDirection(
-      seed,
-      scaledChroma,
-      "darken",
-      guard,
-    );
-    const lightened = TokenCompilerController.#searchSolidDirection(
-      seed,
-      scaledChroma,
-      "lighten",
-      guard,
+    const isVisible = (fillHex: string): boolean => guard.isFillVisible(fillHex, backdrops, scheme);
+    const seedIsVisible = isVisible(
+      OklchColorModel.oklchToSrgbHex({ l: seed.l, c: scaledChroma, h: seed.h, alpha: 1 }),
     );
 
+    // A black brand on a dark canvas (or a white one on a light canvas) inverts, the way such brands
+    // present themselves, rather than turning into a mid gray that looks disabled.
+    if (!isNeutral && !seedIsVisible && seed.c <= 0.03) {
+      const inverted = TokenCompilerController.#resolvePreservedSolidStep(
+        { ...seed, l: scheme === "dark" ? Math.max(0.93, 1 - seed.l) : Math.min(0.2, 1 - seed.l) },
+        scheme,
+        guard,
+        [],
+      );
+      if (inverted !== undefined) {
+        return inverted;
+      }
+    }
+
+    const directions = seedIsVisible
+      ? (["darken", "lighten"] as const)
+      : (["darken", "lighten", "lift"] as const);
     let best:
       | { readonly step9: string; readonly onSolid: string; readonly score: number }
       | undefined;
-    if (darkened !== undefined && lightened !== undefined) {
-      best = darkened.score <= lightened.score ? darkened : lightened;
-    } else {
-      best = darkened ?? lightened;
+    for (const direction of directions) {
+      const candidate = TokenCompilerController.#searchSolidDirection(
+        seed,
+        scaledChroma,
+        direction,
+        guard,
+        isVisible,
+      );
+      if (candidate !== undefined && (best === undefined || candidate.score < best.score)) {
+        best = candidate;
+      }
     }
 
     if (best !== undefined) {
@@ -805,11 +893,16 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
 
   static #resolvePreservedSolidStep(
     seed: OklchColor,
+    scheme: "light" | "dark",
     guard: ContrastGuardModel,
+    backdrops: readonly string[],
   ): { readonly step9: string; readonly step10: string; readonly onSolid: string } | undefined {
     const exactHex = OklchColorModel.oklchToSrgbHex({ l: seed.l, c: seed.c, h: seed.h, alpha: 1 });
     const onSolid = guard.selectOnSolidForeground(exactHex, "text");
-    if (!guard.passes(onSolid, exactHex, "text")) {
+    if (
+      !guard.passes(onSolid, exactHex, "text") ||
+      !guard.isFillVisible(exactHex, backdrops, scheme, true)
+    ) {
       return undefined;
     }
     return {
@@ -831,10 +924,7 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
     chromaScale: number,
     contrastMode: "standard" | "high" | "apca-strict",
     isNeutral = false,
-    options?: {
-      readonly canvasLightness?: number | undefined;
-      readonly preserveExactSeed?: boolean | undefined;
-    },
+    options?: TonalRampOptions,
   ): TonalRamp {
     return TokenCompilerController.generateTonalRamp(
       seed,

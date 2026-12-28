@@ -2,6 +2,22 @@ import type { AriaAccessibilityInput } from "../types/aria_accessibility_input.j
 import type { NativeAccessibilityProps } from "../types/native_accessibility_props.js";
 
 export class AccessibilityMapper {
+  /** Roles read out as one element. A native view has to say so before a screen reader stops at it. */
+  static readonly #SINGLE_ELEMENT_ROLES: ReadonlySet<string> = new Set([
+    "button",
+    "checkbox",
+    "img",
+    "menuitemcheckbox",
+    "menuitemradio",
+    "meter",
+    "option",
+    "progressbar",
+    "radio",
+    "slider",
+    "switch",
+    "tab",
+  ]);
+
   static readonly ROLE_MAP: Readonly<
     Record<string, NativeAccessibilityProps["accessibilityRole"]>
   > = {
@@ -16,6 +32,7 @@ export class AccessibilityMapper {
     menu: "menu",
     menubar: "menubar",
     menuitem: "menuitem",
+    meter: "progressbar",
     none: "none",
     presentation: "none",
     progressbar: "progressbar",
@@ -42,6 +59,10 @@ export class AccessibilityMapper {
       input["aria-valuetext"] !== undefined;
 
     return {
+      accessible:
+        input.role !== undefined && AccessibilityMapper.#SINGLE_ELEMENT_ROLES.has(input.role)
+          ? true
+          : undefined,
       accessibilityRole: mappedRole,
       accessibilityLabel: input["aria-label"],
       accessibilityState: {
