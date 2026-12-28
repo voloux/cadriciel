@@ -147,6 +147,7 @@ export function Box(props: BoxProps): ReactElement {
     className: props.className,
     "data-testid": props.testId,
     "data-vx-focus-ring": drawsFocusRing ? (props.focusRing ?? defaultFocusRing) : undefined,
+    "data-vx-holds-touch": holdsTouch === undefined ? undefined : "true",
     "data-vx-scroll-column": NativeScrollStyleResolver.isScrollingColumn(props.style ?? {})
       ? "true"
       : undefined,

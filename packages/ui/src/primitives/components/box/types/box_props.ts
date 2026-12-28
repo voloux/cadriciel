@@ -108,7 +108,8 @@ export interface BoxProps {
   readonly swipeDirections?: readonly SwipeDirection[] | undefined;
   /**
    * Keeps a finger on the box from scrolling anything while `true`, such as while an item is
-   * dragged after a long press. Pass `false` before that, so that the box is prepared. Web only.
+   * dragged after a long press. Pass `false` before that, so that the box is prepared: phones then
+   * neither select the text under the finger nor open the menu of a link. Web only.
    */
   readonly holdsTouch?: boolean | undefined;
   readonly onFocus?:

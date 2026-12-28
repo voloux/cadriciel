@@ -320,6 +320,17 @@ export class RuntimeCssView extends BaseView<void, string> {
     "    height: max(100%, var(--vx-touch-target-min, 44px));",
     "  }",
     "}",
+    // Phones select the text under a finger that is held, also where the long press does something.
+    "@media (pointer: coarse) {",
+    '  :where([data-vx-holds-touch="true"]) {',
+    "    -webkit-user-select: none;",
+    "    user-select: none;",
+    "  }",
+    '  :where([data-vx-holds-touch="true"] :is(input, textarea, [contenteditable])) {',
+    "    -webkit-user-select: text;",
+    "    user-select: text;",
+    "  }",
+    "}",
     // Text in front of the control keeps its own presses.
     '[data-vx-hit-expand="end"]::after {',
     "  left: auto;",

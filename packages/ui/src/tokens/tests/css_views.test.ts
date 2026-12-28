@@ -216,6 +216,15 @@ await describe("WebCssView and RuntimeCssView", async () => {
     assert.ok(css.indexOf('[data-vx-hit-expand="end"]') > css.indexOf(area));
   });
 
+  await it("keeps phones from selecting text where a held finger does something else", () => {
+    const held = ':where([data-vx-holds-touch="true"])';
+    const touch = cssFrom(RuntimeCssView.render(), `@media (pointer: coarse) {\n  ${held}`);
+    assert.match(ruleBody(touch, held), /-webkit-user-select: none;\s+user-select: none;/u);
+    // Safari does not let people type where text cannot be selected.
+    const fields = ':where([data-vx-holds-touch="true"] :is(input, textarea, [contenteditable]))';
+    assert.match(ruleBody(touch, fields), /-webkit-user-select: text;\s+user-select: text;/u);
+  });
+
   await it("keeps the items of a scrolling column at their size unless they say otherwise", () => {
     const css = RuntimeCssView.render();
     const boxless = ':is([style*="display: contents"], [style*="display:contents"])';

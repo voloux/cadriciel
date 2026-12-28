@@ -468,6 +468,8 @@ await describe("ContextMenu", async () => {
   await it("keeps the keyboard on its item when the space around the items is pressed", () => {
     const tree = DomTestController.renderWeb(regionMenu([]));
     try {
+      const area = getById("region").closest("[data-vx-holds-touch]");
+      assert.ok(area !== null, "phones select no text under a held finger");
       pressRight(getById("region"));
       assert.equal(focusedId(), "ctx-item-copy");
       assert.equal(keepsFocus(getById("ctx-menu").parentElement), true);

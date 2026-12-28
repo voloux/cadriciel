@@ -275,6 +275,7 @@ export function Card(props: CardProps): ReactElement {
       {isInteractive ? (
         <Box
           dataAttributes={NestedEventGuard.PRESS_AREA}
+          holdsTouch={isDisabled || onLongPress === undefined ? undefined : false}
           id={contentId}
           onClick={handleClick}
           onPointerCancel={(event) => {

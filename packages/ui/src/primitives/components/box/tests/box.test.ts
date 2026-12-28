@@ -31,6 +31,13 @@ function dispatchTouch(element: Element, type: string, clientX: number, clientY:
   return event.defaultPrevented;
 }
 
+function readTouchMark(props: Partial<BoxProps>): string | null {
+  const tree = DomTestController.renderWeb(createElement(Box, { ...props, testId: "box" }));
+  const mark = tree.getByTestId("box").getAttribute("data-vx-holds-touch");
+  tree.unmount();
+  return mark;
+}
+
 /** Moves a finger on a box and returns whether the box kept the browser from scrolling. */
 function holdsBackScrolling(props: Partial<BoxProps>, x: number, y: number): boolean {
   const tree = DomTestController.renderWeb(createElement(Box, { testId: "box", ...props }));
@@ -358,6 +365,14 @@ await describe("Box", async () => {
       "nothing is picked up yet",
     );
     assert.equal(holdsBackScrolling({ holdsTouch: true }, 0, 20), true);
+  });
+
+  await it("says where a held finger does something, so that phones select no text there", () => {
+    assert.deepEqual([{}, { holdsTouch: false }, { holdsTouch: true }].map(readTouchMark), [
+      null,
+      "true",
+      "true",
+    ]);
   });
 
   await it("marks columns that scroll, whose items keep their size", () => {

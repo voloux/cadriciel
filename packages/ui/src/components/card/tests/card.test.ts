@@ -372,6 +372,7 @@ await describe("Card", async () => {
     );
     try {
       const text = tree.getByTestId("text");
+      assert.ok(text.closest("[data-vx-holds-touch]") !== null, "phones select no text there");
       sendMouse(text, "pointerdown", 10);
       passTime(context, 600);
       sendMouse(text, "pointerup", 10);
