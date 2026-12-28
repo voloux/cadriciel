@@ -334,7 +334,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
     [state.allFlatOptions],
   );
 
-  const placeholder = props.placeholder ?? "Select...";
+  const placeholder = props.placeholder ?? `${messages.select}...`;
   // React Native has no select element of its own.
   const usesNativeSelect =
     (props.nativeProgressive ?? config.defaults.select.nativeProgressive) &&

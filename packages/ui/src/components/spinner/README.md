@@ -19,15 +19,15 @@ export function Example() {
 
 ## Props
 
-| Name        | Type                             | Default     | Description                                                              |
-| ----------- | -------------------------------- | ----------- | ------------------------------------------------------------------------ |
-| `variant`   | `SpinnerVariant`                 | `"ring"`    | Visual layout variant for the component                                  |
-| `size`      | `"sm" \| "md" \| "lg" \| number` | `"md"`      | Named sizes follow the text, numbers are pixels                          |
-| `tone`      | `SemanticTone`                   | `"brand"`   | Semantic color ramp applied to background, border, and foreground tokens |
-| `ariaLabel` | `string`                         | `"Loading"` | Accessible label exposed to assistive technologies                       |
-| `id`        | `string`                         | `undefined` | Explicit element identifier used for label association and DOM targeting |
-| `testId`    | `string`                         | `undefined` | Stable `data-testid` selector for automated tests                        |
-| `style`     | `PrimitiveStyle`                 | `undefined` | Inline style overrides merged onto the root element                      |
+| Name        | Type                             | Default            | Description                                                              |
+| ----------- | -------------------------------- | ------------------ | ------------------------------------------------------------------------ |
+| `variant`   | `SpinnerVariant`                 | `"ring"`           | Visual layout variant for the component                                  |
+| `size`      | `"sm" \| "md" \| "lg" \| number` | `"md"`             | Named sizes follow the text, numbers are pixels                          |
+| `tone`      | `SemanticTone`                   | `"brand"`          | Semantic color ramp applied to background, border, and foreground tokens |
+| `ariaLabel` | `string`                         | `messages.loading` | Accessible label exposed to assistive technologies                       |
+| `id`        | `string`                         | `undefined`        | Explicit element identifier used for label association and DOM targeting |
+| `testId`    | `string`                         | `undefined`        | Stable `data-testid` selector for automated tests                        |
+| `style`     | `PrimitiveStyle`                 | `undefined`        | Inline style overrides merged onto the root element                      |
 
 _Source: `packages/ui/src/components/spinner/types/spinner_props.ts`._
 

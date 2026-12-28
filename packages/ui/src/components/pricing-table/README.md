@@ -25,7 +25,7 @@ export function Example() {
 | `billingCycle`         | `PricingBillingCycle`                                                 | `undefined`       | Configures billing cycle behavior                                        |
 | `defaultBillingCycle`  | `PricingBillingCycle`                                                 | `undefined`       | Initial uncontrolled billing cycle                                       |
 | `currency`             | `string`                                                              | `"USD"`           | Configures currency behavior                                             |
-| `locale`               | `string`                                                              | `"en-US"`         | BCP 47 locale tag overriding the active i18n provider locale             |
+| `locale`               | `string`                                                              | `i18nLocale`      | BCP 47 locale tag overriding the active i18n provider locale             |
 | `annualSavingsLabel`   | `string`                                                              | `undefined`       | Configures annual savings label behavior                                 |
 | `onBillingCycleChange` | `((cycle: PricingBillingCycle) => void)`                              | `undefined`       | Callback invoked on billing cycle change                                 |
 | `onSelectTier`         | `\| ((tier: PricingTier, billingCycle: PricingBillingCycle) => void)` | `undefined`       | Callback invoked on select tier                                          |

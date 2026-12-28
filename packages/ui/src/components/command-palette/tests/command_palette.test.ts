@@ -68,6 +68,13 @@ function typeQuery(input: HTMLElement, query: string): void {
   });
 }
 
+/** A search that fails with the response of a server instead of an Error. */
+async function failWithResponse(): Promise<readonly CommandPaletteItem[]> {
+  return new Promise((_resolve, reject) => {
+    Reflect.apply(reject, undefined, [{ status: 503 }]);
+  });
+}
+
 const openPalette = (): ReturnType<typeof createElement> =>
   createElement(
     VolouxProvider,
@@ -279,6 +286,33 @@ await describe("CommandPalette", async () => {
       view.rerender(renderPalette(true));
       assert.equal(view.query('[data-testid="cmd-reset-back"]'), null);
       assert.ok(view.query('[data-testid="cmd-reset-item-new-file"]') !== null);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("does not call a failed search one that is loading, whatever it fails with", async () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(CommandPalette, {
+          asyncDebounceMs: 0,
+          items: COMMAND_ITEMS,
+          onAsyncSearch: failWithResponse,
+          open: true,
+          portalDisabled: true,
+          testId: "cmd-failed",
+        }),
+      ),
+    );
+    try {
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 20);
+        });
+      });
+      assert.equal(view.getByTestId("cmd-failed-error").textContent, "No results found");
     } finally {
       view.unmount();
     }

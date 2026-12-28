@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useAnimationPaused, useReducedMotion } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 import {
@@ -12,7 +13,7 @@ import {
 } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FittedWidthStyleResolver } from "../../../shared/index.js";
+import { FittedWidthStyleResolver, trimEllipsis } from "../../../shared/index.js";
 import { SkeletonController } from "../controllers/skeleton_controller.js";
 
 import type { ReactElement } from "react";
@@ -26,6 +27,7 @@ export function Skeleton(props: SkeletonProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { messages } = useVolouxMessages();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
@@ -117,7 +119,7 @@ export function Skeleton(props: SkeletonProps): ReactElement {
 
   // An exposed placeholder is an empty div to assistive tech unless it says what it stands for.
   const exposedRole = state.isHidden ? undefined : "status";
-  const exposedLabel = state.isHidden ? undefined : "Loading";
+  const exposedLabel = state.isHidden ? undefined : trimEllipsis(messages.loading);
   const exposedBusy = state.isHidden ? undefined : true;
 
   if (state.variant === "text") {

@@ -158,7 +158,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
             }
           } catch (error: unknown) {
             if (!abortController.signal.aborted) {
-              setAsyncError(error instanceof Error ? error.message : messages.loading);
+              setAsyncError(error instanceof Error ? error.message : messages.noResults);
               setAsyncLoading(false);
             }
           }
@@ -171,7 +171,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
       clearTimeout(timer);
       abortController.abort();
     };
-  }, [asyncDebounceMs, currentQuery, isOpen, messages.loading, onAsyncSearch]);
+  }, [asyncDebounceMs, currentQuery, isOpen, messages.noResults, onAsyncSearch]);
 
   const presence = usePresence(isOpen, { exitDurationMs: 140, elementRef: panelRef });
   const isExiting = presence.phase === "exiting";

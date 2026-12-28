@@ -4,6 +4,8 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { VolouxI18nProvider } from "@voloux/ui/i18n";
+import { deMessages } from "@voloux/ui/i18n/locales/de";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import {
@@ -239,6 +241,29 @@ await describe("RichTextEditor", async () => {
       });
       assert.equal(changes.at(-1), "Voloux");
       assert.equal(root.querySelector("a[data-vx-link]"), null);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("names the buttons of the link panel in the language of the app", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxI18nProvider,
+        { locale: "de", messages: deMessages },
+        editorTree({ defaultValue: "Voloux" }),
+      ),
+    );
+    try {
+      const root = tree.getByTestId("rte-input");
+      act(() => {
+        root.focus();
+      });
+      DomTestController.dispatchKey(root, "a", { ctrlKey: true });
+      act(() => {
+        tree.getByTestId("rte-format-link").click();
+      });
+      assert.equal(tree.getByTestId("rte-link-cancel").textContent, "Abbrechen");
     } finally {
       tree.unmount();
     }

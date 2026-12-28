@@ -1,11 +1,13 @@
 import { useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useAnimationPaused, useReducedMotion } from "@voloux/ui/motion";
 import { Box, VectorCanvas } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { trimEllipsis } from "../../../shared/index.js";
 import { SpinnerController } from "../controllers/spinner_controller.js";
 
 import type { ReactElement } from "react";
@@ -19,6 +21,7 @@ export function Spinner(props: SpinnerProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { messages } = useVolouxMessages();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const rootRef = useRef<unknown>(null);
@@ -97,7 +100,7 @@ export function Spinner(props: SpinnerProps): ReactElement {
 
   return (
     <Box
-      ariaLabel={props.ariaLabel ?? "Loading"}
+      ariaLabel={props.ariaLabel ?? trimEllipsis(messages.loading)}
       ariaLive="polite"
       id={props.id}
       ref={rootRef}

@@ -1,11 +1,12 @@
 import { useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useAnimationPaused, useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { FontWeightStyleResolver, MinimumWidth } from "../../../shared/index.js";
+import { FontWeightStyleResolver, MinimumWidth, trimEllipsis } from "../../../shared/index.js";
 import { ProgressBarController } from "../controllers/progress_bar_controller.js";
 
 import type { ReactElement } from "react";
@@ -19,6 +20,7 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { messages } = useVolouxMessages();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const rootRef = useRef<unknown>(null);
@@ -80,7 +82,7 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
   if (hasExplicitLabel) {
     primaryLabelText = props.label ?? percentText;
   } else if (indeterminate) {
-    primaryLabelText = "Loading";
+    primaryLabelText = trimEllipsis(messages.loading);
   }
 
   // The vx-indeterminate keyframes translate by the fill's own width and narrow it with scaleX,

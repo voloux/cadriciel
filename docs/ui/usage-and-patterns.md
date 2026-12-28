@@ -501,7 +501,7 @@ Dialogs, menus, and popovers open in a `Modal`, which takes every touch while it
 
 ## Internationalization and RTL Layout
 
-`@voloux/ui/i18n` eliminates hardcoded internal accessibility strings across modals, inputs, calendars, and menus. Import `VolouxI18nProvider`, `useVolouxMessages`, `formatMessage`, and `enMessages` from `@voloux/ui/i18n`, and load only the locale bundles your product requires from `@voloux/ui/i18n/locales/{en,es,fr,de,ja,zh,ar,he,pt,ko}`.
+`@voloux/ui/i18n` translates the texts that many components share, such as "Close", "Next month", and "Select all", and sets the language of dates, numbers, and prices. Import `VolouxI18nProvider`, `useVolouxMessages`, `formatMessage`, and `enMessages` from `@voloux/ui/i18n`, and load only the locale bundles your product requires from `@voloux/ui/i18n/locales/{en,es,fr,de,ja,zh,ar,he,pt,ko}`.
 
 ```tsx
 import { VolouxI18nProvider } from "@voloux/ui/i18n";
@@ -520,6 +520,8 @@ export function LocalizedApp({ children }: { readonly children: React.ReactNode 
   );
 }
 ```
+
+Many texts that belong to a single component have no message yet and stay English, such as "Show details" in an `Alert` or "Unified" and "Split" in a `DiffViewer`. Where a component has a prop for such a text, for example `ariaLabel`, `placeholder`, or `emptyText`, pass your own.
 
 Setting `layout.direction` to `"rtl"` (or `"auto"` with `dir="rtl"`) flips horizontal keyboard navigation across tabs, menus, sliders, trees, and calendars, mirrors directional icons when `icons.autoMirrorDirectionalIcons` is `true`, and relies on CSS logical properties throughout. On React Native the setting mirrors the layout as well, whatever the language of the device.
 

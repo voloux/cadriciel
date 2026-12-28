@@ -71,6 +71,7 @@ export { hasElements } from "./utils/has_elements.js";
 export { KeyShortcutMatcher } from "./utils/key_shortcut_matcher.js";
 export { readNodeText } from "./utils/read_node_text.js";
 export { toIdPart } from "./utils/to_id_part.js";
+export { trimEllipsis } from "./utils/trim_ellipsis.js";
 
 export type { AnchoredPanelProps } from "./components/anchored-panel/index.js";
 export type { IconSlotProps, IconSlotState } from "./components/icon-slot/index.js";

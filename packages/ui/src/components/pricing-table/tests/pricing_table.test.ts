@@ -118,6 +118,27 @@ await describe("PricingTable", async () => {
     assert.equal(prices.isMorphingPrice, false);
   });
 
+  await it("writes prices in the language of the app unless it has a locale of its own", () => {
+    const tiers = [
+      { id: "team", name: "Team", monthlyPrice: 1234.5, annualPrice: 12_000, features: ["Seats"] },
+    ];
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light", locale: "de-DE" },
+        createElement(PricingTable, { currency: "EUR", tiers, testId: "app" }),
+        createElement(PricingTable, { currency: "EUR", locale: "en-US", tiers, testId: "own" }),
+      ),
+    );
+
+    try {
+      assert.match(view.getByTestId("app-price-team").textContent, /1\.234,50\s€/u);
+      assert.match(view.getByTestId("own-price-team").textContent, /€1,234\.50/u);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("supports SSR rendering", () => {
     const html = DomTestController.renderSsr(
       createElement(

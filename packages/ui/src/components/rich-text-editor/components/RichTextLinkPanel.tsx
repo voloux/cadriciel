@@ -191,7 +191,7 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
         testId={testIdFor("cancel")}
         type="button"
       >
-        <TextPrimitive as="span">Cancel</TextPrimitive>
+        <TextPrimitive as="span">{messages.cancel}</TextPrimitive>
       </PressablePrimitive>
     </Box>
   );

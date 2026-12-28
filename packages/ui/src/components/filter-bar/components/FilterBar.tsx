@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { composeRefs, useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
@@ -36,6 +37,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { messages } = useVolouxMessages();
   const schemeTokens = tokens[scheme];
   const haptics = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
@@ -143,7 +145,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 enterKeyHint="search"
                 inputType="search"
                 onChange={onSearchChange}
-                placeholder={props.searchPlaceholder ?? "Search…"}
+                placeholder={props.searchPlaceholder ?? messages.searchPlaceholder}
                 prefix={<Icon name="search" size="sm" />}
                 size="sm"
                 style={{ width: TextScaleResolver.resolveRoom(tokens, 200) }}
