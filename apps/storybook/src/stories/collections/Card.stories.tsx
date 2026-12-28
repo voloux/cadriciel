@@ -368,7 +368,7 @@ function LiquidGlassOnMeshDemo(): ReactElement {
           backgroundImage: isDark ? ambientMeshBackground.dark : ambientMeshBackground.light,
         }}
       >
-        <Grid columns={2} gap="4">
+        <Grid gap="4" minColumnWidth={220}>
           <Card
             emphasis="glass"
             header={
