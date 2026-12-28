@@ -7,7 +7,7 @@ Closes a panel with Escape while the focus is elsewhere, for example after a pre
 ```tsx
 import { useState } from "react";
 
-import { Box } from "@voloux/ui";
+import { Box } from "@voloux/ui/primitives";
 
 import { usePanelEscape } from "./index.js";
 
